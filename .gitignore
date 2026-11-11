@@ -1,0 +1,24 @@
+node_modules/
+.npm/
+.next/
+out/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# dados locais e exportações pessoais
+data/local/
+*.sqlite

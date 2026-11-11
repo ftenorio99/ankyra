@@ -1,1 +1,51 @@
-# ancora
+# Âncora
+
+Aplicativo de apoio à decisão para quem segue a **Carteira Âncora**: uma metodologia própria de alocação em que o CDI é a base e a régua, e o risco fica dividido entre dois fatores, Brasil e mundo.
+
+O app responde, todo mês, a três perguntas:
+
+1. Preciso fazer alguma coisa?
+2. O que comprar ou vender, e quanto?
+3. A estratégia está cumprindo o que prometeu?
+
+> Não é recomendação de investimento. O app registra e opera uma metodologia pessoal em teste. Ele **não executa ordens**.
+
+## Estado do repositório
+
+Fase de **documentação**. Ainda não há código. A ordem de leitura para começar a desenvolver:
+
+| # | Documento | Para quê |
+|---|---|---|
+| 1 | [PRODUCT.md](PRODUCT.md) | O que é o produto, para quem, princípios |
+| 2 | [docs/metodologia/carteira-ancora-v1.md](docs/metodologia/carteira-ancora-v1.md) | A metodologia congelada (v1) |
+| 3 | [docs/dominio/regras-de-negocio.md](docs/dominio/regras-de-negocio.md) | Regras numeradas (RN-xx) que o código implementa |
+| 4 | [docs/dominio/vetores-de-teste.md](docs/dominio/vetores-de-teste.md) | Entradas e saídas esperadas, para os testes |
+| 5 | [docs/produto/prd.md](docs/produto/prd.md) | Requisitos funcionais e não funcionais |
+| 6 | [docs/ux/telas-e-navegacao.md](docs/ux/telas-e-navegacao.md) e [DESIGN.md](DESIGN.md) | Telas, navegação e sistema visual |
+| 7 | [docs/arquitetura/visao-geral.md](docs/arquitetura/visao-geral.md) | Stack, módulos, estrutura de pastas |
+| 8 | [docs/epics/](docs/epics/) e [docs/stories/](docs/stories/) | Plano de entrega |
+
+Documentos de apoio: [glossário](docs/dominio/glossario.md), [modelo de dados](docs/arquitetura/modelo-de-dados.md), [fontes de dados](docs/arquitetura/fontes-de-dados.md), [API](docs/arquitetura/api.md), [decisões (ADR)](docs/adr/), [estratégia de testes](docs/qa/estrategia-de-testes.md), [ambiente local](docs/operations/ambiente-local.md), [rotina mensal](docs/operations/rotina-mensal.md), [reaproveitamento do sistema anterior](docs/arquitetura/reaproveitamento.md), [linguagem e avisos](docs/produto/linguagem-e-avisos.md), [roadmap](docs/roadmap.md).
+
+## Protótipo
+
+O protótipo navegável das seis telas (claro e escuro) está em
+<https://claude.ai/artifact/BSj4ArUxhqYf6y1PqDx2oY> (privado do autor). Ele é a referência visual e de fluxo; os números nele são de exemplo.
+
+## Estrutura planejada
+
+```
+apps/web/            Next.js (PWA): telas e rotas de API
+packages/core/       Domínio puro: metodologia, sinal, plano do mês, risco
+packages/market-data/ Coleta e cache de Selic, CDI, Focus e índices
+config/              Metodologias versionadas (metodologia-v1.json)
+content/aprender/    Lições em Markdown
+docs/                Esta documentação
+tests/               Testes de ponta a ponta
+```
+
+## Como trabalhar aqui
+
+- Todo trabalho parte de uma story em `docs/stories/`. Veja [AGENTS.md](AGENTS.md).
+- Nada de requisito inventado: se não está em um documento, pergunte ou proponha uma mudança no documento primeiro.
+- A metodologia v1 é imutável. Mudança de peso ou de regra é uma v2, em arquivo novo.
