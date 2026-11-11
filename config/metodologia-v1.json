@@ -1,0 +1,34 @@
+{
+  "nome": "Carteira Âncora",
+  "versao": "v1",
+  "congelada_em": "2026-11-04",
+  "inicio_acompanhamento": "2026-11",
+  "pesos_alvo": {
+    "CDI": 0.4,
+    "IMAB5": 0.2,
+    "IBOV": 0.1,
+    "IMAB5P": 0.05,
+    "IRFM": 0.05,
+    "GLOBAL": 0.2
+  },
+  "bloco_brasil": [
+    "IBOV",
+    "IMAB5P",
+    "IRFM"
+  ],
+  "regra_ciclo_selic": "No fim de cada mês: se a última mudança da Selic meta foi uma ALTA e ocorreu há no máximo 2 meses, o bloco Brasil vai para o CDI no mês seguinte. Volta quando a Selic fica 3+ meses sem alta (1ª pausa) ou quando o Copom corta.",
+  "rebalanceamento": "Integral no fim de mar/jun/set/dez e sempre que a regra do ciclo mudar de estado. Nos demais meses, aportes vão para os ativos abaixo do alvo.",
+  "veiculos": {
+    "CDI": "LCI/LCA (isentas) para a parte estável + Tesouro Selic ou LFTS11 para a parte que entra/sai com a regra",
+    "IMAB5": "B5P211 (IMA-B 5) ou Tesouro IPCA+ curto",
+    "IBOV": "BOVA11 ou IBOB11",
+    "IMAB5P": "B5MB11 ou IB5M11 (IMA-B 5+)",
+    "IRFM": "IRFM11",
+    "GLOBAL": "WRLD11 (replica o VT / FTSE Global All Cap)"
+  },
+  "referencias": {
+    "CDI": "100% CDI",
+    "LCI92": "LCI/LCA a 92% do CDI (isenta)"
+  },
+  "criterios_revisao": "Avaliar contra a LCI/LCA (líquida) em janelas de 36 meses. Não alterar a v1 por resultado de curto prazo; mudanças viram v2 com nova data de congelamento."
+}

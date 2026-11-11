@@ -1,0 +1,108 @@
+# Telas e navegação
+
+Referência visual: protótipo em <https://claude.ai/artifact/BSj4ArUxhqYf6y1PqDx2oY>. Sistema visual: [`DESIGN.md`](../../DESIGN.md). Textos: [`linguagem-e-avisos.md`](../produto/linguagem-e-avisos.md).
+
+## Mapa
+
+```
+/entrar
+/                    Hoje
+/carteira            Carteira
+/carteira/posicoes   Editar posições (manual, CSV)
+/plano               Plano do mês corrente
+/plano/historico     Meses concluídos
+/plano/[AAAA-MM]     Fechamento de um mês
+/sinais              Sinal dos juros
+/evolucao            Evolução (aberta a partir de Hoje)
+/aprender            Lições
+/aprender/[licao]    Uma lição
+/aprender/glossario
+/aprender/quiz
+/perfil              Tema, aporte padrão, arredondamento, avisos legais, exportar, sair
+```
+
+Navegação principal (base da tela no celular, topo em telas largas): **Hoje · Carteira · Plano · Sinais · Aprender**. Evolução e Perfil são alcançados a partir de Hoje (link "Evolução →" e o nome do app no cabeçalho).
+
+## Estrutura comum
+
+1. Cabeçalho: nome do app e competência.
+2. Seção de abertura: rótulo pequeno, conclusão grande, um parágrafo de apoio, uma ação.
+3. Seções seguintes separadas por linha fina, cada uma com rótulo e conteúdo.
+4. Navegação.
+
+## 1. Hoje (`/`)
+
+| Seção | Conteúdo | Dados |
+|---|---|---|
+| Este mês | Frase de RN-25; parágrafo de apoio; botão "Ver o plano do mês" | Plano corrente |
+| Patrimônio na estratégia | Valor total; "Mês N de 36"; link Evolução | Posições, RN-18 |
+| Blocos | Quatro linhas: nome, atual / alvo, barra com marca do alvo; link "Abrir carteira" | RN-02, RN-11 |
+| Sinal dos juros | "Brasil dentro." ou "Brasil fora." com uma frase de justificativa; link "Entender o sinal" | RN-04 |
+| Datas | Próximo Copom; próximo rebalanceamento | `config/copom.json`, RN-06 |
+
+Estados: sem posições ("Informe suas posições para começar →"); juros desatualizados; mês concluído.
+
+## 2. Carteira (`/carteira`)
+
+| Seção | Conteúdo |
+|---|---|
+| Abertura | Valor total; "4 blocos. Toque em um para ver os ativos." |
+| Blocos | Lista expansível. Fechado: nome, valor, barra, "38,1% · alvo 40% · −1,9 pp". Aberto: papel do bloco em uma frase e os ativos (código, descrição, valor, peso). Um bloco aberto por vez. |
+| De onde vem o risco | Frase-resumo e três barras: Âncora e Inflação, Brasil, Mundo; volatilidade estimada |
+| Posições | Data da última atualização; botão "Atualizar posições" (manual) ou "Sincronizar" (com Open Finance) |
+| Fora da estratégia | Só aparece se houver; lista com ação "Mapear" |
+
+Com o sinal **fora**, o bloco Brasil mostra alvo 0% e a frase "Fora pela regra dos juros. O valor fica na Âncora."
+
+## 3. Plano (`/plano`)
+
+| Seção | Conteúdo |
+|---|---|
+| Abertura | "Quanto você vai aplicar?"; campo de valor (padrão das preferências); seletor "Só aportar / Rebalancear tudo" com a opção da regra pré-selecionada; frase que explica o modo |
+| Ordens | Uma linha por ordem: veículo, "Comprar · Bloco" ou "Vender · Bloco", valor. Nota de RN-12 abaixo. Em vendas, estimativa de imposto. |
+| Antes de concluir | Três caixas: conferi as posições; enviei as ordens; as ordens foram executadas. Botão "Concluir o mês" habilita com as três marcadas. |
+
+Regras de interação:
+- Recalcular a cada tecla, sem botão "calcular".
+- Escolher o modo diferente do indicado pela regra mostra o aviso de RN-10 no lugar da frase do modo.
+- A linha da Âncora mostra "LCI/LCA ou Tesouro Selic" como destino.
+- Depois de concluído: a tela mostra o fechamento, somente leitura, com link para o histórico.
+
+## 4. Sinais (`/sinais`)
+
+| Seção | Conteúdo |
+|---|---|
+| Abertura | Conclusão ("Nada a fazer. O bloco Brasil fica."), justificativa, link "E se o Copom subir em [mês]?" que troca a abertura pela simulação (RN-22) |
+| A regra | Três passos numerados |
+| Selic recente | Últimas mudanças e manutenções, e a próxima reunião |
+| O que o mercado espera | Dois números do Focus e a frase "É só um termômetro." |
+| Termômetro de câmbio e inflação | Fase posterior; mesma estrutura, sempre com a frase de que não muda a carteira |
+
+## 5. Evolução (`/evolucao`)
+
+| Seção | Conteúdo |
+|---|---|
+| Abertura | "Mês N de 36. Julgamento em nov 2029."; barra de progresso; gráfico de linhas em base 100 quando houver ao menos um ponto |
+| O que os testes mostraram | Seletores de período e de imposto; três linhas: Carteira Âncora, LCI/LCA, CDI |
+| Nos piores momentos do teste | Pior mês; pior janela de 12 meses |
+| Combinado da v1 | Régua, janela e a regra de não mexer |
+
+O gráfico usa só `--ink`, `--mute` e `--dim`, com rótulo direto no fim de cada linha, sem legenda separada.
+
+## 6. Aprender (`/aprender`)
+
+Abertura com progresso; lista numerada de lições (título, uma linha, "lida"); links para Glossário e Quiz. Uma lição é uma página de texto corrido com no máximo uma figura.
+
+Lições previstas: 1 O desafio do investidor brasileiro · 2 Como testar sem se enganar · 3 Diversificar só no Brasil não basta · 4 Cenários macro na prática · 5 Regras de gestão testadas · 6 A Carteira Âncora · 7 Operando a carteira · 8 Exercícios práticos.
+
+## Perfil (`/perfil`)
+
+Tema (sistema, claro, escuro); aporte padrão; ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; avisos legais; exportar dados; sair.
+
+## Fluxo mensal de referência
+
+1. Lembrete: "O plano de dezembro está disponível."
+2. **Hoje**: lê a frase.
+3. **Carteira**: atualiza posições se necessário.
+4. **Plano**: confirma o aporte, executa na corretora, marca a conferência, conclui.
+5. **Hoje**: "Mês concluído. Nada a fazer."

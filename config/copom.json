@@ -1,0 +1,14 @@
+{
+  "fonte": "Calendário de reuniões do Copom publicado pelo Banco Central. Revisar todo dezembro.",
+  "reunioes": [
+    { "inicio": "2026-01-27", "fim": "2026-01-28" },
+    { "inicio": "2026-03-17", "fim": "2026-03-18" },
+    { "inicio": "2026-04-28", "fim": "2026-04-29" },
+    { "inicio": "2026-06-16", "fim": "2026-06-17" },
+    { "inicio": "2026-08-04", "fim": "2026-08-05" },
+    { "inicio": "2026-09-15", "fim": "2026-09-16" },
+    { "inicio": "2026-11-03", "fim": "2026-11-04" },
+    { "inicio": "2026-12-08", "fim": "2026-12-09" }
+  ],
+  "pendente": "Incluir as reuniões de 2027 a partir do calendário oficial (story 3.4)."
+}

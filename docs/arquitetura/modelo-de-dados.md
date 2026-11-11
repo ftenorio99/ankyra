@@ -1,0 +1,111 @@
+# Modelo de dados
+
+PostgreSQL com Drizzle. Nomes de tabelas e colunas em português, `snake_case`. Dinheiro em centavos (`bigint`). Competência como texto `AAAA-MM`. Datas com fuso em `timestamptz`.
+
+## Tabelas
+
+### Autenticação
+Tabelas padrão do Better Auth (`user`, `session`, `account`, `verification`), sem alteração.
+
+### `preferencias`
+Uma linha por usuário.
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `usuario_id` | text, PK, FK | |
+| `tema` | text | `sistema`, `claro`, `escuro` |
+| `aporte_padrao_centavos` | bigint | padrão 500000 |
+| `ordem_minima_centavos` | bigint | padrão 10000 (RN-09) |
+| `multiplo_centavos` | bigint | padrão 1000 (RN-09) |
+| `metodologia_versao` | text | `v1` |
+| `atualizado_em` | timestamptz | |
+
+### `posicoes`
+Posição atual de cada ativo do usuário.
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | uuid, PK | |
+| `usuario_id` | text, FK | |
+| `codigo` | text | `BOVA11`, `LCI Banco X 2028` |
+| `descricao` | text | |
+| `classe` | text, nulo | `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL`; nulo = fora da estratégia |
+| `mapeamento` | text | `automatico`, `manual`, `pendente` |
+| `valor_centavos` | bigint | |
+| `quantidade` | numeric, nulo | |
+| `preco_medio_centavos` | bigint, nulo | para RN-15 |
+| `origem` | text | `manual`, `csv`, `open_finance` |
+| `atualizado_em` | timestamptz | base de RN-14 |
+
+### `fechamentos`
+Registro imutável do mês (RN-24). Único por (`usuario_id`, `competencia`).
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `id` | uuid, PK | |
+| `usuario_id` | text, FK | |
+| `competencia` | text | mês do plano |
+| `metodologia_versao` | text | |
+| `estado_sinal` | text | `dentro`, `fora` |
+| `sinal_ultima_mudanca` | date, nulo | |
+| `sinal_variacao_pp` | numeric, nulo | |
+| `tipo_plano` | text | `aporte`, `integral` |
+| `fora_do_calendario` | boolean | RN-10 |
+| `aporte_centavos` | bigint | |
+| `valor_antes_centavos` | bigint | soma das posições usadas |
+| `posicoes` | jsonb | cópia das posições por classe e por ativo |
+| `ordens_calculadas` | jsonb | RN-07 / RN-08 |
+| `ordens_executaveis` | jsonb | RN-09 |
+| `concluido_em` | timestamptz | |
+| `reaberto_em` | timestamptz, nulo | |
+
+### `valores_mensais`
+Valor da carteira no fechamento de cada mês, para RN-17.
+
+| Coluna | Tipo |
+|---|---|
+| `usuario_id`, `competencia` | PK composta |
+| `valor_centavos` | bigint |
+| `aporte_liquido_centavos` | bigint |
+
+### `selic_meta`
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `data` | date, PK | |
+| `valor` | numeric(6,2) | % ao ano |
+
+### `retornos_mensais`
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `competencia`, `classe` | PK composta | classes da metodologia mais `USD` |
+| `retorno` | double precision | fração (0,0123) |
+| `fonte` | text | |
+
+### `focus_selic`
+| Coluna | Tipo |
+|---|---|
+| `data_pesquisa`, `reuniao` | PK composta (`R8/2026`) |
+| `mediana` | numeric(6,2) |
+
+### `atualizacoes`
+Frescor por fonte, para avisos e bloqueios.
+
+| Coluna | Tipo |
+|---|---|
+| `fonte` | text, PK (`selic`, `focus`, `anbima`, `yahoo`, `cdi`, `ptax`) |
+| `ultimo_sucesso_em`, `ultima_tentativa_em` | timestamptz |
+| `cobre_ate` | date |
+| `erro` | text, nulo |
+
+### `licoes_lidas`
+`usuario_id`, `licao` (PK composta), `lida_em`.
+
+## Regras de integridade
+
+- `posicoes.classe` só aceita classes da metodologia ativa.
+- `fechamentos` não tem `UPDATE` no código de aplicação, exceto `reaberto_em`.
+- Séries de mercado são regraváveis (upsert) e não contêm dado pessoal.
+
+## Fase de integrações
+
+As tabelas de conexão e de itens do Open Finance entram no Épico 7, reaproveitando o desenho do sistema anterior (ver `reaproveitamento.md`).
