@@ -31,6 +31,12 @@ describe("regras visuais", () => {
     }
   });
 
+  it("sem realce de toque do navegador; o retorno é o foco visível", () => {
+    const base = read(resolve(src, "styles/base.css"));
+    expect(base).toMatch(/-webkit-tap-highlight-color:\s*transparent/);
+    expect(base).toMatch(/:focus-visible\s*\{[^}]*outline:/);
+  });
+
   it("CA8: nenhuma cor hexadecimal fora de tokens.css", () => {
     const files = walk(
       src,
