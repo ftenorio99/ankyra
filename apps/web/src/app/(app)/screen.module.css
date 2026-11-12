@@ -1,0 +1,113 @@
+/* Peças comuns das telas: abertura, rótulo, apoio e listas (DESIGN.md). */
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 28px;
+}
+
+.label {
+  padding-top: 24px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+.support {
+  color: var(--soft);
+}
+
+.statement {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.blocks,
+.list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.block {
+  padding-bottom: 12px;
+}
+
+.numbered {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--soft);
+}
+
+.numbered li + li {
+  margin-top: 8px;
+}
+
+.note {
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.plain {
+  color: var(--soft);
+}
+
+.footer {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.back:hover {
+  text-decoration: underline;
+}
+
+.detail {
+  display: block;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--soft);
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.footerAction {
+  padding-top: 12px;
+}
+
+.progress {
+  position: relative;
+  height: 2px;
+  margin: 12px 0;
+  background: var(--line);
+}
+
+.progressFill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--ink);
+}

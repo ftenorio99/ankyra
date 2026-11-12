@@ -42,4 +42,22 @@ describe("Selector (CA2, CA7)", () => {
     await user.keyboard("{ArrowLeft}");
     expect(screen.getByRole("radio", { name: "Aporte" })).toBeChecked();
   });
+
+  it("desabilitado mantém a opção marcada e não deixa trocar", () => {
+    render(
+      <Selector
+        legend="Modo"
+        name="modo-leitura"
+        value="aporte"
+        onChange={() => {}}
+        disabled
+        options={[
+          { value: "aporte", label: "Aporte" },
+          { value: "integral", label: "Integral" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "Aporte" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Integral" })).toBeDisabled();
+  });
 });

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styles from "./Navigation.module.css";
 
 export type NavigationItem = { href: string; label: string };
@@ -16,7 +17,7 @@ export function Navigation({
           const active = item.href === activeHref;
           return (
             <li key={item.href}>
-              <a
+              <Link
                 href={item.href}
                 className={
                   active ? `${styles.link} ${styles.active}` : styles.link
@@ -24,7 +25,7 @@ export function Navigation({
                 aria-current={active ? "page" : undefined}
               >
                 {item.label}
-              </a>
+              </Link>
             </li>
           );
         })}

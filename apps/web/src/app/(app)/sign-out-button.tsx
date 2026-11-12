@@ -1,13 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { authClient } from "./auth-client";
+import { SecondaryButton } from "../../components";
+import { authClient } from "../auth-client";
 
 export function SignOutButton() {
   const router = useRouter();
   return (
-    <button
-      type="button"
+    <SecondaryButton
       onClick={async () => {
         await authClient.signOut();
         router.replace("/entrar");
@@ -15,6 +15,6 @@ export function SignOutButton() {
       }}
     >
       Sair
-    </button>
+    </SecondaryButton>
   );
 }

@@ -8,10 +8,18 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   prefix?: string;
+  /** Somente leitura: mostra o valor sem deixar editar. */
+  readOnly?: boolean;
 };
 
 /** Campo de valor: só uma linha inferior; o número aparece grande. */
-export function ValueField({ label, value, onChange, prefix }: Props) {
+export function ValueField({
+  label,
+  value,
+  onChange,
+  prefix,
+  readOnly = false,
+}: Props) {
   const id = useId();
   return (
     <div className={styles.field}>
@@ -29,6 +37,7 @@ export function ValueField({ label, value, onChange, prefix }: Props) {
           className={styles.input}
           inputMode="decimal"
           value={value}
+          readOnly={readOnly}
           onChange={(event) => onChange(event.target.value)}
         />
       </div>
