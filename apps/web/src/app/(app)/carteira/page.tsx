@@ -1,15 +1,14 @@
 import {
-  AllocationBar,
   BigNumber,
-  ExpandableBlock,
   ListRow,
   SecondaryButton,
   Section,
 } from "../../../components";
 import { EXAMPLE_BLOCKS, EXAMPLE_TOTAL_CENTS } from "../../../example-data";
-import { formatBRL, formatPercent } from "../../../lib/format";
+import { formatBRL } from "../../../lib/format";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
+import { PortfolioBlocks } from "./portfolio-blocks";
 
 export const metadata = { title: "Carteira · Âncora" };
 
@@ -27,34 +26,7 @@ export default function PortfolioPage() {
       </section>
 
       <Section label="Blocos">
-        <ul className={styles.list}>
-          {EXAMPLE_BLOCKS.map((block) => (
-            <li key={block.id} className={styles.block}>
-              <ExpandableBlock
-                title={block.name}
-                summary={formatBRL(block.valueCents)}
-              >
-                <p className={styles.support}>{block.role}</p>
-                {block.assets.map((asset) => (
-                  <ListRow
-                    key={asset.code}
-                    label={`${asset.code} · ${asset.description}`}
-                    value={`${formatBRL(asset.valueCents)} · ${formatPercent(asset.weightPercent)}`}
-                  />
-                ))}
-              </ExpandableBlock>
-              <AllocationBar
-                label={block.name}
-                current={block.currentPercent}
-                target={block.targetPercent}
-              />
-              <p className={styles.note}>
-                {formatPercent(block.currentPercent)} · alvo{" "}
-                {formatPercent(block.targetPercent)} · {block.deviation}
-              </p>
-            </li>
-          ))}
-        </ul>
+        <PortfolioBlocks blocks={EXAMPLE_BLOCKS} />
       </Section>
 
       <Section label="De onde vem o risco">

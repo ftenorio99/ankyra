@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ExpandableBlock } from "./ExpandableBlock";
 
 describe("ExpandableBlock (CA2, CA7)", () => {
@@ -45,5 +45,21 @@ describe("ExpandableBlock (CA2, CA7)", () => {
       </ExpandableBlock>,
     );
     expect(screen.getByText("visível")).toBeVisible();
+  });
+
+  it("no modo controlado só abre quando quem usa manda", async () => {
+    const onToggle = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ExpandableBlock title="Mundo" open={false} onToggle={onToggle}>
+        conteúdo
+      </ExpandableBlock>,
+    );
+    await user.click(screen.getByRole("button", { name: /Mundo/ }));
+    expect(onToggle).toHaveBeenCalledWith(true);
+    expect(screen.getByRole("button", { name: /Mundo/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
   });
 });

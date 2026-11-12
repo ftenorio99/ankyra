@@ -29,6 +29,16 @@ describe("Carteira (CA8)", () => {
       .setup()
       .click(screen.getByRole("button", { name: /Brasil/ }));
     expect(screen.getByText(/BOVA11/)).toBeVisible();
+    // Um bloco aberto por vez: abrir Mundo fecha Brasil.
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: /Mundo/ }));
+    expect(screen.getByText(/WRLD11/)).toBeVisible();
+    expect(screen.getByText(/BOVA11/)).not.toBeVisible();
+    expect(screen.getByRole("button", { name: /Brasil/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(
       screen.getByRole("button", { name: "Atualizar posições" }),
     ).toBeDisabled();
