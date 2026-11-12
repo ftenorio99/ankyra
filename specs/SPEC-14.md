@@ -1,7 +1,7 @@
 # SPEC-14: adiciona dinheiro, competência e carga da metodologia
 
 **Issue:** #14 · **PRD:** base (item 5 do fatiamento; RN-01, RN-02, RN-03; RNF-01, RNF-09) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-12
+**Status:** aprovada · **Atualizada em:** 2026-11-12
 
 ## Contexto
 Primeira issue do M2 · Núcleo da metodologia (story 2.1). As stories 2.2 a 2.6 calculam sinal, plano e ordens em cima de três peças que ainda não existem em `packages/core`: dinheiro em centavos inteiros (ADR 0007), a competência mensal `AAAA-MM` e a metodologia versionada carregada com validação (ADR 0004). O núcleo é puro e testado contra os vetores (ADR 0003). Hoje o pacote só tem a função de exemplo `identity`.
@@ -144,3 +144,4 @@ nenhum
 
 ## Histórico
 - 2026-11-12: criação.
+- 2026-11-12: aprovada.
