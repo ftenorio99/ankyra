@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
@@ -61,12 +62,28 @@ async function hasUser(): Promise<boolean> {
 }
 
 /**
+ * O Better Auth ignora o limite de tentativas quando não consegue confiar no IP (sem `x-forwarded-for`
+ * ou com vários IPs na cadeia). Aqui o IP vira o último da cadeia, o que o proxy do deploy acrescentou,
+ * e sem IP válido todas as tentativas caem num balde único: o limite nunca é pulado.
+ */
+function withClientIp(request: Request): Request {
+  const chain = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+  const last = chain
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .at(-1);
+  const headers = new Headers(request.headers);
+  headers.set("x-forwarded-for", last && isIP(last) ? last : "0.0.0.0");
+  return new Request(request, { headers });
+}
+
+/**
  * Atende `/api/auth/*` e troca a mensagem de erro por uma em português.
  * Num cadastro perdido na corrida, o índice `single_user` barra o insert e o Better Auth devolve 422:
  * como já existe um usuário, a resposta correta é 403 (ADR 0009).
  */
 export async function handleAuthRequest(request: Request): Promise<Response> {
-  const response = await getAuth().handler(request);
+  const response = await getAuth().handler(withClientIp(request));
   if (
     response.ok ||
     !response.headers.get("content-type")?.includes("application/json")

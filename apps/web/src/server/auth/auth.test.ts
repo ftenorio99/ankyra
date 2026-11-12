@@ -136,6 +136,35 @@ describe("autenticação de usuário único", () => {
     expect((await signIn({}, headers)).status).toBe(200);
   });
 
+  it("CA7: sem x-forwarded-for, ou com vários IPs na cadeia, o limite continua valendo", async () => {
+    await signUp();
+    const tryWrong = (headers: Record<string, string>) =>
+      signIn({ password: "senha-errada-123" }, headers);
+    const noHeader = { "x-forwarded-for": "" };
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await tryWrong(noHeader)).status).toBe(401);
+    }
+    expect((await tryWrong(noHeader)).status).toBe(429);
+
+    // Cadeia com IPs diferentes à esquerda: conta o último, o do proxy.
+    const chain = (first: string) => ({
+      "x-forwarded-for": `${first}, 198.51.100.7`,
+    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect((await tryWrong(chain(`192.0.2.${attempt}`))).status).toBe(401);
+    }
+    expect((await tryWrong(chain("192.0.2.200"))).status).toBe(429);
+  });
+
+  it("o cookie de sessão sai HttpOnly e com SameSite", async () => {
+    const response = await signUp();
+    const cookie = response.headers
+      .getSetCookie()
+      .find((value) => value.includes("session_token"));
+    expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i);
+  });
+
   it("CA10: sair encerra a sessão no banco", async () => {
     const created = await signUp();
     const cookie = created.headers
