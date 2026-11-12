@@ -1,0 +1,21 @@
+# Postgres local para desenvolvimento e testes. O app web entra na issue do deploy.
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ancora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ancora}
+      POSTGRES_DB: ${POSTGRES_DB:-ancora}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ancora-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  ancora-db:
