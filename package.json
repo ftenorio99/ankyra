@@ -13,13 +13,14 @@
   "scripts": {
     "dev": "npm run dev -w @ancora/web",
     "build": "npm run build -w @ancora/web",
-    "lint": "eslint . && prettier --check apps packages .github *.json *.mjs",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . && prettier --check apps packages tests .github *.json *.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e --noEmit",
     "test": "npm run test --workspaces --if-present",
-    "format": "prettier --write apps packages .github *.json *.mjs",
-    "e2e:smoke": "node -e \"console.log('e2e:smoke é um marcador: o Playwright chega na story 1.4.')\""
+    "format": "prettier --write apps packages tests .github *.json *.mjs",
+    "e2e:smoke": "node tests/e2e/run.mjs smoke"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",
     "eslint": "^10.14.0",
     "eslint-config-next": "^16.4.6",
