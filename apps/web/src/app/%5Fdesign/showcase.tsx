@@ -34,7 +34,7 @@ export function Showcase({ theme }: { theme?: Theme }) {
   return (
     <main style={{ maxWidth: 560, margin: "0 auto", padding: "0 24px" }}>
       <Header appName="Âncora" period="nov 2026" />
-      <Section label="Tema">
+      <Section label="Controle de tema">
         <ThemeControl initial={theme} />
       </Section>
       <Conclusion

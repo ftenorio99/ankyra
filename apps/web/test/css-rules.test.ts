@@ -21,6 +21,16 @@ describe("regras visuais", () => {
     }
   });
 
+  it("algarismos tabulares só nos números, não no texto corrido", () => {
+    // Na Schibsted Grotesk, os tabulares alargam também ponto e vírgula:
+    // aplicados ao corpo, abrem espaço antes do ponto final das frases.
+    expect(read(resolve(src, "styles/base.css"))).not.toMatch(/tabular-nums/);
+    for (const name of ["BigNumber", "ListRow", "ValueField"]) {
+      const css = read(resolve(src, `components/${name}/${name}.module.css`));
+      expect(css, name).toMatch(/font-variant-numeric:\s*tabular-nums/);
+    }
+  });
+
   it("CA8: nenhuma cor hexadecimal fora de tokens.css", () => {
     const files = walk(
       src,
