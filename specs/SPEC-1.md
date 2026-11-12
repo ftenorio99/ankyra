@@ -1,7 +1,7 @@
 # SPEC-1: cria o scaffold do monorepo e os portões de qualidade
 
 **Issue:** #1 · **PRD:** RNF-09 (base de RNF-01) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-11
+**Status:** aprovada · **Atualizada em:** 2026-11-11
 
 ## Contexto
 É a primeira issue da Fundação (EPIC-1, story 1.1): todas as outras partem dela. Hoje o repositório só tem documentação e `config/`; não existe `package.json`, código nem CI. O PRD exige `lint`, `typecheck` e testes verdes em toda story (RNF-09), e o ADR 0003 exige o núcleo de domínio puro, sem rede, arquivo nem dependência de `apps/*`.
@@ -98,3 +98,4 @@ nenhum
 
 ## Histórico
 - 2026-11-11: criação.
+- 2026-11-12: aprovada.
