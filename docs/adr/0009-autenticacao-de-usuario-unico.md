@@ -1,6 +1,6 @@
 # ADR 0009: Autenticação de usuário único com Better Auth
 
-**Status:** proposto · **Data:** 2026-11-11 · **Origem:** issue #2
+**Status:** aceito · **Data:** 2026-11-11 · **Origem:** issue #2
 
 ## Contexto
 O app guarda dados financeiros de uma só pessoa (RNF-05) e exige sessão por cookie seguro e senha com hash forte (RF-60, RNF-04). O ADR 0002 já escolheu o Better Auth. Falta definir como garantir um único usuário, onde guardar o limite de tentativas e como proteger as rotas.

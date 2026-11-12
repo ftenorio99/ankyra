@@ -1,7 +1,7 @@
 # SPEC-2: adiciona banco, Compose e autenticação
 
 **Issue:** #2 · **PRD:** RF-60, RNF-04, RNF-05 · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-11
+**Status:** aprovada · **Atualizada em:** 2026-11-12
 
 ## Contexto
 Segunda issue da Fundação (EPIC-1, story 1.2). O app é de um único usuário (RNF-05) e guarda dados financeiros, então nenhuma tela ou rota de dados pode abrir sem sessão (RF-60, RNF-04). Esta issue depende da #1 (monorepo, CI, `Makefile`) e traz o Postgres local, as migrações versionadas e o login de usuário único. As demais tabelas do `docs/arquitetura/modelo-de-dados.md` entram nas issues que as usam.
@@ -115,3 +115,4 @@ Casos-limite:
 
 ## Histórico
 - 2026-11-11: criação.
+- 2026-11-12: aprovada.
