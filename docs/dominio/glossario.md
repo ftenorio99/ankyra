@@ -36,6 +36,10 @@ Termos na forma em que aparecem na interface e no código.
 | **Bloqueio** | Condição que impede gerar o plano, com explicação ao usuário. |
 | **v1, v2** | Versões congeladas da metodologia. |
 | **Saúde** (`/api/saude`) | Rota de verificação que responde `{ "ok": true }`. O caminho da URL é fixado em português pela story 1.1; o restante do código segue em inglês. |
+| **Preferências** (`preferences`) | Uma linha por usuário: tema, aporte padrão, ordem mínima, múltiplo e versão da metodologia. Colunas em inglês: `user_id`, `theme`, `default_contribution_cents`, `min_order_cents`, `round_lot_cents`, `methodology_version`, `updated_at`. |
+| **Usuário único** | O app tem um só usuário (RNF-05). O primeiro acesso cria o acesso; depois disso o cadastro fica fechado (ADR 0009). |
+| **Sessão** (`session`) | Login por cookie `HttpOnly`, guardado no banco. "Sair" a encerra. |
+| **Limite de tentativas** (`rate_limit`) | No máximo 5 tentativas de entrada em 60 s por IP; a sexta recebe "Muitas tentativas". |
 
 ## Nomes em inglês no código
 
