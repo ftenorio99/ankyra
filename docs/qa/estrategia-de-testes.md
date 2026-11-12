@@ -32,7 +32,7 @@
 ## Portão de uma story
 
 - Critérios de aceitação marcados, cada um com evidência.
-- `lint`, `typecheck`, `test` verdes; `e2e:smoke` verde se houver tela.
+- `make lint` e `make test` verdes; `make e2e` verde se houver tela.
 - Nenhum texto de interface fora de `linguagem-e-avisos.md`.
 - Story com lista de arquivos e evidências preenchidas.
 
