@@ -124,3 +124,8 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 | `atualizarDados` | `refreshData` |
 | `agruparPorClasse` | `groupByClass` |
 | `acimaDoAlvo` | `aboveTarget` |
+
+`dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
+
+### Termos ainda sem nome em inglês
+Aparecem nos corpos de `docs/arquitetura/api.md` e ainda não têm nome definido: `competencia`, `classe`, `bloco`, `modo` e os valores `dentro`, `fora` e `aporte`. A spec da primeira issue que os usar no código dá o nome e acrescenta a linha à tabela acima.

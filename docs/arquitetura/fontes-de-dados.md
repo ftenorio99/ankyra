@@ -4,7 +4,7 @@ Todas públicas e sem chave. Implementadas em `packages/market-data`, com valida
 
 ## Banco Central: SGS
 
-`GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.{código}/dados?formato=json&startDate=dd/mm/aaaa&endDate=dd/mm/aaaa`
+`GET https://api.bcb.gov.br/dados/serie/bcdata.sgs.{código}/dados?formato=json&dataInicial=dd/mm/aaaa&dataFinal=dd/mm/aaaa`
 
 Resposta: lista de `{ "data": "dd/mm/aaaa", "valor": "13.75" }`. Consultas de série diária aceitam no máximo 10 anos por chamada: dividir o intervalo.
 
@@ -17,7 +17,7 @@ Resposta: lista de `{ "data": "dd/mm/aaaa", "valor": "13.75" }`. Consultas de s�
 
 ## Banco Central: Focus (Olinda)
 
-`GET https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoSelic?$filter=calculationBase eq 0&$orderby=Data desc&$top=40&$format=json&$select=Data,Reuniao,Mediana`
+`GET https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoSelic?$filter=baseCalculo eq 0&$orderby=Data desc&$top=40&$format=json&$select=Data,Reuniao,Mediana`
 
 `Reuniao` tem a forma `R8/2026`. Usar a pesquisa mais recente: a primeira reunião futura ("próxima") e a oitava à frente ("cerca de 12 meses"). Só informativo (RN-20).
 
