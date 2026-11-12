@@ -1,0 +1,43 @@
+/* Tokens de cor da Âncora (DESIGN.md). Único lugar com valores de cor do app. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --ink: #111418;
+  --soft: #50565c;
+  --mute: #6b7177;
+  --faint: #8a9096;
+  --dim: #b8bcc0;
+  --line: #e6e7e9;
+  --line2: #f0f1f2;
+  --link: #1f4fd1;
+}
+
+/* Escolha manual: o servidor escreve data-theme a partir do cookie `theme`. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1113;
+  --ink: #ecedee;
+  --soft: #b4b9be;
+  --mute: #9aa0a6;
+  --faint: #7d838a;
+  --dim: #4a5056;
+  --line: #26292d;
+  --line2: #1c1f22;
+  --link: #9db8ff;
+}
+
+/* Sem escolha manual, segue o sistema. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1113;
+    --ink: #ecedee;
+    --soft: #b4b9be;
+    --mute: #9aa0a6;
+    --faint: #7d838a;
+    --dim: #4a5056;
+    --line: #26292d;
+    --line2: #1c1f22;
+    --link: #9db8ff;
+  }
+}

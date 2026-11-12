@@ -5,6 +5,8 @@ import { testDatabaseUrl } from "./test/test-url.mts";
 export default defineConfig({
   test: {
     globalSetup: ["./test/global-setup.ts"],
+    // Os testes de componente pedem jsdom com o comentário `@vitest-environment jsdom` no topo do arquivo.
+    setupFiles: ["./test/setup-dom.ts"],
     // Os arquivos que usam o banco compartilham as mesmas tabelas: nada de paralelismo entre eles.
     fileParallelism: false,
     env: {

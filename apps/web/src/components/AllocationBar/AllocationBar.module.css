@@ -1,0 +1,30 @@
+.bar {
+  position: relative;
+  height: 10px;
+}
+
+.bar::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line);
+}
+
+.fill {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 2px;
+  background: var(--ink);
+}
+
+.target {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 10px;
+  background: var(--ink);
+}

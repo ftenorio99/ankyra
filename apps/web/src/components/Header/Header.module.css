@@ -1,0 +1,17 @@
+.header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 16px 0;
+}
+
+.appName {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.period {
+  font-size: 13px;
+  color: var(--mute);
+}

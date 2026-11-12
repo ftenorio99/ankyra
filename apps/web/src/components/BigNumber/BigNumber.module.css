@@ -1,0 +1,18 @@
+.bigNumber {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.value {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.caption {
+  font-size: 13px;
+  color: var(--mute);
+}

@@ -1,0 +1,30 @@
+.nav {
+  border-top: 1px solid var(--line);
+}
+
+.list {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.active {
+  font-weight: 600;
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}

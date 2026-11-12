@@ -1,0 +1,51 @@
+.selector {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.options {
+  display: flex;
+  gap: 20px;
+}
+
+.option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.text {
+  font-size: 15px;
+  color: var(--mute);
+  border-bottom: 2px solid transparent;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.input:checked + .text {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.input:focus-visible + .text {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
