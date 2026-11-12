@@ -10,12 +10,21 @@ type Props = {
   options: SelectorOption[];
   value: string;
   onChange: (value: string) => void;
+  /** Desabilita o grupo inteiro (somente leitura). */
+  disabled?: boolean;
 };
 
 /** Opções em texto, lado a lado; a ativa fica sublinhada. É um grupo de rádios de verdade. */
-export function Selector({ legend, name, options, value, onChange }: Props) {
+export function Selector({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+  disabled = false,
+}: Props) {
   return (
-    <fieldset className={styles.selector}>
+    <fieldset className={styles.selector} disabled={disabled}>
       <legend className={styles.legend}>{legend}</legend>
       <div className={styles.options}>
         {options.map((option) => (

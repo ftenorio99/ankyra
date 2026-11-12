@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import styles from "./ActionLink.module.css";
 
@@ -10,9 +11,9 @@ export function ActionLink({
   children: ReactNode;
 }) {
   return (
-    <a href={href} className={styles.link}>
+    <Link href={href} className={styles.link}>
       {children}
       <span aria-hidden="true"> →</span>
-    </a>
+    </Link>
   );
 }

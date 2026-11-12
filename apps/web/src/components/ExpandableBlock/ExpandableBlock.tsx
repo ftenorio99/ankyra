@@ -8,6 +8,9 @@ type Props = {
   summary?: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** Modo controlado: quem usa decide se está aberto (ex.: um bloco aberto por vez). */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
 };
 
 /** A linha inteira é o botão; o conteúdo abre logo abaixo, sem caixa. */
@@ -16,8 +19,16 @@ export function ExpandableBlock({
   summary,
   children,
   defaultOpen = false,
+  open: controlledOpen,
+  onToggle,
 }: Props) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [internalOpen, setInternalOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? internalOpen;
+  const toggle = () => {
+    const next = !open;
+    if (controlledOpen === undefined) setInternalOpen(next);
+    onToggle?.(next);
+  };
   const id = useId();
   const buttonId = `${id}-button`;
   const regionId = `${id}-region`;
@@ -29,7 +40,7 @@ export function ExpandableBlock({
         className={styles.toggle}
         aria-expanded={open}
         aria-controls={regionId}
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggle}
       >
         <span className={styles.title}>{title}</span>
         {summary ? <span className={styles.summary}>{summary}</span> : null}

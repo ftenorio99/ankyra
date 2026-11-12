@@ -48,6 +48,31 @@ describe("proxy: proteção das rotas", () => {
     expect(isPassThrough(await databaseDown(request(path)))).toBe(true);
   });
 
+  it.each([
+    "/manifest.webmanifest",
+    "/icon/192",
+    "/icon/512",
+    "/icon/maskable",
+    "/apple-icon",
+    "/sw.js",
+  ])("CA13 (SPEC-4): %s é público para o PWA", async (path) => {
+    expect(isPassThrough(await withoutSession(request(path)))).toBe(true);
+  });
+
+  it.each([
+    "/",
+    "/carteira",
+    "/plano",
+    "/sinais",
+    "/evolucao",
+    "/aprender",
+    "/icon/192/extra",
+    "/sw.js.map",
+  ])("CA13 (SPEC-4): %s continua exigindo sessão", async (path) => {
+    const response = await withoutSession(request(path));
+    expect(response.status).toBe(307);
+  });
+
   it("/entrar fica aberto sem sessão e redireciona para / com sessão", async () => {
     expect(isPassThrough(await withoutSession(request("/entrar")))).toBe(true);
     const response = await withSession(request("/entrar"));

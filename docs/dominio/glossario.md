@@ -97,6 +97,32 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 | Botão secundário | `SecondaryButton` |
 | Link de ação | `ActionLink` |
 | Controle de tema | `ThemeControl` |
+| Registro do service worker | `ServiceWorkerRegistration` |
+| Navegação do app | `AppNavigation` |
+| Rótulo de valores de exemplo | `ExampleNotice` |
+| Blocos da carteira | `PortfolioBlocks` |
+
+### Telas e dados de exemplo
+As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, `/aprender`); os nomes no código são em inglês.
+
+| Português | Inglês no código |
+|---|---|
+| Hoje | `TodayPage` |
+| Carteira | `PortfolioPage` |
+| Plano | `PlanPage` |
+| Sinais | `SignalsPage` |
+| Evolução | `EvolutionPage` |
+| Aprender | `LearnPage` |
+| Dados de exemplo | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`, `EXAMPLE_LESSONS`) |
+| Competência | `competence` (`formatCompetence`) |
+| Aporte | `contribution` |
+| Ordem | `order` |
+| Desvio | `deviation` |
+| Janela (36 meses) | `window` |
+| Lição | `lesson` |
+| Bloco Âncora, Inflação, Brasil, Mundo | `anchor`, `inflation`, `brazil`, `world` |
+| Só aportar / Rebalancear tudo | `contribution` / `rebalance` |
+| Dentro (sinal dos juros) | `inside` |
 
 ### Identificadores
 | Português | Inglês |
@@ -150,4 +176,4 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
-Aparecem nos corpos de `docs/arquitetura/api.md` e ainda não têm nome definido: `competencia`, `classe`, `bloco`, `modo` e os valores `dentro`, `fora` e `aporte`. A spec da primeira issue que os usar no código dá o nome e acrescenta a linha à tabela acima.
+Aparecem nos corpos de `docs/arquitetura/api.md` e ainda não têm nome definido: `classe`, `bloco`, `modo` e os valores `dentro` e `fora`. A spec da primeira issue que os usar no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

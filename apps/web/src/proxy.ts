@@ -10,8 +10,12 @@ const publicFiles = [
   "/manifest.webmanifest",
   "/manifest.json",
   "/robots.txt",
+  // O service worker é buscado pelo navegador antes do login (RF-62).
+  "/sw.js",
 ];
-const publicIconPattern = /^\/(icon|apple-icon)(\.[a-z0-9]+)?$|^\/icons\//;
+// Ícones do PWA: `/icon/<id>` (generateImageMetadata), `/apple-icon` e variações com extensão.
+const publicIconPattern =
+  /^\/(icon|apple-icon)(\.[a-z0-9]+)?(\/[\w-]+)?$|^\/icons\//;
 
 function isPublic(pathname: string): boolean {
   return (

@@ -25,4 +25,20 @@ describe("ValueField (CA2)", () => {
     await user.type(input, "1500");
     expect(input).toHaveValue("1500");
   });
+
+  it("em somente leitura mostra o valor e não aceita digitação", async () => {
+    const user = userEvent.setup();
+    render(
+      <ValueField
+        label="Aporte"
+        value="5.000,00"
+        onChange={() => {}}
+        readOnly
+      />,
+    );
+    const input = screen.getByLabelText("Aporte");
+    await user.type(input, "9");
+    expect(input).toHaveValue("5.000,00");
+    expect(input).toHaveAttribute("readonly");
+  });
 });
