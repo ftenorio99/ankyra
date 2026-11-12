@@ -100,6 +100,7 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 | Registro do service worker | `ServiceWorkerRegistration` |
 | Navegação do app | `AppNavigation` |
 | Rótulo de valores de exemplo | `ExampleNotice` |
+| Blocos da carteira | `PortfolioBlocks` |
 
 ### Telas e dados de exemplo
 As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, `/aprender`); os nomes no código são em inglês.
