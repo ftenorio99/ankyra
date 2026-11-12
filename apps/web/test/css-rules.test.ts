@@ -38,11 +38,13 @@ describe("regras visuais", () => {
   });
 
   it("CA8: nenhuma cor hexadecimal fora de tokens.css", () => {
+    // Exceção (SPEC-4, CA13): o manifesto e os ícones exigem cor literal; elas ficam só em app/brand.ts.
     const files = walk(
       src,
       (path) =>
         /\.(css|tsx?)$/.test(path) &&
         !path.endsWith("tokens.css") &&
+        !path.endsWith("app/brand.ts") &&
         !/\.test\./.test(path),
     );
     for (const file of files) {
