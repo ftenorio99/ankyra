@@ -36,3 +36,91 @@ Termos na forma em que aparecem na interface e no código.
 | **Bloqueio** | Condição que impede gerar o plano, com explicação ao usuário. |
 | **v1, v2** | Versões congeladas da metodologia. |
 | **Saúde** (`/api/saude`) | Rota de verificação que responde `{ "ok": true }`. O caminho da URL é fixado em português pela story 1.1; o restante do código segue em inglês. |
+
+## Nomes em inglês no código
+
+O código usa inglês (`CLAUDE.md`); a interface e a documentação seguem em português. As tabelas abaixo são o contrato dos nomes (SPEC-5) e valem até um nome novo ser acrescentado aqui pela spec da issue que o introduz.
+
+### Blocos e classes
+| Português | Inglês no código |
+|---|---|
+| Âncora | `anchor` |
+| Inflação | `inflation` |
+| Brasil | `brazil` |
+| Mundo | `world` |
+| Classes | os códigos `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL` não mudam |
+
+### Chaves de `config/metodologia-v1.json`
+| Português | Inglês |
+|---|---|
+| `nome` | `name` |
+| `versao` | `version` |
+| `congelada_em` | `frozen_at` |
+| `inicio_acompanhamento` | `tracking_start` |
+| `pesos_alvo` | `target_weights` |
+| `bloco_brasil` | `brazil_block` |
+| `regra_ciclo_selic` | `selic_cycle_rule` |
+| `rebalanceamento` | `rebalancing` |
+| `veiculos` | `vehicles` |
+| `referencias` | `benchmarks` |
+| `criterios_revisao` | `review_criteria` |
+
+As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
+
+### Chaves de `config/copom.json`
+| Português | Inglês |
+|---|---|
+| `fonte` | `source` |
+| `reunioes` | `meetings` |
+| `inicio` | `start` |
+| `fim` | `end` |
+| `pendente` | `pending` |
+
+### Identificadores
+| Português | Inglês |
+|---|---|
+| `blocoBrasil` | `brazilBlock` |
+| `planoDoMes` | `monthlyPlan` |
+| `serieSelic` | `selicSeries` |
+| `variacaoPp` | `changePp` |
+| `executavelCentavos` | `executableCents` |
+| `calculadaCentavos` | `computedCents` |
+| `aporteCentavos` | `contributionCents` |
+| `somadoNaAncoraCentavos` | `addedToAnchorCents` |
+| `impostoEstimadoCentavos` | `estimatedTaxCents` |
+| `salvarPosicoes` | `savePositions` |
+| `proximoRebalanceamento` | `nextRebalancing` |
+| `proximaReuniao` | `nextMeeting` |
+| `mesesDesde` | `monthsSince` |
+| `carregarMetodologia` | `loadMethodology` |
+| `ultimoDia` | `lastDay` |
+| `ultimaMudanca` | `lastChange` |
+| `tipoPlano` / `tipoDoPlano` | `planType` |
+| `tipoIndicadoPelaRegra` | `ruleIndicatedType` |
+| `simularPlano` | `simulatePlan` |
+| `simularMudanca` | `simulateChange` |
+| `pesosEfetivos` | `effectiveWeights` |
+| `ordemMinima` | `minimumOrder` |
+| `obterSinais` | `getSignals` |
+| `obterHoje` | `getToday` |
+| `obterEvolucao` | `getEvolution` |
+| `obterCarteira` | `getPortfolio` |
+| `mudancaAposFechamento` | `changeAfterClose` |
+| `mesDaJanela` | `windowMonth` |
+| `fimDaJanela` | `windowEnd` |
+| `foraDoCalendario` | `outsideCalendar` |
+| `fechamentoExistente` | `existingClose` |
+| `estadoSinal` | `signalState` |
+| `estadoDoCiclo` | `cycleState` |
+| `estadoAnterior` | `previousState` |
+| `dataInicial` | `startDate` |
+| `dataFinal` | `endDate` |
+| `conclusaoDoMes` | `monthCompletion` |
+| `concluirMes` | `completeMonth` |
+| `calendarioCopom` | `copomCalendar` |
+| `calcularPlano` | `computePlan` |
+| `baseCem` | `base100` |
+| `baseCalculo` | `calculationBase` |
+| `atualizarDados` | `refreshData` |
+| `agruparPorClasse` | `groupByClass` |
+| `acimaDoAlvo` | `aboveTarget` |

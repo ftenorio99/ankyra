@@ -7,7 +7,7 @@ Notação: `fim` é o último mês fechado (competência `AAAA-MM`); `alvo` é `
 ## Metodologia
 
 ### RN-01 Pesos-alvo
-Os pesos por classe vêm de `pesos_alvo` na metodologia ativa. A soma é 1. Para a v1: `CDI 0,40 · IMAB5 0,20 · IBOV 0,10 · IMAB5P 0,05 · IRFM 0,05 · GLOBAL 0,20`.
+Os pesos por classe vêm de `target_weights` na metodologia ativa. A soma é 1. Para a v1: `CDI 0,40 · IMAB5 0,20 · IBOV 0,10 · IMAB5P 0,05 · IRFM 0,05 · GLOBAL 0,20`.
 
 ### RN-02 Blocos
 A interface agrupa classes em blocos:
@@ -16,7 +16,7 @@ A interface agrupa classes em blocos:
 |---|---|
 | Âncora | `CDI` |
 | Inflação | `IMAB5` |
-| Brasil | as classes de `bloco_brasil`: `IBOV`, `IMAB5P`, `IRFM` |
+| Brasil | as classes de `brazil_block`: `IBOV`, `IMAB5P`, `IRFM` |
 | Mundo | `GLOBAL` |
 
 Valor e peso de um bloco são a soma das suas classes.
@@ -104,7 +104,7 @@ Só informativa. Venda de ETF: 15% sobre `valor vendido × (1 − preço médio 
 ## Acompanhamento
 
 ### RN-16 Séries em base 100
-Base 100 no fechamento do mês anterior a `inicio_acompanhamento` (para a v1, out/2026).
+Base 100 no fechamento do mês anterior a `tracking_start` (para a v1, out/2026).
 
 - **Metodologia:** cota teórica mensal: a carteira rende com os pesos em vigor, recebe o aporte nos pesos efetivos, e é rebalanceada conforme RN-06.
 - **CDI:** produto acumulado de `1 + CDI do mês`.
@@ -115,7 +115,7 @@ Com o valor da carteira no fechamento de cada mês e os aportes líquidos do mê
 `retorno do mês = (valor final − aporte líquido) / valor inicial − 1`. A cota real acumula esses retornos em base 100. A tela mostra a cota real ao lado da teórica.
 
 ### RN-18 Janela de avaliação
-36 meses a partir de `inicio_acompanhamento`: nov/2026 a out/2029. `mês atual da janela = meses fechados desde o início + 1`, limitado a 36. Antes do fim da janela o app trata o resultado como informativo.
+36 meses a partir de `tracking_start`: nov/2026 a out/2029. `mês atual da janela = meses fechados desde o início + 1`, limitado a 36. Antes do fim da janela o app trata o resultado como informativo.
 
 ### RN-19 Divisão do risco
 Contribuição de risco da classe `i`: `w[i] × (Σw)[i] / (wᵀ Σ w)`, com `Σ` a covariância dos retornos mensais desde jan/2012. Agrupa-se por bloco (Âncora e Inflação juntas). Aviso quando Brasil ou Mundo passa de 70%.
