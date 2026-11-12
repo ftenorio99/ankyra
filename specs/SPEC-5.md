@@ -1,7 +1,7 @@
 # SPEC-5: padroniza os documentos e a config ao padrão da fábrica
 
 **Issue:** #5 · **PRD:** RNF-10 (idioma) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-12
+**Status:** aprovada · **Atualizada em:** 2026-11-12
 
 ## Contexto
 O `CLAUDE.md` manda que o código use nomes em inglês e que, onde a documentação antiga contradiz a fábrica, valha a fábrica. Hoje a documentação ainda tem nomes de domínio em português (`blocoBrasil`, `planoDoMes`), as chaves de `config/metodologia-v1.json` e `config/copom.json` em português, e o fluxo antigo (papéis `@dev`/`@qa`/`@architect`, branches `story/...`, commits com `[2.2]`, `npm run`). As stories do épico 2 vão ser implementadas em cima desses nomes, então a padronização precisa vir antes do primeiro código de domínio.
@@ -129,3 +129,4 @@ nenhum
 
 ## Histórico
 - 2026-11-12: criação.
+- 2026-11-12: aprovada.
