@@ -6,9 +6,9 @@ const configPath = resolve(__dirname, "../../../config/metodologia-v1.json");
 
 describe("config/metodologia-v1.json", () => {
   const config = JSON.parse(readFileSync(configPath, "utf-8")) as {
-    pesos_alvo: Record<string, number>;
+    target_weights: Record<string, number>;
   };
-  const weights = Object.values(config.pesos_alvo);
+  const weights = Object.values(config.target_weights);
 
   it("tem seis classes com peso alvo", () => {
     expect(weights).toHaveLength(6);
