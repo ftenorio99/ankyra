@@ -1,7 +1,7 @@
 # SPEC-3: adiciona tokens, tema claro e escuro e componentes-base
 
 **Issue:** #3 · **PRD:** RF-61, RNF-06, RNF-07 · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-11
+**Status:** aprovada · **Atualizada em:** 2026-11-12
 
 ## Contexto
 Terceira issue da Fundação (EPIC-1, story 1.3). A direção visual está em `DESIGN.md` (minimalista, tipográfica, claro e escuro) e o ADR 0006 manda implementá-la com CSS Modules e variáveis CSS, sem biblioteca de componentes. A #4 monta as telas em cima destes componentes. Depende só da #1 (monorepo, Vitest, ESLint, CI).
@@ -107,3 +107,4 @@ nenhum
 
 ## Histórico
 - 2026-11-11: criação.
+- 2026-11-12: aprovada.
