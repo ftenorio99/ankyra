@@ -55,7 +55,11 @@ describe("variáveis de ambiente", () => {
         /^\s+([A-Z][A-Z0-9_]+):\s*z\./gm,
       ),
     ].map((match) => match[1] as string);
-    for (const name of [...used, ...schemaKeys]) {
+    // NODE_ENV vem do próprio Next.js e do Node, não do .env.
+    const runtime = new Set(["NODE_ENV"]);
+    for (const name of [...used, ...schemaKeys].filter(
+      (name) => !runtime.has(name),
+    )) {
       expect(documented, `${name} falta no .env.example`).toContain(name);
     }
     for (const name of [
