@@ -1,7 +1,7 @@
 # SPEC-1: cria o scaffold do monorepo e os portões de qualidade
 
 **Issue:** #1 · **PRD:** RNF-09 (base de RNF-01) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** aprovada · **Atualizada em:** 2026-11-11
+**Status:** rascunho · **Atualizada em:** 2026-11-12
 
 ## Contexto
 É a primeira issue da Fundação (EPIC-1, story 1.1): todas as outras partem dela. Hoje o repositório só tem documentação e `config/`; não existe `package.json`, código nem CI. O PRD exige `lint`, `typecheck` e testes verdes em toda story (RNF-09), e o ADR 0003 exige o núcleo de domínio puro, sem rede, arquivo nem dependência de `apps/*`.
@@ -62,7 +62,8 @@ Casos-limite:
 
 **Decisões:**
 - Gerenciador npm com workspaces e nomes `@ancora/web`, `@ancora/core`, `@ancora/market-data` — ADR 0002 e `CLAUDE.md`. Alternativa descartada: pnpm, por contradizer o ADR.
-- Versões, conferidas em 2026-11-11 no registro npm (`npm view`): Next.js 16.4.6, React e React DOM 19.3.1, TypeScript 7.0.2, Vitest 5.1.0, ESLint 10.14.0 com `eslint-config-next` 16.4.6 e `typescript-eslint` 8.72.2, Prettier 3.10.0. O `package.json` fixa a faixa `^` da versão atual de cada uma e o `package-lock.json` trava o resto. Alternativa descartada: versões de memória, proibidas pelo `CLAUDE.md`.
+- Versões, conferidas em 2026-11-11 no registro npm (`npm view`): Next.js 16.4.6, React e React DOM 19.3.1, TypeScript 6.0.3, Vitest 5.1.0, ESLint 10.14.0 com `eslint-config-next` 16.4.6 e `typescript-eslint` 8.72.2, Prettier 3.10.0. O `package.json` fixa a faixa `^` da versão atual de cada uma e o `package-lock.json` trava o resto. Alternativa descartada: versões de memória, proibidas pelo `CLAUDE.md`.
+- **TypeScript 6.0.3 em vez da 7.0.2 (ajuste de 2026-11-12, pedido do usuário):** a `typescript-eslint` 8.72.2, a última estável, declara `peer typescript >=4.8.4 <6.1.0`, então o TypeScript 7 faz o `npm install` falhar com `ERESOLVE` (conferido no registro npm). O `package.json` fixa `typescript` em `^6.0.3` (a última 6.x, dentro da faixa), sem `--legacy-peer-deps` nem versão canary. Quando a `typescript-eslint` aceitar o TypeScript 7, uma issue `chore` atualiza. Alternativas descartadas: manter o TypeScript 7.0.2 com `--legacy-peer-deps` (resolução fora do contrato, e o `npm ci` do CI precisaria da mesma flag) e usar o canary `8.72.3-alpha.8` (pré-lançamento sem garantia de suporte).
 - Runtime fixado em Node 26 no `.nvmrc` (valor `26`) e `engines.node` como `>=26 <27` — recomendação da triagem. Node 26 entrou em LTS em outubro de 2026 (calendário oficial, via Context7); o Vitest 5.1.0 e o Next.js 16.4.6 aceitam essa versão. A versão menor exata não foi confirmada, porque o `nodejs.org` está bloqueado no sandbox: quem implementa confirma o `26.x` mais novo pelo `nodejs.org/dist/index.json` e, se a linha 26 não estiver em LTS ou outra for mais nova, para e pergunta na issue (`precisa-info`). Alternativa descartada: Node 24, que já está em Maintenance LTS.
 - ESLint em configuração plana (`eslint.config.mjs`) com `eslint-config-next/core-web-vitals` e `typescript-eslint`, mais uma regra `no-restricted-imports` com padrões para `packages/core/src/**` — doc do Next.js v16.4.5 (Context7) e story. Alternativa descartada: `eslint-plugin-boundaries`, por uma dependência a mais para uma regra simples.
 - Testes da restrição pela API do ESLint (`new ESLint(...).lintText`) sobre texto de isca, sem criar arquivos — comportamento verificável e sem sobras no disco. Alternativa descartada: rodar o CLI sobre arquivos temporários, mais lento e mais frágil.
@@ -74,7 +75,8 @@ Casos-limite:
 **Fontes da documentação:**
 - Next.js 16.4.6 — Context7 `/vercel/next.js/v16.4.5` (versão próxima; a 16.4.6 não consta nos IDs, versão não confirmada): Route Handler com `NextResponse.json` e `eslint.config.mjs` com `eslint-config-next/core-web-vitals`.
 - Node.js 26 — Context7 `/nodejs/nodejs.org`: calendário de LTS (Node 26 em LTS desde outubro de 2026). Versão menor não confirmada.
-- Vitest 5.1.0, ESLint 10.14.0, typescript-eslint 8.72.2, Prettier 3.10.0, TypeScript 7.0.2 — registro npm (`npm view <pacote> version`); documentação não consultada, versão não confirmada. Quem implementa consulta a doc local depois do `npm install`.
+- Vitest 5.1.0, ESLint 10.14.0, typescript-eslint 8.72.2, Prettier 3.10.0 — registro npm (`npm view <pacote> version`); documentação não consultada, versão não confirmada.
+- TypeScript 6.0.3 e `peerDependencies` do `typescript-eslint` 8.72.2 (`typescript >=4.8.4 <6.1.0`) e do `eslint-config-next` 16.4.6 (`typescript >=3.3.1`) — registro npm, consultado em 2026-11-12; documentação do TypeScript 6 não consultada. Quem implementa consulta a doc local depois do `npm install`.
 - gh 2.103.3 — nenhuma flag nova é citada neste desenho; `gh` só aparece no CI do fluxo da fábrica, fora desta spec.
 
 **ADR:** nenhum. O ADR 0002 já cobre monorepo e stack, e o 0003 cobre o núcleo puro.
@@ -91,7 +93,7 @@ Casos-limite:
 nenhum
 
 ## Riscos e dúvidas
-- Versões muito novas (TypeScript 7, ESLint 10, Vitest 5): `typescript-eslint` 8.72.2 e `eslint-config-next` 16.4.6 podem exigir ajuste de configuração; quem implementa registra o desvio na spec.
+- Versões muito novas (ESLint 10, Vitest 5): `typescript-eslint` 8.72.2 e `eslint-config-next` 16.4.6 podem exigir ajuste de configuração; quem implementa registra o desvio na spec.
 - A soma dos pesos em ponto flutuante pode dar `1.0000000000000002`; por isso a tolerância de 1e-9.
 - A regra `no-restricted-imports` cobre `import` estático, mas não `import()` dinâmico nem `require`. A implementação confirma na doc do ESLint 10 e, se faltar cobertura, acrescenta `no-restricted-syntax` para esses casos e um isca no teste do CA5.
 - O `nodejs.org` está bloqueado no sandbox: a confirmação do `26.x` pode exigir liberar o host.
@@ -99,3 +101,4 @@ nenhum
 ## Histórico
 - 2026-11-11: criação.
 - 2026-11-12: aprovada.
+- 2026-11-12: mudança (alterar) — a `typescript-eslint` 8.72.2 não aceita o TypeScript 7 (`ERESOLVE`), e o usuário pediu o TypeScript 6.0.3. CAs: incluídos nenhum; removidos nenhum; alterados nenhum (CA10 continua valendo: `strict` na base e `tsc --noEmit` verde, agora com o TypeScript 6.0.3). Troca a versão de `typescript` na decisão de versões. Volta a rascunho até nova aprovação.
