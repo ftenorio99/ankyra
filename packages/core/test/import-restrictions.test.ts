@@ -23,6 +23,8 @@ describe("restrição de importação do núcleo (CA5)", () => {
     'import x from "node:https";',
     'import x from "node:child_process";',
     'import x from "fs";',
+    'import x from "fs/promises";',
+    'import x from "child_process";',
     'import x from "http";',
     'import x from "https";',
     'import x from "net";',
