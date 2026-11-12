@@ -19,9 +19,11 @@ describe("formatBRL", () => {
 });
 
 describe("formatPercent", () => {
-  it("formata com uma casa e vírgula", () => {
+  it('formata com até uma casa e vírgula, sem ",0" no inteiro', () => {
     expect(formatPercent(38.1)).toBe("38,1%");
-    expect(formatPercent(40)).toBe("40,0%");
+    expect(formatPercent(40)).toBe("40%");
+    expect(formatPercent(20)).toBe("20%");
+    expect(formatPercent(23.3)).toBe("23,3%");
     expect(formatPercent(-1.9)).toBe("−1,9%");
   });
 

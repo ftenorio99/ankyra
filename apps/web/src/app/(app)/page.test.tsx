@@ -35,7 +35,7 @@ describe("Hoje (CA8)", () => {
       "/evolucao",
     );
     expect(screen.getAllByRole("img")).toHaveLength(4);
-    expect(screen.getByText("38,1% / 40,0%")).toBeInTheDocument();
+    expect(screen.getByText("38,1% / 40%")).toBeInTheDocument();
     expect(screen.getByText("Brasil dentro.")).toBeInTheDocument();
     expect(screen.getByText("8 e 9 de dez 2026")).toBeInTheDocument();
   });

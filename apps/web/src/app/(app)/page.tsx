@@ -26,7 +26,7 @@ export default function TodayPage() {
     <>
       <ExampleNotice />
       <section className={styles.opening}>
-        <h2 className={styles.label}>Este mês</h2>
+        <p className={styles.label}>Este mês</p>
         <Conclusion lead={EXAMPLE_PLAN.conclusion} />
         <p className={styles.support}>{EXAMPLE_PLAN.support}</p>
         <ActionLink href="/plano">Ver o plano do mês</ActionLink>

@@ -2,6 +2,7 @@ import { Conclusion, ListRow, Section } from "../../../components";
 import { EXAMPLE_SIGNAL } from "../../../example-data";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
+import { NO_DATA } from "../no-data";
 
 export const metadata = { title: "Sinais · Âncora" };
 
@@ -11,7 +12,7 @@ export default function SignalsPage() {
     <>
       <ExampleNotice />
       <section className={styles.opening}>
-        <h2 className={styles.label}>Sinal dos juros</h2>
+        <p className={styles.label}>Sinal dos juros</p>
         <Conclusion
           lead={EXAMPLE_SIGNAL.conclusion}
           rest={EXAMPLE_SIGNAL.conclusionRest}
@@ -40,8 +41,8 @@ export default function SignalsPage() {
       </Section>
 
       <Section label="O que o mercado espera">
-        <ListRow label="Selic no fim do ano" value="—" />
-        <ListRow label="Inflação em 12 meses" value="—" />
+        <ListRow label="Selic no fim do ano" value={NO_DATA} />
+        <ListRow label="Inflação em 12 meses" value={NO_DATA} />
         <p className={styles.note}>
           É só um termômetro. Os números chegam com os dados do Focus.
         </p>

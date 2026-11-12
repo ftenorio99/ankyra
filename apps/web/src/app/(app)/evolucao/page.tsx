@@ -3,6 +3,7 @@ import { Conclusion, ListRow, Section } from "../../../components";
 import { EXAMPLE_WINDOW } from "../../../example-data";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
+import { NO_DATA } from "../no-data";
 
 export const metadata = { title: "Evolução · Âncora" };
 
@@ -16,7 +17,7 @@ export default function EvolutionPage() {
       </Link>
       <ExampleNotice />
       <section className={styles.opening}>
-        <h2 className={styles.label}>Evolução</h2>
+        <p className={styles.label}>Evolução</p>
         <Conclusion
           lead={`Mês ${EXAMPLE_WINDOW.month} de ${EXAMPLE_WINDOW.of}.`}
           rest={`Julgamento em ${EXAMPLE_WINDOW.judgement}.`}
@@ -35,8 +36,8 @@ export default function EvolutionPage() {
 
       <Section label="O que os testes mostraram">
         <ListRow label="Carteira Âncora" value="12,7% a.a." />
-        <ListRow label="LCI/LCA" value="—" />
-        <ListRow label="CDI" value="—" />
+        <ListRow label="LCI/LCA" value={NO_DATA} />
+        <ListRow label="CDI" value={NO_DATA} />
         <p className={styles.note}>
           De jan 2012 a out 2026, com R$ 100 mil iniciais e R$ 5 mil por mês.
           Resultados de testes históricos. O que vale é o acompanhamento a
@@ -45,8 +46,8 @@ export default function EvolutionPage() {
       </Section>
 
       <Section label="Nos piores momentos do teste">
-        <ListRow label="Pior mês" value="—" />
-        <ListRow label="Pior janela de 12 meses" value="—" />
+        <ListRow label="Pior mês" value={NO_DATA} />
+        <ListRow label="Pior janela de 12 meses" value={NO_DATA} />
       </Section>
 
       <Section label="Combinado da v1">

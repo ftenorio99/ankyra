@@ -8,6 +8,7 @@ import { EXAMPLE_BLOCKS, EXAMPLE_TOTAL_CENTS } from "../../../example-data";
 import { formatBRL } from "../../../lib/format";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
+import { NO_DATA } from "../no-data";
 import { PortfolioBlocks } from "./portfolio-blocks";
 
 export const metadata = { title: "Carteira · Âncora" };
@@ -34,10 +35,10 @@ export default function PortfolioPage() {
           A divisão do risco entre os blocos aparece quando houver dados de
           mercado.
         </p>
-        <ListRow label="Âncora e Inflação" value="—" />
-        <ListRow label="Brasil" value="—" />
-        <ListRow label="Mundo" value="—" />
-        <ListRow label="Volatilidade estimada" value="—" />
+        <ListRow label="Âncora e Inflação" value={NO_DATA} />
+        <ListRow label="Brasil" value={NO_DATA} />
+        <ListRow label="Mundo" value={NO_DATA} />
+        <ListRow label="Volatilidade estimada" value={NO_DATA} />
       </Section>
 
       <Section label="Posições">

@@ -15,12 +15,8 @@ describe("Carteira (CA8)", () => {
     expect(
       screen.getByText("4 blocos. Toque em um para ver os ativos."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("38,1% · alvo 40,0% · −1,9 pp"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("23,3% · alvo 20,0% · +3,3 pp"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("38,1% · alvo 40% · −1,9 pp")).toBeInTheDocument();
+    expect(screen.getByText("23,3% · alvo 20% · +3,3 pp")).toBeInTheDocument();
     for (const label of ["De onde vem o risco", "Posições"]) {
       expect(screen.getByRole("heading", { name: label })).toBeInTheDocument();
     }

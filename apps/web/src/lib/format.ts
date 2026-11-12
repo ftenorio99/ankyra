@@ -4,8 +4,9 @@ const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
 });
+// Até uma casa: 38,1% e 40% (sem ",0" em valor inteiro, como em docs/ux).
 const percent = new Intl.NumberFormat("pt-BR", {
-  minimumFractionDigits: 1,
+  minimumFractionDigits: 0,
   maximumFractionDigits: 1,
 });
 const MONTHS = [
@@ -37,7 +38,7 @@ export function formatBRL(cents: number): string {
   return typographicMinus(brl.format(cents / 100).replace(/ /g, " "));
 }
 
-/** Percentual (38.1) → "38,1%". */
+/** Percentual (38.1) → "38,1%"; inteiro (40) → "40%". */
 export function formatPercent(value: number): string {
   if (!Number.isFinite(value)) {
     throw new RangeError(
