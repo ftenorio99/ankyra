@@ -80,6 +80,24 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 | `fim` | `end` |
 | `pendente` | `pending` |
 
+### Componentes de interface
+| Português | Inglês no código |
+|---|---|
+| Cabeçalho | `Header` |
+| Navegação | `Navigation` |
+| Seção | `Section` |
+| Conclusão | `Conclusion` |
+| Número grande | `BigNumber` |
+| Barra de alocação | `AllocationBar` |
+| Linha de lista | `ListRow` |
+| Bloco expansível | `ExpandableBlock` |
+| Seletor | `Selector` |
+| Campo de valor | `ValueField` |
+| Botão primário | `PrimaryButton` |
+| Botão secundário | `SecondaryButton` |
+| Link de ação | `ActionLink` |
+| Controle de tema | `ThemeControl` |
+
 ### Identificadores
 | Português | Inglês |
 |---|---|
