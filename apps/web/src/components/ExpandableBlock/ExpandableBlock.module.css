@@ -1,0 +1,39 @@
+.block {
+  border-bottom: 1px solid var(--line2);
+}
+
+.toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.summary {
+  font-size: 15px;
+  color: var(--mute);
+}
+
+.sign {
+  font-size: 15px;
+  color: var(--ink);
+  transition: opacity 150ms ease;
+}
+
+.content {
+  padding-bottom: 16px;
+  color: var(--soft);
+}

@@ -1,0 +1,13 @@
+.conclusion {
+  padding-top: 48px;
+  font-size: 40px;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+.rest {
+  font-size: 40px;
+  color: var(--faint);
+}

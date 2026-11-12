@@ -1,0 +1,39 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.prefix {
+  font-size: 40px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  font-size: 40px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}

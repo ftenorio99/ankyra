@@ -1,0 +1,11 @@
+.section {
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+}
+
+.label {
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--mute);
+}
