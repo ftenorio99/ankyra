@@ -1,0 +1,31 @@
+{
+  "name": "ancora",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Âncora: apoio à decisão para a Carteira Âncora.",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ancora/web",
+    "build": "npm run build -w @ancora/web",
+    "lint": "eslint . && prettier --check apps packages .github *.json *.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "format": "prettier --write apps packages .github *.json *.mjs",
+    "e2e:smoke": "node -e \"console.log('e2e:smoke é um marcador: o Playwright chega na story 1.4.')\""
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "eslint": "^10.14.0",
+    "eslint-config-next": "^16.4.6",
+    "prettier": "^3.10.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.72.2",
+    "vitest": "^5.1.0"
+  }
+}

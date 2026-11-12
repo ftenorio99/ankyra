@@ -35,3 +35,4 @@ Termos na forma em que aparecem na interface e no código.
 | **Fora da estratégia** | Posição do usuário que não pertence a nenhuma classe. |
 | **Bloqueio** | Condição que impede gerar o plano, com explicação ao usuário. |
 | **v1, v2** | Versões congeladas da metodologia. |
+| **Saúde** (`/api/saude`) | Rota de verificação que responde `{ "ok": true }`. O caminho da URL é fixado em português pela story 1.1; o restante do código segue em inglês. |

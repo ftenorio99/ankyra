@@ -22,3 +22,4 @@ Thumbs.db
 # dados locais e exportações pessoais
 data/local/
 *.sqlite
+next-env.d.ts
