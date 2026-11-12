@@ -15,14 +15,14 @@ Ter o repositório executável: monorepo, aplicação web vazia com login, banco
 Qualquer regra de negócio; dados reais.
 
 ## Critérios de sucesso
-- `npm run lint`, `typecheck`, `test` e `e2e:smoke` passam localmente e na CI.
+- `make lint`, `make test` e `make e2e` passam localmente e na CI.
 - As cinco telas principais e a Evolução abrem, navegam e respeitam o tema.
 - Contraste verificado automaticamente nos dois temas.
 
 ## Stories
-| ID | Story | Executor | Portão |
-|---|---|---|---|
-| 1.1 | Scaffold do monorepo e portões de qualidade | `@dev` | `@architect` |
-| 1.2 | Banco, Compose e autenticação | `@dev` | `@qa` |
-| 1.3 | Tokens, tema claro e escuro e componentes-base | `@ux-design-expert` | `@dev` |
-| 1.4 | Casca das telas, navegação, PWA e smoke | `@dev` | `@qa` |
+| ID | Story |
+|---|---|
+| 1.1 | Scaffold do monorepo e portões de qualidade |
+| 1.2 | Banco, Compose e autenticação |
+| 1.3 | Tokens, tema claro e escuro e componentes-base |
+| 1.4 | Casca das telas, navegação, PWA e smoke |

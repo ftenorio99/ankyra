@@ -18,11 +18,11 @@ Coleta de dados (Épico 3); telas (Épico 4); RN-15, RN-17 e RN-19 dinâmico (é
 - O pacote não importa nada fora de si mesmo e da biblioteca padrão.
 
 ## Stories
-| ID | Story | Regras | Executor | Portão |
-|---|---|---|---|---|
-| 2.1 | Dinheiro, competência e carga da metodologia | RN-01, RN-02, RN-03 | `@dev` | `@architect` |
-| 2.2 | Sinal dos juros e pesos efetivos | RN-04, RN-05, RN-21, RN-22 | `@dev` | `@qa` |
-| 2.3 | Tipo do plano e calendário | RN-06, RN-18 | `@dev` | `@qa` |
-| 2.4 | Ordens do plano | RN-07 a RN-12 | `@dev` | `@qa` |
-| 2.5 | Série teórica e fixture de referência | RN-16 | `@dev` | `@architect` |
-| 2.6 | Posições, bloqueios e frase do mês | RN-13, RN-14, RN-23, RN-25 | `@dev` | `@qa` |
+| ID | Story | Regras |
+|---|---|---|
+| 2.1 | Dinheiro, competência e carga da metodologia | RN-01, RN-02, RN-03 |
+| 2.2 | Sinal dos juros e pesos efetivos | RN-04, RN-05, RN-21, RN-22 |
+| 2.3 | Tipo do plano e calendário | RN-06, RN-18 |
+| 2.4 | Ordens do plano | RN-07 a RN-12 |
+| 2.5 | Série teórica e fixture de referência | RN-16 |
+| 2.6 | Posições, bloqueios e frase do mês | RN-13, RN-14, RN-23, RN-25 |

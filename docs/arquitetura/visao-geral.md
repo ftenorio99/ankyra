@@ -81,14 +81,14 @@ docs/
 
 | Serviço | Faz | Usa |
 |---|---|---|
-| `obterHoje()` | Monta a tela Hoje: bloqueios, frase, blocos, sinal, datas | core, posições, séries |
-| `obterCarteira()` | Blocos, ativos, desvios, risco | core, posições |
-| `simularPlano(aporte, modo)` | Ordens e explicação, sem gravar | core |
-| `concluirMes(competência, …)` | Grava o fechamento | core, fechamentos |
-| `obterSinais()` | Estado, histórico, Focus, simulação | core, séries |
-| `obterEvolucao()` | Séries em base 100 e referências | core, séries, fechamentos |
-| `salvarPosicoes(…)` | Entrada manual, CSV, sincronização | posições |
-| `atualizarDados()` | Job diário de coleta | market-data, séries |
+| `getToday()` | Monta a tela Hoje: bloqueios, frase, blocos, sinal, datas | core, posições, séries |
+| `getPortfolio()` | Blocos, ativos, desvios, risco | core, posições |
+| `simulatePlan(aporte, modo)` | Ordens e explicação, sem gravar | core |
+| `completeMonth(competência, …)` | Grava o fechamento | core, fechamentos |
+| `getSignals()` | Estado, histórico, Focus, simulação | core, séries |
+| `getEvolution()` | Séries em base 100 e referências | core, séries, fechamentos |
+| `savePositions(…)` | Entrada manual, CSV, sincronização | posições |
+| `refreshData()` | Job diário de coleta | market-data, séries |
 
 ## Jobs
 
@@ -107,6 +107,6 @@ Cadastro desabilitado depois do primeiro usuário; cookies `HttpOnly`, `Secure`,
 
 ## Evolução prevista
 
-- Open Finance (Épico 7): novo adaptador de posições atrás de `salvarPosicoes`; nada muda no núcleo.
+- Open Finance (Épico 7): novo adaptador de posições atrás de `savePositions`; nada muda no núcleo.
 - CLI, MCP e bot (Épico 8): clientes finos sobre a API.
 - Metodologia v2: novo arquivo de config; fechamentos antigos continuam ligados à v1.

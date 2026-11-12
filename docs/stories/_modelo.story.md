@@ -2,7 +2,7 @@
 
 **Estado:** Rascunho | Pronta | Em andamento | Em revisão | Concluída
 **Épico:** EPIC-X: nome
-**Executor:** `@dev` · **Portão:** `@qa`
+**Issue:** #<nº>
 **Depende de:** —
 
 ## Objetivo
