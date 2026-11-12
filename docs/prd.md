@@ -97,20 +97,20 @@ Cada marco corresponde a um épico de `docs/epics/` e cada item a uma story (M1 
 - **4.** feat: adiciona a casca das telas, a navegação, o PWA e o smoke (F5) · depende de 2, 3 · #4
 
 ### M2 · Núcleo da metodologia (F1, F2, F3, F4, F7)
-- **5.** feat: adiciona dinheiro, competência e carga da metodologia (base) · depende de 1
-- **6.** feat: adiciona o sinal dos juros e os pesos efetivos (F4) · depende de 5
-- **7.** feat: adiciona o tipo do plano e o calendário (F3) · depende de 6
-- **8.** feat: adiciona as ordens do plano (F3) · depende de 6, 7
-- **9.** feat: adiciona a série teórica e a fixture de referência (F7) · depende de 6, 7
-- **10.** feat: adiciona posições, bloqueios e a frase do mês (F1, F2) · depende de 8
+- **5.** feat: adiciona dinheiro, competência e carga da metodologia (base) · depende de 1 · #14
+- **6.** feat: adiciona o sinal dos juros e os pesos efetivos (F4) · depende de 5 · #15
+- **7.** feat: adiciona o tipo do plano e o calendário (F3) · depende de 6 · #16
+- **8.** feat: adiciona as ordens do plano (F3) · depende de 6, 7 · #17
+- **9.** feat: adiciona a série teórica e a fixture de referência (F7) · depende de 6, 7 · #18
+- **10.** feat: adiciona posições, bloqueios e a frase do mês (F1, F2) · depende de 8 · #19
 
 ### M3 · Dados de mercado (F3, F4, F6, F7, F8)
-- **11.** feat: adiciona o cliente SGS e a série da Selic desde 2010 (F6) · depende de 2, 5
-- **12.** feat: adiciona o job diário da Selic, o frescor e a rota de saúde (F6) · depende de 11
-- **13.** feat: adiciona as expectativas da Selic do Focus (F8) · depende de 12
-- **14.** feat: adiciona o calendário do Copom (F3, F4) · depende de 5
-- **15.** feat: adiciona os retornos mensais de CDI, Anbima, Ibovespa, VT e PTAX (F7) · depende de 12
-- **16.** feat: adiciona a semente histórica desde 2012 (F7) · depende de 15
+- **11.** feat: adiciona o cliente SGS e a série da Selic desde 2010 (F6) · depende de 2, 5 · #20
+- **12.** feat: adiciona o job diário da Selic, o frescor e a rota de saúde (F6) · depende de 11 · #21
+- **13.** feat: adiciona as expectativas da Selic do Focus (F8) · depende de 12 · #22
+- **14.** feat: adiciona o calendário do Copom (F3, F4) · depende de 5 · #23
+- **15.** feat: adiciona os retornos mensais de CDI, Anbima, Ibovespa, VT e PTAX (F7) · depende de 12 · #24
+- **16.** feat: adiciona a semente histórica desde 2012 (F7) · depende de 15 · #25
 
 ### M4 · Carteira e plano (F1, F2, F3, F4, F5)
 - **17.** feat: adiciona o cadastro manual de posições, o mapeamento e a lista fora da estratégia (F2) · depende de 4, 10
