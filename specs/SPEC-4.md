@@ -1,7 +1,7 @@
 # SPEC-4: adiciona a casca das telas, a navegação, o PWA e o smoke
 
 **Issue:** #4 · **PRD:** RF-62, RNF-06, RNF-07 · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-11
+**Status:** aprovada · **Atualizada em:** 2026-11-12
 
 ## Contexto
 Última issue da Fundação (EPIC-1, story 1.4). Com o monorepo (#1), o login (#2) e os componentes e tokens (#3) prontos, falta montar o app real: layout com cabeçalho e navegação, as seis telas com a estrutura final e dados de exemplo fixos, a instalação como PWA (RF-62) e o primeiro teste de ponta a ponta. O mapa de rotas está em `docs/ux/telas-e-navegacao.md`. Esta spec supõe as três issues anteriores já integradas na `main`; se algum nome de arquivo ou de função delas tiver mudado na implementação, quem implementa usa o nome real e registra o desvio.
@@ -110,3 +110,4 @@ nenhum
 
 ## Histórico
 - 2026-11-11: criação.
+- 2026-11-12: aprovada.
