@@ -89,10 +89,12 @@ export function splitProportionally<K extends string>(
   for (const key of keys) {
     if (key === residualKey) continue;
     const share = roundHalfAwayFromZero((total * weights[key]) / weightSum);
+    assertCents(share);
     shares[key] = share;
     allocated += share;
   }
   const residual = total - allocated;
+  assertCents(residual);
   shares[residualKey] = residual === 0 ? 0 : residual;
   return shares;
 }

@@ -128,5 +128,15 @@ describe("dinheiro em centavos (ADR 0007)", () => {
         RangeError,
       );
     });
+
+    it.each([Number.MAX_SAFE_INTEGER, -Number.MAX_SAFE_INTEGER])(
+      "recusa parte calculada que não é inteiro seguro (total %s)",
+      (total) => {
+        // Pesos enormes estouram total × peso para infinito antes da divisão.
+        expect(() =>
+          splitProportionally(total, { IBOV: 1e300, CDI: 1e300 }),
+        ).toThrow(/valor em centavos inválido/);
+      },
+    );
   });
 });

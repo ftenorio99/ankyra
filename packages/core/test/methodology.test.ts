@@ -133,12 +133,16 @@ describe("RN-01: validação da metodologia (CA2)", () => {
     ]);
   });
 
-  it("recusa frozen_at e tracking_start inválidos", () => {
+  it("recusa frozen_at inválida", () => {
     const json = v1();
     json.frozen_at = "2026-02-30";
+    expect(issuesOf(json)).toEqual(['frozen_at: data inválida "2026-02-30"']);
+  });
+
+  it("recusa tracking_start inválida", () => {
+    const json = v1();
     json.tracking_start = "2026-13";
     expect(issuesOf(json)).toEqual([
-      'frozen_at: data inválida "2026-02-30"',
       'tracking_start: competência inválida "2026-13"',
     ]);
   });
@@ -188,7 +192,7 @@ describe("RN-01: tolerância de 1e-9 na soma dos pesos (CA3)", () => {
     expect(() => loadMethodology(json)).not.toThrow();
   });
 
-  it.each([1.1e-9, -1.1e-9, 2e-9])(
+  it.each([1.000001e-9, -1.000001e-9, 1.1e-9, -1.1e-9, 2e-9])(
     "RN-01: recusa soma afastada %s de 1",
     (delta) => {
       const json = v1();
