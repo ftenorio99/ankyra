@@ -14,8 +14,8 @@ async function lint(code: string, filePath = coreFile) {
 describe("restrição de importação do núcleo (CA5)", () => {
   const forbidden = [
     'import x from "../../../apps/web/src/app/page";',
-    'import x from "@ancora/web";',
-    'import x from "@ancora/market-data";',
+    'import x from "@ankyra/web";',
+    'import x from "@ankyra/market-data";',
     'import x from "node:fs";',
     'import x from "node:fs/promises";',
     'import x from "node:net";',

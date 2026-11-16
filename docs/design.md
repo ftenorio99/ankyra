@@ -32,15 +32,15 @@ rounded: 10
 shadows: none
 ---
 
-# Design system da Âncora: editorial tipográfico
+# Design system do Ankyra: editorial tipográfico
 
-Fonte da verdade do visual da Âncora. Os tokens do cabeçalho e as regras abaixo valem para todas as telas, e a implementação deve segui-los. No código, eles vivem em `apps/web/src/styles/tokens.css`, e nenhum componente usa valor solto. O arquivo muda por PR, como qualquer documento ([ADR 0009 da fábrica](https://github.com/ftenorio99/fabrica/blob/main/docs/adr/0009-aprovacao-visual-sem-ferramenta-de-design.md)).
+Fonte da verdade do visual do Ankyra. Os tokens do cabeçalho e as regras abaixo valem para todas as telas, e a implementação deve segui-los. No código, eles vivem em `apps/web/src/styles/tokens.css`, e nenhum componente usa valor solto. O arquivo muda por PR, como qualquer documento ([ADR 0009 da fábrica](https://github.com/ftenorio99/fabrica/blob/main/docs/adr/0009-aprovacao-visual-sem-ferramenta-de-design.md)).
 
 Este arquivo resume e organiza o [`DESIGN.md`](../DESIGN.md) da raiz, que continua sendo a referência detalhada (protótipo, componentes e estados). Em caso de conflito entre os dois, vale o `DESIGN.md` até que um PR alinhe este arquivo.
 
 ## Marca e estilo
 
-A interface parece uma página bem diagramada, não um painel: calma, tipográfica e sem enfeite. A Âncora ajuda a decidir; não vende nem recomenda.
+A interface parece uma página bem diagramada, não um painel: calma, tipográfica e sem enfeite. O Ankyra ajuda a decidir; não vende nem recomenda.
 
 - **Hierarquia por tipo:** tamanho, peso e espaço em branco organizam a tela; não há cartões, selos, ícones decorativos nem gradientes.
 - **Uma conclusão, um número:** cada tela abre com uma frase grande e um número grande; o resto fica em cinza.

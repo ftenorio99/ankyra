@@ -5,7 +5,7 @@ import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
 import { NO_DATA } from "../no-data";
 
-export const metadata = { title: "Evolução · Âncora" };
+export const metadata = { title: "Evolução · Ankyra" };
 
 /** Evolução (`/evolucao`), aberta a partir de Hoje. Só texto: o gráfico vem em issue própria. */
 export default function EvolutionPage() {

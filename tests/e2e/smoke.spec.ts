@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
 
 const SCREENS = [
-  { path: "/", title: "Hoje · Âncora" },
-  { path: "/carteira", title: "Carteira · Âncora" },
-  { path: "/plano", title: "Plano · Âncora" },
-  { path: "/sinais", title: "Sinais · Âncora" },
-  { path: "/evolucao", title: "Evolução · Âncora" },
-  { path: "/aprender", title: "Aprender · Âncora" },
+  { path: "/", title: "Hoje · Ankyra" },
+  { path: "/carteira", title: "Carteira · Ankyra" },
+  { path: "/plano", title: "Plano · Ankyra" },
+  { path: "/sinais", title: "Sinais · Ankyra" },
+  { path: "/evolucao", title: "Evolução · Ankyra" },
+  { path: "/aprender", title: "Aprender · Ankyra" },
 ];
 const NAV_ITEMS = [
   { label: "Hoje", path: "/" },

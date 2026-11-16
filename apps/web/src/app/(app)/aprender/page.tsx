@@ -3,7 +3,7 @@ import { EXAMPLE_LESSONS, EXAMPLE_LESSONS_READ } from "../../../example-data";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
 
-export const metadata = { title: "Aprender · Âncora" };
+export const metadata = { title: "Aprender · Ankyra" };
 
 /** Aprender (`/aprender`): lista das lições. O conteúdo chega em issue própria. */
 export default function LearnPage() {

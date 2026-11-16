@@ -16,7 +16,7 @@ describe("/_design (CA3)", () => {
   it("em desenvolvimento mostra os 13 componentes e o controle de tema", async () => {
     vi.stubEnv("NODE_ENV", "development");
     render(await DesignPage());
-    expect(screen.getByRole("banner")).toHaveTextContent("Âncora");
+    expect(screen.getByRole("banner")).toHaveTextContent("Ankyra");
     expect(
       screen.getByRole("navigation", { name: "Principal" }),
     ).toBeInTheDocument();

@@ -1,5 +1,5 @@
 // Executor de ponta a ponta. Uso: `node tests/e2e/run.mjs smoke`.
-// Sobe um Postgres isolado (ou usa E2E_DATABASE_URL, no CI), recria o banco `ancora_e2e`,
+// Sobe um Postgres isolado (ou usa E2E_DATABASE_URL, no CI), recria o banco `ankyra_e2e`,
 // aplica as migrações, constrói o app e roda o Playwright contra `next start`.
 // Nunca toca o banco de desenvolvimento. Sai com código diferente de zero se qualquer passo falhar.
 import { spawnSync } from "node:child_process";
@@ -12,7 +12,7 @@ const root = resolve(here, "../..");
 const web = resolve(root, "apps/web");
 const compose = ["compose", "-f", resolve(here, "docker-compose.yml")];
 const MODES = ["smoke"];
-const E2E_DB = "ancora_e2e";
+const E2E_DB = "ankyra_e2e";
 const PORT = process.env.E2E_PORT ?? "3200";
 
 const mode = process.argv[2];
@@ -55,7 +55,7 @@ try {
   }
   const adminUrl =
     process.env.E2E_DATABASE_URL ??
-    "postgres://ancora:ancora@localhost:55432/ancora";
+    "postgres://ankyra:ankyra@localhost:55432/ankyra";
   const databaseUrl = await recreateDatabase(adminUrl);
   const env = {
     ...process.env,
@@ -67,8 +67,8 @@ try {
     E2E_PORT: PORT,
     NODE_ENV: "production",
   };
-  run("npm", ["run", "db:migrate", "-w", "@ancora/web"], { cwd: root, env });
-  run("npm", ["run", "build", "-w", "@ancora/web"], { cwd: root, env });
+  run("npm", ["run", "db:migrate", "-w", "@ankyra/web"], { cwd: root, env });
+  run("npm", ["run", "build", "-w", "@ankyra/web"], { cwd: root, env });
   run(
     "npx",
     [

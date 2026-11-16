@@ -9,7 +9,7 @@ import "../styles/base.css";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
 
 export const metadata = {
-  title: "Âncora",
+  title: "Ankyra",
 };
 
 export default async function RootLayout({

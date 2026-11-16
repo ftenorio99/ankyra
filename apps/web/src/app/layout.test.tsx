@@ -14,7 +14,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-import RootLayout from "./layout";
+import RootLayout, { metadata } from "./layout";
 
 async function html() {
   return renderToStaticMarkup(await RootLayout({ children: <p>oi</p> }));
@@ -44,4 +44,10 @@ describe("layout raiz: tema no servidor (CA9)", () => {
       expect(markup).not.toContain("data-theme");
     },
   );
+});
+
+describe("layout raiz: nome do app (SPEC-32)", () => {
+  it("o título padrão é Ankyra", () => {
+    expect(metadata.title).toBe("Ankyra");
+  });
 });

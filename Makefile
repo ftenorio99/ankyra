@@ -18,4 +18,4 @@ db-down:
 	docker compose down
 
 db-migrate:
-	npm run db:migrate -w @ancora/web
+	npm run db:migrate -w @ankyra/web

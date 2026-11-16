@@ -18,7 +18,7 @@ import { ExampleNotice } from "./example-notice";
 import { SignOutButton } from "./sign-out-button";
 import styles from "./screen.module.css";
 
-export const metadata = { title: "Hoje · Âncora" };
+export const metadata = { title: "Hoje · Ankyra" };
 
 /** Hoje (`/`): a frase do mês, o patrimônio, os blocos, o sinal e as datas. */
 export default function TodayPage() {

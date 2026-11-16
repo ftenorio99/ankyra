@@ -2,7 +2,7 @@
 
 ## O que é
 
-**Âncora** é um aplicativo pessoal (PWA, primeiro no celular) que opera a metodologia Carteira Âncora. Ele transforma uma rotina mensal de planilha e script em três respostas diretas: se há algo a fazer, o que comprar ou vender, e como a estratégia está indo contra a régua combinada.
+**Ankyra** é um aplicativo pessoal (PWA, primeiro no celular) que opera a metodologia Carteira Âncora. Ele transforma uma rotina mensal de planilha e script em três respostas diretas: se há algo a fazer, o que comprar ou vender, e como a estratégia está indo contra a régua combinada.
 
 ## Para quem
 

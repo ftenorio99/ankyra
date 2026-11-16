@@ -6,7 +6,7 @@ Regra geral: **portar por cópia seletiva, story a story**, sem dependência ent
 
 ## O que muda de conceito
 
-| Sistema anterior | Âncora |
+| Sistema anterior | Ankyra |
 |---|---|
 | Cestas com percentual-alvo digitado pelo usuário | Pesos vêm da metodologia versionada; o usuário não edita |
 | Alvo fixo | Alvo depende do sinal dos juros (RN-05) |

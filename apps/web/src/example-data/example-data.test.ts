@@ -47,14 +47,14 @@ describe("dados de exemplo (CA9)", () => {
     }
   });
 
-  it("nada em example-data importa @ancora/core nem calcula com funções", () => {
+  it("nada em example-data importa @ankyra/core nem calcula com funções", () => {
     const dir = resolve(__dirname);
     const files = readdirSync(dir).filter(
       (name) => name.endsWith(".ts") && !name.includes(".test."),
     );
     for (const name of files) {
       const source = readFileSync(resolve(dir, name), "utf-8");
-      expect(source, name).not.toMatch(/@ancora\/core|packages\/core/);
+      expect(source, name).not.toMatch(/@ankyra\/core|packages\/core/);
       expect(source, name).not.toMatch(/\bfunction\b|=>|Math\./);
     }
   });

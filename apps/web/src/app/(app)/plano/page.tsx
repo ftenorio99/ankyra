@@ -15,7 +15,7 @@ const CHECKS = [
   "As ordens foram executadas.",
 ];
 
-export const metadata = { title: "Plano · Âncora" };
+export const metadata = { title: "Plano · Ankyra" };
 
 /** Plano (`/plano`): aporte, ordens e conferência. Somente leitura nesta etapa. */
 export default function PlanPage() {

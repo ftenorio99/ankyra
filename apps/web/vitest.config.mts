@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
 import { testDatabaseUrl } from "./test/test-url.mts";
 
-// Testes de auth e de esquema usam o Postgres do Compose, no banco `ancora_test`.
+// Testes de auth e de esquema usam o Postgres do Compose, no banco `ankyra_test`.
 export default defineConfig({
   test: {
     globalSetup: ["./test/global-setup.ts"],

@@ -5,7 +5,10 @@ describe("manifesto do PWA (CA3)", () => {
   const data = manifest();
 
   it("declara nome, standalone e start_url", () => {
-    expect(data.name).toBe("Âncora");
+    expect(data.name).toBe("Ankyra");
+    expect(data.short_name).toBe("Ankyra");
+    // A descrição cita a metodologia, que continua Carteira Âncora (SPEC-32).
+    expect(data.description).toBe("Apoio à decisão para a Carteira Âncora.");
     expect(data.display).toBe("standalone");
     expect(data.start_url).toBe("/");
     expect(data.background_color).toBeTruthy();

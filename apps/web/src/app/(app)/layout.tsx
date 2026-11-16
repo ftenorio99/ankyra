@@ -12,7 +12,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     <div className={styles.shell}>
       <div className={styles.header}>
         <Header
-          appName="Âncora"
+          appName="Ankyra"
           period={formatCompetence(EXAMPLE_COMPETENCE)}
         />
       </div>
