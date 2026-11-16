@@ -26,3 +26,14 @@ export {
   getBlocks,
   loadMethodology,
 } from "./methodology";
+export {
+  type CycleState,
+  type SelicChange,
+  type SelicPoint,
+  type SelicSeries,
+  type SignalState,
+  changeAfterClose,
+  cycleState,
+  effectiveWeights,
+  simulateChange,
+} from "./signal";
