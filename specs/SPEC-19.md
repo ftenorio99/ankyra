@@ -1,7 +1,7 @@
 # SPEC-19: adiciona posições, bloqueios e a frase do mês
 
 **Issue:** #19 · **PRD:** F1, F2 (item 10 do fatiamento; story `docs/stories/2.6.posicoes-bloqueios-e-frase.story.md`) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-16
+**Status:** aprovada · **Atualizada em:** 2026-11-16
 
 ## Contexto
 A F1 (Hoje) abre com a conclusão do mês numa frase e, quando o plano não pode ser gerado, diz o que resolver; a F2 (Carteira) mostra as posições por classe e as fora da estratégia. O núcleo já calcula sinal, tipo do plano e ordens (#15, #16, #17); falta classificar as posições (RN-13), detectar os bloqueios e avisos (RN-14, RN-23) e escolher a frase da tela Hoje (RN-25). Esta issue entrega só as funções puras em `packages/core`; as telas e o cadastro de posições ficam para o M4.
@@ -170,3 +170,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-16: criação.
+- 2026-11-16: aprovada.
