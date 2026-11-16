@@ -1,7 +1,7 @@
 # SPEC-15: adiciona o sinal dos juros e os pesos efetivos
 
 **Issue:** #15 · **PRD:** F4 (item 6 do fatiamento; RN-04, RN-05, RN-21, RN-22; RF-30, RF-33, RF-35) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** aprovada · **Atualizada em:** 2026-11-16
+**Status:** rascunho · **Atualizada em:** 2026-11-16
 
 ## Contexto
 Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou dinheiro, competência e a carga da metodologia. Falta a regra que decide se o bloco Brasil está dentro ou fora (RN-04) e os pesos que valem no mês (RN-05). O tipo do plano (#16), as ordens (#17), a série teórica (#18) e a tela Sinais (item 22 do PRD) dependem dela. O núcleo é puro e testado contra os vetores S1 a S9 de `docs/dominio/vetores-de-teste.md` (ADR 0003).
@@ -16,7 +16,7 @@ Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou di
 2. A série pode ser diária (um ponto por dia) ou só com os dias de mudança: o resultado é o mesmo, porque **mudança** é um ponto cujo `value` é diferente do `value` do ponto anterior da série. O primeiro ponto nunca é mudança, porque não tem anterior.
 3. Toda função que recebe uma série a valida antes de calcular e lança `RangeError` quando:
    - um `date` não é `CivilDate` válida;
-   - um `value` não é um número finito, ou é negativo;
+   - um `value` não é um número finito, é negativo ou tem mais de 2 casas decimais (ex.: `15.001`);
    - uma data repete a anterior (dia repetido) ou é menor que a anterior (fora de ordem).
 
    A mensagem cita a posição do ponto e o problema, em português (ex.: `série da Selic: ponto 3 (2025-06-18) fora de ordem`).
@@ -44,7 +44,7 @@ Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou di
 ### Simulação (RN-22): `simulateChange(selicSeries, { date, changePp })`
 18. Devolve uma série nova: os pontos da original e, no fim, o ponto `{ date, value }`, com `value` igual ao `value` do último ponto mais `changePp`, arredondado a 2 casas. A série original e os seus pontos não são alterados.
 19. `changePp` pode ser positivo (alta) ou negativo (corte). O resultado pode entrar em `cycleState` e em outra chamada de `simulateChange`.
-20. Lança `RangeError` quando: a série é vazia (não há valor de partida); `date` não é `CivilDate` válida ou não é posterior à data do último ponto; `changePp` não é finito ou é `0`; o `value` resultante é negativo.
+20. Lança `RangeError` quando: a série é vazia (não há valor de partida); `date` não é `CivilDate` válida ou não é posterior à data do último ponto; `changePp` não é finito, é `0` ou tem mais de 2 casas decimais (ex.: `0.004`); o `value` resultante é negativo.
 
 ### Pacote e documentação
 21. `src/index.ts` exporta os tipos e as funções acima. `packages/core/package.json` continua sem `dependencies`.
@@ -55,7 +55,7 @@ Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou di
 |---|---|---|
 | CA1 | `cycleState` reproduz os vetores S1 a S9: `state`, `lastChange`, `changePp` e `monthsSince` de cada linha (S1: `inside` com os três campos `null`; S2 a S4: `outside` com n 0, 1 e 2; S5: `inside` com n 3; S6: `inside`, `-0.25`, n 1; S7: `inside`, `lastChange` `2026-09-17`, n 2; S8: `outside`, n 0; S9: `inside`, `-0.25`, n 0) | unitário, um teste por vetor, com o número do vetor e `RN-04` no nome |
 | CA2 | Série com dia repetido e série fora de ordem lançam `RangeError`, com a posição do ponto na mensagem, em `cycleState`, `changeAfterClose` e `simulateChange` | unitário |
-| CA3 | Ponto com `date` inválida (`2026-02-30`) ou com `value` `NaN`, `Infinity` ou negativo lança `RangeError` | unitário |
+| CA3 | Ponto com `date` inválida (`2026-02-30`) ou com `value` `NaN`, `Infinity`, negativo ou com mais de 2 casas (`15.001`) lança `RangeError` | unitário |
 | CA4 | Limite do mês: uma alta no dia `lastDay(month)` dá `outside` com `monthsSince` 0 para `month`; a mesma alta no dia 1 do mês seguinte é ignorada para `month` (`inside`, campos `null`) | unitário |
 | CA5 | Série vazia, de um ponto só e de valor constante dão `inside` com os três campos `null`; série diária e série só com os dias de mudança dão o mesmo resultado para as mesmas mudanças | unitário |
 | CA6 | `changePp` sai arredondado a 2 casas: de `13.75` para `13.65` dá `-0.1` | unitário |
@@ -65,7 +65,7 @@ Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou di
 | CA10 | Propriedade: quando a última mudança considerada é um corte, o estado é `inside` em qualquer mês a partir do mês do corte, inclusive com uma alta antes dele | unitário, casos gerados por laço |
 | CA11 | `changeAfterClose`: devolve `{ date, changePp }` da mudança depois de `lastDay(end)`; devolve `null` sem mudança depois de `end`; uma mudança no próprio `lastDay(end)` dá `null`; com duas mudanças depois de `end`, devolve a mais recente | unitário, com `RN-21` no nome |
 | CA12 | `simulateChange` devolve uma série nova com o ponto somado no fim (`15` com `+0.25` dá `15.25`) e não altera a original (série e pontos congelados com `Object.freeze` passam sem erro e continuam iguais); o resultado dá `outside` em `cycleState` no mês da alta simulada | unitário, com `RN-22` no nome |
-| CA13 | `simulateChange` lança `RangeError` com série vazia, `date` igual ou anterior à do último ponto, `date` inválida, `changePp` `0` ou não finito, e `value` resultante negativo | unitário |
+| CA13 | `simulateChange` lança `RangeError` com série vazia, `date` igual ou anterior à do último ponto, `date` inválida, `changePp` `0`, não finito ou com mais de 2 casas (`0.004`), e `value` resultante negativo | unitário |
 | CA14 | `src/index.ts` exporta `cycleState`, `effectiveWeights`, `changeAfterClose`, `simulateChange` e os tipos; o teste de pureza do pacote (`package-purity.test.ts`) continua verde | unitário |
 | CA15 | `make lint` e `make test` verdes | unitário: os dois comandos na branch; o CI do PR confirma |
 | CA16 | O glossário registra `inside`/`outside`, `SignalState`, `SelicPoint`, `SelicSeries`, `CycleState`, `SelicChange` e o arquivo `signal.ts`, e tira `dentro` e `fora` dos "Termos ainda sem nome em inglês"; a story 2.2 traz checklist marcado, arquivos alterados e evidências | manual: leitura de `docs/dominio/glossario.md` e da story |
@@ -118,6 +118,7 @@ simulateChange(selicSeries: SelicSeries, change: SelicChange): SelicSeries;
 - `simulateChange` aceita alta e corte, e recusa `changePp` igual a `0`. A story define a assinatura com `changePp` livre, e o vetor S9 usa um corte hipotético depois de uma alta hipotética; um ponto sem variação não é mudança pela RN-04. Alternativa descartada: aceitar só alta, como o texto da RN-22.
 - `changePp` e o `value` simulado arredondados a 2 casas. A meta Selic tem 2 casas, e a subtração em ponto flutuante devolve valores como `-0.09999999999999964`. O sinal da mudança (alta ou corte) sai da comparação dos valores originais, antes do arredondamento. Alternativa descartada: guardar a meta em centésimos inteiros, que mudaria o formato da série combinado na story.
 - Pesos efetivos sem arredondamento, conferidos com tolerância de `1e-9`. É a tolerância que a SPEC-14 já usa para a soma dos pesos. Alternativa descartada: arredondar os pesos a um número fixo de casas, que criaria uma regra que a RN-05 não tem.
+- Meta e variação com no máximo 2 casas decimais, recusadas com `RangeError` quando têm mais. A meta Selic tem 2 casas, e sem essa recusa uma alta de 0,001 pp sairia como `outside` com `changePp: 0`, e uma simulação de 0,004 pp devolveria um ponto que não é mudança. Alternativa descartada: aceitar e comparar os valores já arredondados, o que contrariaria a RN-04 (mudança é valor diferente do dia anterior).
 - Erros da série como `RangeError`, sem classe própria. `competence.ts` e `money.ts` já usam `RangeError` para entrada inválida. Alternativa descartada: uma classe `SelicSeriesError` com lista de problemas, como o `MethodologyError`; aqui o primeiro problema basta.
 - Testes por propriedade com casos gerados por laço no Vitest, sem biblioteca nova. O repositório não tem `fast-check`, e os dois enunciados cabem numa enumeração determinística. Alternativa descartada: acrescentar `fast-check` como dependência de desenvolvimento.
 
@@ -147,3 +148,4 @@ nenhum
 ## Histórico
 - 2026-11-16: criação.
 - 2026-11-16: aprovada.
+- 2026-11-16: mudança (alterar) — a pedido do usuário, depois das sugestões da revisão automática do PR #29: meta e variação com mais de 2 casas decimais passam a ser recusadas. CAs: incluídos nenhum; removidos nenhum; alterados CA3 e CA13. Código já na branch: `packages/core/src/signal.ts` e `packages/core/test/signal.test.ts` (commit `625a67e`).
