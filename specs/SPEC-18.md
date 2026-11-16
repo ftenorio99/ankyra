@@ -1,7 +1,7 @@
 # SPEC-18: adiciona a série teórica e a fixture de referência
 
 **Issue:** #18 · **PRD:** F7 (item 9 do fatiamento; story `docs/stories/2.5.serie-teorica-e-fixture.story.md`) · **Classe:** implementacao-simples · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-16
+**Status:** aprovada · **Atualizada em:** 2026-11-16
 
 ## Contexto
 A F7 (evolução contra a régua) compara a cota teórica da metodologia com a cota real, o CDI e a LCI 92% em base 100 (RN-16). A cota teórica precisa coincidir com a da implementação de referência, que é o oráculo dos testes (ADR 0002, ADR 0003). Esta issue entrega o motor puro em `packages/core` e as fixtures que provam a coincidência; o gráfico e a cota real (RN-17) ficam para o Épico 5.
@@ -137,3 +137,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-16: criação.
+- 2026-11-16: aprovada.
