@@ -1,7 +1,7 @@
 # SPEC-17: adiciona as ordens do plano
 
 **Issue:** #17 · **PRD:** F3 (item 8 do fatiamento; story `docs/stories/2.4.ordens-do-plano.story.md`) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-16
+**Status:** aprovada · **Atualizada em:** 2026-11-16
 
 ## Contexto
 A F3 (plano do mês) mostra ao usuário as ordens do mês com a explicação. O núcleo já tem a metodologia, o sinal e os pesos efetivos (#15) e o tipo do plano (#16); falta o cálculo das ordens em si: RN-07 (rebalanceamento integral), RN-08 (mês de aporte), RN-09 (ordens executáveis), RN-11 (desvio) e RN-12 (explicação). Esta issue entrega só as funções puras em `packages/core`; a tela e a simulação ao digitar são o item 19 do fatiamento.
@@ -149,3 +149,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-16: criação.
+- 2026-11-16: aprovada.
