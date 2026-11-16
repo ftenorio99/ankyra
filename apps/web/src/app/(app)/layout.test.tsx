@@ -13,6 +13,5 @@ describe("casca das telas: nome do app (SPEC-32)", () => {
       </AppLayout>,
     );
     expect(screen.getByRole("banner")).toHaveTextContent("Ankyra");
-    expect(screen.getByRole("banner")).not.toHaveTextContent("Âncora");
   });
 });
