@@ -68,7 +68,7 @@ describe("RN-06: tipo do plano, vetores T1 a T6 (CA1)", () => {
     (_id, fim, previous, current) => {
       expectStates(T_SERIES, fim, previous, current);
       expect(planType(T_SERIES, fim)).toEqual({
-        type: "full-rebalancing",
+        type: "rebalance",
         reasons: ["calendar"],
       });
     },
@@ -77,7 +77,7 @@ describe("RN-06: tipo do plano, vetores T1 a T6 (CA1)", () => {
   it("RN-06: T4, fim 2027-01, dentro → fora, integral por mudança de estado", () => {
     expectStates(T_SERIES, "2027-01", "inside", "outside");
     expect(planType(T_SERIES, "2027-01")).toEqual({
-      type: "full-rebalancing",
+      type: "rebalance",
       reasons: ["state-change"],
     });
   });
@@ -91,7 +91,7 @@ describe("RN-06: os dois motivos e a volta para dentro (CA2)", () => {
     ];
     expectStates(series, "2027-03", "inside", "outside");
     expect(planType(series, "2027-03")).toEqual({
-      type: "full-rebalancing",
+      type: "rebalance",
       reasons: ["calendar", "state-change"],
     });
   });
@@ -100,7 +100,7 @@ describe("RN-06: os dois motivos e a volta para dentro (CA2)", () => {
     // A alta de janeiro deixa fora até março; em abril o bloco volta.
     expectStates(T_SERIES, "2027-04", "outside", "inside");
     expect(planType(T_SERIES, "2027-04")).toEqual({
-      type: "full-rebalancing",
+      type: "rebalance",
       reasons: ["state-change"],
     });
   });

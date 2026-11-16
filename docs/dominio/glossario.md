@@ -205,7 +205,7 @@ Arquivo de `packages/core/src`: `sinal.ts` → `signal.ts`. As funções `cycleS
 ### Núcleo: tipo do plano e calendário (#16)
 | Português | Inglês no código |
 |---|---|
-| Plano de aporte / de rebalanceamento integral (RN-06) | `contribution` / `full-rebalancing` (`PlanKind`) |
+| Plano de aporte / de rebalanceamento integral (RN-06) | `contribution` / `rebalance` (`PlanKind`), os mesmos valores de "Só aportar / Rebalancear tudo" |
 | Motivo do rebalanceamento integral: calendário / mudança de estado | `calendar` / `state-change` (`PlanReason`) |
 | Tipo do plano, com os motivos (`{ tipo, motivo }`) | `PlanType` (`{ type, reasons }`) |
 

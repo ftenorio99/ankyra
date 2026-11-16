@@ -16,7 +16,7 @@ import type { Methodology } from "./methodology";
 import { type SelicSeries, cycleState } from "./signal";
 
 /** Plano de aporte (`contribution`) ou de rebalanceamento integral. */
-export type PlanKind = "contribution" | "full-rebalancing";
+export type PlanKind = "contribution" | "rebalance";
 
 /** Por que o plano é de rebalanceamento integral (RN-06). */
 export type PlanReason = "calendar" | "state-change";
@@ -50,7 +50,7 @@ export function planType(selicSeries: SelicSeries, fim: Competence): PlanType {
   const previous = cycleState(selicSeries, addMonths(end, -1)).state;
   if (current !== previous) reasons.push("state-change");
   return {
-    type: reasons.length > 0 ? "full-rebalancing" : "contribution",
+    type: reasons.length > 0 ? "rebalance" : "contribution",
     reasons,
   };
 }
