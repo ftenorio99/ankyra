@@ -190,7 +190,19 @@ As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, 
 
 Arquivos de `packages/core/src`: `dinheiro.ts` → `money.ts`, `competencia.ts` → `competence.ts`, `metodologia.ts` → `methodology.ts`.
 
+### Núcleo: sinal dos juros (SPEC-15)
+| Português | Inglês no código |
+|---|---|
+| Dentro / fora (estado do bloco Brasil) | `inside` / `outside` |
+| Estado do sinal | `SignalState` |
+| Ponto da série da Selic (`{ data, valor }`) | `SelicPoint` (`{ date, value }`) |
+| Série da Selic | `SelicSeries` |
+| Estado do ciclo, com a justificativa | `CycleState` (`state`, `lastChange`, `changePp`, `monthsSince`) |
+| Mudança da Selic (data e variação em pp) | `SelicChange` |
+
+Arquivo de `packages/core/src`: `sinal.ts` → `signal.ts`. As funções `cycleState`, `effectiveWeights`, `changeAfterClose` e `simulateChange` já estavam na tabela de identificadores.
+
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
-Aparecem nos corpos de `docs/arquitetura/api.md` e ainda não têm nome definido: `modo` e os valores `dentro` e `fora`. A spec da primeira issue que os usar no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
+Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que os usar no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
