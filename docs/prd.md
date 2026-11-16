@@ -5,7 +5,7 @@
 Este é o PRD no formato da fábrica: funcionalidades (F), marcos e fatiamento, que o `/fabrica:backlog` lê. O detalhe dos requisitos (RF-xx e RNF-xx) e os critérios de aceite do MVP continuam em [docs/produto/prd.md](produto/prd.md). As regras ficam em [docs/dominio/regras-de-negocio.md](dominio/regras-de-negocio.md), e os épicos e as stories em `docs/epics/` e `docs/stories/`. Cada F abaixo agrupa RFs daquele documento.
 
 ## Resumo
-O Âncora é um aplicativo pessoal (PWA, pensado primeiro para o celular) que opera a Carteira Âncora v1 de ponta a ponta: gera o plano de cada mês, registra o fechamento e acompanha o resultado contra a régua do CDI. Ele existe para trocar uma rotina mensal de planilha e script por três respostas diretas: se há algo a fazer, o que comprar ou vender, e como a estratégia está indo.
+O Ankyra é um aplicativo pessoal (PWA, pensado primeiro para o celular) que opera a Carteira Âncora v1 de ponta a ponta: gera o plano de cada mês, registra o fechamento e acompanha o resultado contra a régua do CDI. Ele existe para trocar uma rotina mensal de planilha e script por três respostas diretas: se há algo a fazer, o que comprar ou vender, e como a estratégia está indo.
 
 ## Problema
 A regra da metodologia é simples, mas a execução mensal tem atrito: atualizar dados, checar o Copom, calcular quanto falta em cada bloco, lembrar do calendário de rebalanceamento. Hoje isso é feito com planilha e script. É fácil agir por impulso em mês ruim ou em dia de decisão de juros e, sem registro, não dá para julgar a estratégia com honestidade depois de três anos.

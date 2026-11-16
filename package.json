@@ -2,7 +2,7 @@
   "name": "ankyra",
   "version": "0.0.0",
   "private": true,
-  "description": "Âncora: apoio à decisão para a Carteira Âncora.",
+  "description": "Ankyra: apoio à decisão para a Carteira Âncora.",
   "engines": {
     "node": ">=26 <27"
   },
