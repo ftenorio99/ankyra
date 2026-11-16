@@ -71,6 +71,15 @@ const WEIGHT_SUM_TOLERANCE = 1e-9;
  */
 const FLOAT_SUM_SLACK = Number.EPSILON;
 
+/**
+ * Diz se a soma dos pesos é 1 dentro da tolerância da RN-01. Uso interno do
+ * pacote (o `plan.ts` valida os pesos efetivos com a mesma regra); não sai pelo
+ * `index.ts`.
+ */
+export function isWeightSumOne(sum: number): boolean {
+  return Math.abs(sum - 1) <= WEIGHT_SUM_TOLERANCE + FLOAT_SUM_SLACK;
+}
+
 const TOP_LEVEL_KEYS = [
   "name",
   "version",
@@ -145,7 +154,7 @@ function checkTargetWeights(value: unknown, issues: string[]): void {
       sum += weight;
     }
   }
-  if (allValid && Math.abs(sum - 1) > WEIGHT_SUM_TOLERANCE + FLOAT_SUM_SLACK) {
+  if (allValid && !isWeightSumOne(sum)) {
     issues.push(`target_weights: a soma dos pesos é ${sum}, e não 1`);
   }
 }
