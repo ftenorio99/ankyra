@@ -217,6 +217,23 @@ describe("computePlan: ordens executáveis (RN-09)", () => {
     );
     expect(result.explanation.zeroedByMinimum).toEqual(["IBOV"]);
   });
+
+  it("RN-09: ordem que o arredondamento leva abaixo da mínima também é zerada", () => {
+    // Mínima R$ 245 fora do múltiplo de R$ 30. IMAB5P e IRFM (R$ 250) passam
+    // pela mínima, mas arredondam para R$ 240 e são zerados; IBOV (R$ 500 →
+    // R$ 510), IMAB5 e GLOBAL (R$ 1.000 → R$ 990) ficam.
+    const result = plan({
+      current: EMPTY,
+      preferences: { minimumOrder: 24_500, roundLot: 3_000 },
+    });
+    expect(result.computed.IMAB5P).toBe(25_000);
+    expect(result.executable.IMAB5P).toBe(0);
+    expect(result.executable.IRFM).toBe(0);
+    expect(result.explanation.zeroedByMinimum).toEqual(["IMAB5P", "IRFM"]);
+    expect(Object.values(result.executable).reduce((a, b) => a + b, 0)).toBe(
+      500_000,
+    );
+  });
 });
 
 describe("deviations (RN-11)", () => {
@@ -234,6 +251,18 @@ describe("deviations (RN-11)", () => {
     expect(blocks.anchor.onTarget).toBe(false);
     expect(blocks.brazil.onTarget).toBe(false);
     expect(blocks.world.onTarget).toBe(false);
+    const expectedClasses: [AssetClass, number, boolean][] = [
+      ["CDI", -1.86, false],
+      ["IMAB5", 0.13, true],
+      ["IBOV", -1.53, false],
+      ["IMAB5P", 0.3, true],
+      ["IRFM", -0.34, true],
+      ["GLOBAL", 3.31, false],
+    ];
+    for (const [assetClass, pp, onTarget] of expectedClasses) {
+      expect(rounded(classes[assetClass].deviationPp), assetClass).toBe(pp);
+      expect(classes[assetClass].onTarget, assetClass).toBe(onTarget);
+    }
     expect(blocks.brazil.targetWeight).toBeCloseTo(0.2, 12);
     expect(classes.IBOV.currentWeight).toBeCloseTo(40_000 / 472_000, 12);
     expect(classes.IBOV.targetWeight).toBe(0.1);

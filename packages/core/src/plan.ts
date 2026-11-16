@@ -198,8 +198,9 @@ function computedOrders(
 }
 
 /**
- * RN-09: no mês de aporte, zera as ordens abaixo da ordem mínima; arredonda as
- * demais ao múltiplo; o `CDI` fica com o resíduo. No mês de aporte, se o resíduo
+ * RN-09: no mês de aporte, zera as ordens abaixo da ordem mínima, antes ou
+ * depois de arredondar; arredonda as demais ao múltiplo; o `CDI` fica com o
+ * resíduo. No mês de aporte, se o resíduo
  * ficar negativo, tira um múltiplo da classe de maior ganho de arredondamento
  * até ele voltar a zero ou mais (SPEC-17).
  */
@@ -212,10 +213,16 @@ function executableOrders(
   const executable = byClass(() => 0);
   for (const assetClass of NON_ANCHOR_CLASSES) {
     const order = computed[assetClass];
+    if (kind === "contribution" && order < minimumOrder) {
+      executable[assetClass] = 0;
+      continue;
+    }
+    const rounded = roundToMultiple(order, roundLot);
+    // Com a mínima fora do múltiplo (ex.: mínima R$ 100, múltiplo R$ 30), o
+    // arredondamento para baixo pode deixar a ordem abaixo da mínima: no mês de
+    // aporte, ela também é zerada (RN-09 item 1; CA10 da SPEC-17).
     executable[assetClass] =
-      kind === "contribution" && order < minimumOrder
-        ? 0
-        : roundToMultiple(order, roundLot);
+      kind === "contribution" && rounded < minimumOrder ? 0 : rounded;
   }
   const residual = (): Cents =>
     contribution - sumCents(NON_ANCHOR_CLASSES.map((c) => executable[c]));
