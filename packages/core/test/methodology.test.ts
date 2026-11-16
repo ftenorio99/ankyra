@@ -133,12 +133,16 @@ describe("RN-01: validação da metodologia (CA2)", () => {
     ]);
   });
 
-  it("recusa frozen_at e tracking_start inválidos", () => {
+  it("recusa frozen_at inválida", () => {
     const json = v1();
     json.frozen_at = "2026-02-30";
+    expect(issuesOf(json)).toEqual(['frozen_at: data inválida "2026-02-30"']);
+  });
+
+  it("recusa tracking_start inválida", () => {
+    const json = v1();
     json.tracking_start = "2026-13";
     expect(issuesOf(json)).toEqual([
-      'frozen_at: data inválida "2026-02-30"',
       'tracking_start: competência inválida "2026-13"',
     ]);
   });
