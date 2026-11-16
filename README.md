@@ -1,4 +1,6 @@
-# Âncora
+# Ankyra
+
+> Até novembro de 2026, o app se chamava Âncora. Os ADRs e as specs das issues já fechadas mantêm o nome antigo, como registro histórico.
 
 Aplicativo de apoio à decisão para quem segue a **Carteira Âncora**: uma metodologia própria de alocação em que o CDI é a base e a régua, e o risco fica dividido entre dois fatores, Brasil e mundo.
 

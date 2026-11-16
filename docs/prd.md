@@ -1,4 +1,4 @@
-# PRD: Âncora
+# PRD: Ankyra
 
 **Status:** rascunho · **Atualizado em:** 2026-11-12
 

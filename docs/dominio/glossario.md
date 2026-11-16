@@ -5,6 +5,7 @@ Termos na forma em que aparecem na interface e no código.
 | Termo | Significado |
 |---|---|
 | **Carteira Âncora** | A metodologia: CDI como base e régua, risco dividido entre Brasil e Mundo. |
+| **Ankyra** | O nome do aplicativo ("âncora" em grego), que até novembro de 2026 se chamava Âncora. Não confundir com a Carteira Âncora (a metodologia) nem com o bloco Âncora. |
 | **Âncora** (bloco) | Parte em CDI: LCI, LCA, Tesouro Selic. 40% no alvo. |
 | **Inflação** (bloco) | Títulos atrelados ao IPCA de até 5 anos (IMA-B 5). |
 | **Brasil** (bloco) | Ibovespa, IPCA longo (IMA-B 5+) e prefixado (IRF-M). É o bloco que entra e sai pelo sinal dos juros. |

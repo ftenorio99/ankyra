@@ -1,4 +1,4 @@
-# PRD: Âncora
+# PRD: Ankyra
 
 Versão 1.0 · 11/11/2026 · Estado: aprovado para início do desenvolvimento
 

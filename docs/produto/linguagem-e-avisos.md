@@ -21,7 +21,7 @@ Todo texto do produto (interface, lições, documentação, mensagens de commit)
 
 | Onde | Texto-base |
 |---|---|
-| Rodapé do Perfil e primeira abertura | "O Âncora registra uma metodologia pessoal em teste. Não é recomendação de investimento." |
+| Rodapé do Perfil e primeira abertura | "O Ankyra registra uma metodologia pessoal em teste. Não é recomendação de investimento." |
 | Tela Plano | "O app não envia ordens. Execute na sua corretora e marque como concluído." |
 | Tela Evolução, seção de testes | "Resultados de testes históricos. O que vale é o acompanhamento a partir de nov/2026." |
 | Qualquer valor de IR | "Estimativa. Confira com o seu preço médio." |

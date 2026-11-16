@@ -39,7 +39,7 @@ Documentos: `docs/prd.md` (produto), `specs/` (uma spec por issue), `docs/adr/` 
 
 ## Projeto
 
-Âncora: aplicativo de apoio à decisão para a Carteira Âncora (metodologia própria de alocação, com o CDI como base e régua). Produto e requisitos em `PRODUCT.md` e `docs/produto/prd.md`. O app não executa ordens nem recomenda investimentos.
+Ankyra: aplicativo de apoio à decisão para a Carteira Âncora (metodologia própria de alocação, com o CDI como base e régua). Produto e requisitos em `PRODUCT.md` e `docs/produto/prd.md`. O app não executa ordens nem recomenda investimentos.
 
 ### Como a fábrica usa a documentação existente
 - As **stories** em `docs/stories/` descrevem o escopo de produto de cada entrega. Cada story vira **uma issue** do GitHub (título `feat: ...`, corpo apontando para o arquivo da story, label `agente`). A issue conduz o fluxo; a story continua sendo a fonte do que entregar.

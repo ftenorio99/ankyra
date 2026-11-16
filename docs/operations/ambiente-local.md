@@ -24,7 +24,7 @@ npm run dev                 # http://localhost:3000
 ```
 Na primeira visita, `/entrar` mostra "Criar acesso". Depois do primeiro usuário, o cadastro fecha e só o login funciona.
 
-O `.env` fica na raiz do monorepo. Os scripts `dev`, `build` e `start` do app e o `drizzle-kit` o leem de lá. `make test` precisa do Postgres no ar: os testes usam o banco `ancora_test`, que eles mesmos criam e migram no mesmo servidor.
+O `.env` fica na raiz do monorepo. Os scripts `dev`, `build` e `start` do app e o `drizzle-kit` o leem de lá. `make test` precisa do Postgres no ar: os testes usam o banco `ankyra_test`, que eles mesmos criam e migram no mesmo servidor.
 
 ## Comandos
 Alvos do `Makefile`, que delegam aos scripts do `package.json`:
@@ -39,8 +39,8 @@ Alvos do `Makefile`, que delegam aos scripts do `package.json`:
 | `npm run format` | Formata com o Prettier |
 | `make db-up` · `make db-down` | Sobe e derruba o Postgres do Compose (o volume permanece) |
 | `make db-migrate` | Aplica as migrações versionadas de `apps/web/drizzle` |
-| `npm run db:generate -w @ancora/web` | Gera uma migração a partir de `apps/web/src/db/schema.ts` |
-| `npm run db:studio -w @ancora/web` | Explorador do banco (Drizzle Studio) |
+| `npm run db:generate -w @ankyra/web` | Gera uma migração a partir de `apps/web/src/db/schema.ts` |
+| `npm run db:studio -w @ankyra/web` | Explorador do banco (Drizzle Studio) |
 | `npm run dados:semente` | Carga histórica das séries (story 3.6) |
 | `npm run dados:atualizar` | Roda os jobs de coleta uma vez (épico 3) |
 
@@ -48,4 +48,4 @@ Alvos do `Makefile`, que delegam aos scripts do `package.json`:
 `npm run dados:exemplo` carrega a carteira de exemplo dos vetores de teste para o usuário local (a partir do épico 2).
 
 ## Windows
-O repositório fica em `C:\projetos\ancora`. Finais de linha: LF (ver `.editorconfig`). Rodar os comandos no terminal do editor ou no PowerShell.
+O repositório fica em `C:\projetos\ankyra`. Finais de linha: LF (ver `.editorconfig`). Rodar os comandos no terminal do editor ou no PowerShell.
