@@ -400,18 +400,44 @@ describe("RN-22: simulação de mudança da Selic", () => {
 
   it("RN-22: recusa entradas inválidas (CA13)", () => {
     const series: SelicSeries = [{ date: "2026-09-17", value: 0.25 }];
-    const invalid: [SelicSeries, { date: string; changePp: number }][] = [
-      [[], { date: "2026-12-10", changePp: 0.25 }],
-      [series, { date: "2026-09-17", changePp: 0.25 }],
-      [series, { date: "2026-09-16", changePp: 0.25 }],
-      [series, { date: "2026-02-30", changePp: 0.25 }],
-      [series, { date: "2026-12-10", changePp: 0 }],
-      [series, { date: "2026-12-10", changePp: Number.NaN }],
-      [series, { date: "2026-12-10", changePp: Number.POSITIVE_INFINITY }],
-      [series, { date: "2026-12-10", changePp: -0.5 }],
-    ];
-    for (const [input, change] of invalid) {
+    const invalid: [SelicSeries, { date: string; changePp: number }, RegExp][] =
+      [
+        [
+          [],
+          { date: "2026-12-10", changePp: 0.25 },
+          /série da Selic está vazia/,
+        ],
+        [
+          series,
+          { date: "2026-09-17", changePp: 0.25 },
+          /precisa ser posterior/,
+        ],
+        [
+          series,
+          { date: "2026-09-16", changePp: 0.25 },
+          /precisa ser posterior/,
+        ],
+        [series, { date: "2027-02-30", changePp: 0.25 }, /data inválida/],
+        [series, { date: "2026-12-10", changePp: 0 }, /variação inválida/],
+        [
+          series,
+          { date: "2026-12-10", changePp: Number.NaN },
+          /variação inválida/,
+        ],
+        [
+          series,
+          { date: "2026-12-10", changePp: Number.POSITIVE_INFINITY },
+          /variação inválida/,
+        ],
+        [
+          series,
+          { date: "2026-12-10", changePp: -0.5 },
+          /resultante é negativa/,
+        ],
+      ];
+    for (const [input, change, message] of invalid) {
       expect(() => simulateChange(input, change)).toThrow(RangeError);
+      expect(() => simulateChange(input, change)).toThrow(message);
     }
   });
 });
