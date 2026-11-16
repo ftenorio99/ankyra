@@ -64,10 +64,12 @@ export class MethodologyError extends Error {
 const WEIGHT_SUM_TOLERANCE = 1e-9;
 /**
  * Margem do erro de arredondamento da própria soma em ponto flutuante: sem ela,
- * pesos que se afastam exatamente 1e-9 de 1 somariam 1,0000000010000001e-9 e
- * seriam recusados.
+ * pesos que se afastam exatamente 1e-9 de 1 dariam um afastamento medido de
+ * 1,000000082740371e-9 e seriam recusados. O erro da soma fica perto de
+ * 8,3e-17, abaixo de `Number.EPSILON`, e a margem não deixa passar um
+ * afastamento de 1,000001e-9.
  */
-const FLOAT_SUM_SLACK = 1e-15;
+const FLOAT_SUM_SLACK = Number.EPSILON;
 
 const TOP_LEVEL_KEYS = [
   "name",

@@ -188,7 +188,7 @@ describe("RN-01: tolerância de 1e-9 na soma dos pesos (CA3)", () => {
     expect(() => loadMethodology(json)).not.toThrow();
   });
 
-  it.each([1.1e-9, -1.1e-9, 2e-9])(
+  it.each([1.000001e-9, -1.000001e-9, 1.1e-9, -1.1e-9, 2e-9])(
     "RN-01: recusa soma afastada %s de 1",
     (delta) => {
       const json = v1();
