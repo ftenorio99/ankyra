@@ -240,6 +240,21 @@ Arquivo de `packages/core/src`: `plano.ts` → `plan.ts`. `computePlan`, `minimu
 
 Arquivo de `packages/core/src`: `acompanhamento.ts` → `tracking.ts`. `base100` já estava na tabela de identificadores.
 
+### Núcleo: posições, bloqueios e frase do mês (SPEC-19)
+| Português | Inglês no código |
+|---|---|
+| Posição (`codigo`, `classe`, `mapeamento`, `valor_centavos`, `atualizado_em`) | `Position` (`code`, `assetClass`, `mapping`, `valueCents`, `updatedAt`) |
+| Mapeamento automático / manual / pendente | `automatic` / `manual` / `pending` (`PositionMapping`) |
+| Classificar a posição (`classificar`) | `classifyPosition` → `PositionClassification` |
+| Posições por classe e fora da estratégia | `GroupedPositions` (`byClass`, `outsideStrategy`) |
+| Bloqueios do plano (`bloqueios`) | `planBlockers` → `PlanBlockersResult` (`blockers`, `warnings`) |
+| Bloqueio: sem posições / juros desatualizados / mês já concluído | `no-positions` / `stale-selic` / `month-closed` (`PlanBlocker`) |
+| Aviso: posições antigas / posições pendentes | `stale-positions` / `pending-positions` (`PlanWarning`) |
+| Frase da tela Hoje (chave e parâmetros) | `MonthCompletion` (`key`, `params`) |
+| Chaves da frase: aporte / rebalanceamento / Brasil sai / Brasil volta / mês concluído / bloqueado | `contribution` / `rebalance` / `brazil-out` / `brazil-in` / `month-closed` / `blocked` |
+
+Arquivos de `packages/core/src`: `posicoes.ts` → `positions.ts`, `bloqueios.ts` → `blockers.ts`. `groupByClass`, `monthCompletion`, `existingClose` e `previousState` já estavam na tabela de identificadores.
+
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
