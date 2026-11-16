@@ -211,6 +211,20 @@ Arquivo de `packages/core/src`: `sinal.ts` → `signal.ts`. As funções `cycleS
 
 Arquivo de `packages/core/src`: `calendario.ts` → `calendar.ts`. As funções `planType`, `nextRebalancing`, `windowMonth` e `windowEnd` já estavam na tabela de identificadores.
 
+### Núcleo: ordens do plano (SPEC-17)
+| Português | Inglês no código |
+|---|---|
+| Plano do mês (meta, calculadas, executáveis e explicação) | `MonthlyPlan` (`target`, `computed`, `executable`, `explanation`) |
+| Entrada do plano (`{ atual, aporte, pesos, tipo, preferencias }`) | `PlanInput` (`{ current, contribution, weights, kind, preferences }`) |
+| Preferências do RN-09 (ordem mínima e múltiplo) | `PlanPreferences` (`minimumOrder`, `roundLot`); padrões em `DEFAULT_PLAN_PREFERENCES` |
+| Falta (RN-08) | `shortfall` |
+| Explicação das ordens (RN-12) | `PlanExplanation` (`aboveTarget`, `zeroedByMinimum`, `addedToAnchorCents`) |
+| Classes zeradas pela ordem mínima | `zeroedByMinimum` |
+| Desvios por classe e por bloco (RN-11) | `deviations` → `Deviations` (`classes`, `blocks`) |
+| Desvio de uma classe ou bloco | `Deviation` (`currentWeight`, `targetWeight`, `deviationPp`, `onTarget`) |
+
+Arquivo de `packages/core/src`: `plano.ts` → `plan.ts`. `computePlan`, `minimumOrder`, `aboveTarget` e `addedToAnchorCents` já estavam na tabela de identificadores.
+
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
