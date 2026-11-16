@@ -66,3 +66,21 @@ export {
   irr,
   simulate,
 } from "./tracking";
+export {
+  type GroupedPositions,
+  type Position,
+  type PositionClassification,
+  type PositionMapping,
+  classifyPosition,
+  groupByClass,
+} from "./positions";
+export {
+  type MonthCompletion,
+  type MonthCompletionInput,
+  type PlanBlocker,
+  type PlanBlockersInput,
+  type PlanBlockersResult,
+  type PlanWarning,
+  monthCompletion,
+  planBlockers,
+} from "./blockers";
