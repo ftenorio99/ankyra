@@ -1,7 +1,7 @@
 # SPEC-32: renomeia o produto de Âncora para Ankyra
 
 **Issue:** #32 · **PRD:** nenhuma F (identidade do produto: `PRODUCT.md`, `docs/produto/prd.md`) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-16
+**Status:** aprovada · **Atualizada em:** 2026-11-16
 
 ## Contexto
 O aplicativo passa a se chamar **Ankyra** ("âncora" em grego), na linha dos outros projetos do autor. O repositório (`ftenorio99/ankyra`) e a pasta local já foram renomeados fora desta issue. Falta trocar o nome no que o usuário vê, no escopo dos pacotes, nos identificadores internos, no banco de dev e de teste e na documentação viva. "Âncora" também é termo do domínio (a metodologia Carteira Âncora e o bloco Âncora) e continua nesses usos.
@@ -96,3 +96,4 @@ nenhum. A app lê `DATABASE_URL`, e o banco de produção, se existir, não prec
 
 ## Histórico
 - 2026-11-16: criação.
+- 2026-11-16: aprovada.
