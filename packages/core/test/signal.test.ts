@@ -169,7 +169,7 @@ describe("RN-04: validação da série da Selic", () => {
     );
   });
 
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.25])(
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.25, 15.001])(
     "recusa valor %s (CA3)",
     (value) => {
       const series: SelicSeries = [
@@ -419,6 +419,7 @@ describe("RN-22: simulação de mudança da Selic", () => {
         ],
         [series, { date: "2027-02-30", changePp: 0.25 }, /data inválida/],
         [series, { date: "2026-12-10", changePp: 0 }, /variação inválida/],
+        [series, { date: "2026-12-10", changePp: 0.004 }, /variação inválida/],
         [
           series,
           { date: "2026-12-10", changePp: Number.NaN },

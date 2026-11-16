@@ -55,13 +55,26 @@ function roundToHundredths(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
+/**
+ * A meta Selic e as suas variações têm no máximo 2 casas. Com mais casas, uma
+ * alta de 0,001 pp sairia como `changePp` 0, e uma simulação de 0,004 pp não
+ * mudaria a meta.
+ */
+function hasAtMostTwoDecimals(value: number): boolean {
+  return Math.abs(value * 100 - Math.round(value * 100)) < 1e-6;
+}
+
 function assertSeries(selicSeries: SelicSeries): void {
   selicSeries.forEach((point, index) => {
     const label = `série da Selic: ponto ${index + 1} (${String(point.date)})`;
     if (typeof point.date !== "string" || !isCivilDate(point.date)) {
       throw new RangeError(`${label} com data inválida`);
     }
-    if (!Number.isFinite(point.value) || point.value < 0) {
+    if (
+      !Number.isFinite(point.value) ||
+      point.value < 0 ||
+      !hasAtMostTwoDecimals(point.value)
+    ) {
       throw new RangeError(
         `${label} com valor inválido: ${String(point.value)}`,
       );
@@ -193,7 +206,11 @@ export function simulateChange(
       `simulação: a data ${change.date} precisa ser posterior a ${last.date}`,
     );
   }
-  if (!Number.isFinite(change.changePp) || change.changePp === 0) {
+  if (
+    !Number.isFinite(change.changePp) ||
+    change.changePp === 0 ||
+    !hasAtMostTwoDecimals(change.changePp)
+  ) {
     throw new RangeError(
       `simulação: variação inválida ${String(change.changePp)}`,
     );
