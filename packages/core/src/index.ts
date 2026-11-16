@@ -57,3 +57,12 @@ export {
   computePlan,
   deviations,
 } from "./plan";
+export {
+  type MonthlyReturns,
+  type Simulation,
+  type SimulationInput,
+  type SimulationMonth,
+  base100,
+  irr,
+  simulate,
+} from "./tracking";
