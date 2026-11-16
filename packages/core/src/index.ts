@@ -37,3 +37,12 @@ export {
   effectiveWeights,
   simulateChange,
 } from "./signal";
+export {
+  type PlanKind,
+  type PlanReason,
+  type PlanType,
+  nextRebalancing,
+  planType,
+  windowEnd,
+  windowMonth,
+} from "./calendar";
