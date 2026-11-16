@@ -46,3 +46,14 @@ export {
   windowEnd,
   windowMonth,
 } from "./calendar";
+export {
+  DEFAULT_PLAN_PREFERENCES,
+  type Deviation,
+  type Deviations,
+  type MonthlyPlan,
+  type PlanExplanation,
+  type PlanInput,
+  type PlanPreferences,
+  computePlan,
+  deviations,
+} from "./plan";
