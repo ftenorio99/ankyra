@@ -1,5 +1,5 @@
 {
-  "name": "ancora",
+  "name": "ankyra",
   "version": "0.0.0",
   "private": true,
   "description": "Âncora: apoio à decisão para a Carteira Âncora.",
@@ -11,8 +11,8 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev -w @ancora/web",
-    "build": "npm run build -w @ancora/web",
+    "dev": "npm run dev -w @ankyra/web",
+    "build": "npm run build -w @ankyra/web",
     "lint": "eslint . && prettier --check apps packages tests .github *.json *.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e --noEmit",
     "test": "npm run test --workspaces --if-present",

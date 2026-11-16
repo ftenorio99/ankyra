@@ -46,18 +46,18 @@ export default defineConfig([
               group: [
                 "**/apps/*",
                 "**/apps/**",
-                "@ancora/web",
-                "@ancora/web/**",
+                "@ankyra/web",
+                "@ankyra/web/**",
               ],
               message: "O núcleo não pode importar de apps/*.",
             },
             {
               group: [
-                "@ancora/market-data",
-                "@ancora/market-data/**",
+                "@ankyra/market-data",
+                "@ankyra/market-data/**",
                 "**/packages/market-data/**",
               ],
-              message: "O núcleo não pode importar de @ancora/market-data.",
+              message: "O núcleo não pode importar de @ankyra/market-data.",
             },
             {
               group: forbiddenIoModules,
