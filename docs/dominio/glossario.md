@@ -225,6 +225,20 @@ Arquivo de `packages/core/src`: `calendario.ts` → `calendar.ts`. As funções 
 
 Arquivo de `packages/core/src`: `plano.ts` → `plan.ts`. `computePlan`, `minimumOrder`, `aboveTarget` e `addedToAnchorCents` já estavam na tabela de identificadores.
 
+### Núcleo: série teórica (SPEC-18)
+| Português | Inglês no código |
+|---|---|
+| Simular a cota teórica (`simular`) | `simulate` → `Simulation` (`months`, `cashFlows`) |
+| Entrada da simulação (`{ retornos, serieSelic, inicio, fim, inicial, aporte, metodologia }`) | `SimulationInput` (`{ returns, selicSeries, start, end, initial, contribution, methodology }`) |
+| Retornos mensais por classe | `MonthlyReturns` |
+| Mês da simulação (patrimônio, cota, bloco Brasil fora) | `SimulationMonth` (`month`, `wealth`, `quota`, `brazilOutside`) |
+| Patrimônio | `wealth` |
+| Cota | `quota` |
+| Fluxos de caixa | `cashFlows` |
+| TIR (`tir`) | `irr` |
+
+Arquivo de `packages/core/src`: `acompanhamento.ts` → `tracking.ts`. `base100` já estava na tabela de identificadores.
+
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
