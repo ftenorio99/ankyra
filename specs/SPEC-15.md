@@ -1,7 +1,7 @@
 # SPEC-15: adiciona o sinal dos juros e os pesos efetivos
 
 **Issue:** #15 · **PRD:** F4 (item 6 do fatiamento; RN-04, RN-05, RN-21, RN-22; RF-30, RF-33, RF-35) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-16
+**Status:** aprovada · **Atualizada em:** 2026-11-16
 
 ## Contexto
 Segunda issue do M2 · Núcleo da metodologia (story 2.2). A SPEC-14 entregou dinheiro, competência e a carga da metodologia. Falta a regra que decide se o bloco Brasil está dentro ou fora (RN-04) e os pesos que valem no mês (RN-05). O tipo do plano (#16), as ordens (#17), a série teórica (#18) e a tela Sinais (item 22 do PRD) dependem dela. O núcleo é puro e testado contra os vetores S1 a S9 de `docs/dominio/vetores-de-teste.md` (ADR 0003).
@@ -146,3 +146,4 @@ nenhum
 
 ## Histórico
 - 2026-11-16: criação.
+- 2026-11-16: aprovada.
