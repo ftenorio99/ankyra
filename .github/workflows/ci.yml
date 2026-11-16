@@ -11,23 +11,23 @@ jobs:
   qualidade:
     runs-on: ubuntu-latest
     env:
-      POSTGRES_USER: ancora
-      POSTGRES_PASSWORD: ancora
-      POSTGRES_DB: ancora
-      DATABASE_URL: postgres://ancora:ancora@localhost:5432/ancora
+      POSTGRES_USER: ankyra
+      POSTGRES_PASSWORD: ankyra
+      POSTGRES_DB: ankyra
+      DATABASE_URL: postgres://ankyra:ankyra@localhost:5432/ankyra
       BETTER_AUTH_SECRET: segredo-de-ci-segredo-de-ci-0123456789
       BETTER_AUTH_URL: http://localhost:3000
     services:
       db:
         image: postgres:18-alpine
         env:
-          POSTGRES_USER: ancora
-          POSTGRES_PASSWORD: ancora
-          POSTGRES_DB: ancora
+          POSTGRES_USER: ankyra
+          POSTGRES_PASSWORD: ankyra
+          POSTGRES_DB: ankyra
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U ancora -d ancora"
+          --health-cmd "pg_isready -U ankyra -d ankyra"
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
@@ -41,8 +41,8 @@ jobs:
       - run: make lint
       - run: make db-migrate
       - run: make test
-      # Smoke de ponta a ponta (SPEC-4): usa o Postgres do serviço, num banco próprio (ancora_e2e).
+      # Smoke de ponta a ponta (SPEC-4): usa o Postgres do serviço, num banco próprio (ankyra_e2e).
       - run: npx playwright install --with-deps chromium
       - run: make e2e
         env:
-          E2E_DATABASE_URL: postgres://ancora:ancora@localhost:5432/ancora
+          E2E_DATABASE_URL: postgres://ankyra:ankyra@localhost:5432/ankyra

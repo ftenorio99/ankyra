@@ -1,18 +1,18 @@
 # Postgres isolado do smoke: porta própria, dados só em memória (tmpfs), descartado a cada execução.
-name: ancora-e2e
+name: ankyra-e2e
 services:
   db:
     image: postgres:18-alpine
     environment:
-      POSTGRES_USER: ancora
-      POSTGRES_PASSWORD: ancora
-      POSTGRES_DB: ancora
+      POSTGRES_USER: ankyra
+      POSTGRES_PASSWORD: ankyra
+      POSTGRES_DB: ankyra
     ports:
       - "55432:5432"
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ancora -d ancora"]
+      test: ["CMD-SHELL", "pg_isready -U ankyra -d ankyra"]
       interval: 2s
       timeout: 3s
       retries: 20

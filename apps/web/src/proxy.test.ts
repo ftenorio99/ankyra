@@ -6,7 +6,7 @@ const withSession = createProxy(async () => ({ user: { id: "1" } }));
 const withoutSession = createProxy(async () => null);
 const databaseDown = createProxy(async () => {
   throw new Error(
-    "connection refused: postgres://usuario:segredo@localhost/ancora",
+    "connection refused: postgres://usuario:segredo@localhost/ankyra",
   );
 });
 

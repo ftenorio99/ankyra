@@ -2,9 +2,9 @@ import { Client } from "pg";
 import { runMigrations } from "../src/db/migrate";
 import { testDatabaseUrl } from "./test-url.mts";
 
-const testDb = "ancora_test";
+const testDb = "ankyra_test";
 
-/** Cria o banco `ancora_test` se faltar e aplica as migrações nele. */
+/** Cria o banco `ankyra_test` se faltar e aplica as migrações nele. */
 export default async function setup() {
   const testUrl = testDatabaseUrl();
   const adminUrl = new URL(testUrl);

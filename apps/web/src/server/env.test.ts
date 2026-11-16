@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readEnv } from "./env";
 
 const valid = {
-  DATABASE_URL: "postgres://usuario:senha@localhost:5432/ancora",
+  DATABASE_URL: "postgres://usuario:senha@localhost:5432/ankyra",
   BETTER_AUTH_SECRET: "x".repeat(32),
   BETTER_AUTH_URL: "http://localhost:3000",
 };
