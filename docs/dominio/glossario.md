@@ -202,6 +202,15 @@ Arquivos de `packages/core/src`: `dinheiro.ts` → `money.ts`, `competencia.ts` 
 
 Arquivo de `packages/core/src`: `sinal.ts` → `signal.ts`. As funções `cycleState`, `effectiveWeights`, `changeAfterClose` e `simulateChange` já estavam na tabela de identificadores.
 
+### Núcleo: tipo do plano e calendário (#16)
+| Português | Inglês no código |
+|---|---|
+| Plano de aporte / de rebalanceamento integral (RN-06) | `contribution` / `full-rebalancing` (`PlanKind`) |
+| Motivo do rebalanceamento integral: calendário / mudança de estado | `calendar` / `state-change` (`PlanReason`) |
+| Tipo do plano, com os motivos (`{ tipo, motivo }`) | `PlanType` (`{ type, reasons }`) |
+
+Arquivo de `packages/core/src`: `calendario.ts` → `calendar.ts`. As funções `planType`, `nextRebalancing`, `windowMonth` e `windowEnd` já estavam na tabela de identificadores.
+
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Termos ainda sem nome em inglês
