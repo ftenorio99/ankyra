@@ -1,4 +1,4 @@
-// Service worker mínimo do Âncora (RF-62): existe para o app ser instalável.
+// Service worker mínimo do Ankyra (RF-62): existe para o app ser instalável.
 // Não guarda nada em armazenamento do navegador: dados financeiros nunca ficam no aparelho.
 self.addEventListener("install", () => {
   self.skipWaiting();

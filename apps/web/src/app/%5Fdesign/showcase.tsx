@@ -33,7 +33,7 @@ export function Showcase({ theme }: { theme?: Theme }) {
   const [amount, setAmount] = useState("5.000,00");
   return (
     <main style={{ maxWidth: 560, margin: "0 auto", padding: "0 24px" }}>
-      <Header appName="Âncora" period="nov 2026" />
+      <Header appName="Ankyra" period="nov 2026" />
       <Section label="Controle de tema">
         <ThemeControl initial={theme} />
       </Section>

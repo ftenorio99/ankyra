@@ -5,7 +5,7 @@ describe("manifesto do PWA (CA3)", () => {
   const data = manifest();
 
   it("declara nome, standalone e start_url", () => {
-    expect(data.name).toBe("Âncora");
+    expect(data.name).toBe("Ankyra");
     expect(data.display).toBe("standalone");
     expect(data.start_url).toBe("/");
     expect(data.background_color).toBeTruthy();

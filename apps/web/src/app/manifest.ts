@@ -4,8 +4,8 @@ import { BRAND_BACKGROUND } from "./brand";
 /** Manifesto do PWA (RF-62). Os ícones vêm de `icon.tsx`, gerados por ImageResponse. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Âncora",
-    short_name: "Âncora",
+    name: "Ankyra",
+    short_name: "Ankyra",
     description: "Apoio à decisão para a Carteira Âncora.",
     lang: "pt-BR",
     start_url: "/",

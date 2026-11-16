@@ -4,7 +4,7 @@ import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
 import { NO_DATA } from "../no-data";
 
-export const metadata = { title: "Sinais · Âncora" };
+export const metadata = { title: "Sinais · Ankyra" };
 
 /** Sinais (`/sinais`): o sinal dos juros, a regra e o que vem pela frente. */
 export default function SignalsPage() {

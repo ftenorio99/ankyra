@@ -11,7 +11,7 @@ import styles from "../screen.module.css";
 import { NO_DATA } from "../no-data";
 import { PortfolioBlocks } from "./portfolio-blocks";
 
-export const metadata = { title: "Carteira · Âncora" };
+export const metadata = { title: "Carteira · Ankyra" };
 
 /** Carteira (`/carteira`): os quatro blocos, de onde vem o risco e as posições. */
 export default function PortfolioPage() {
