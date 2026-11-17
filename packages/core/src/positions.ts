@@ -1,0 +1,134 @@
+/**
+ * Posições do usuário: classificação pelo código (RN-13) e soma por classe.
+ *
+ * Tudo é função pura. As datas chegam como data civil de America/Sao_Paulo,
+ * convertidas pelo chamador.
+ */
+import { type CivilDate, isCivilDate } from "./competence";
+import { ASSET_CLASSES, type AssetClass } from "./methodology";
+import { type Cents, sumCents } from "./money";
+
+/** Como a posição ganhou a classe: pela regra, pelo usuário ou ainda sem classe. */
+export type PositionMapping = "automatic" | "manual" | "pending";
+
+export interface Position {
+  code: string;
+  /** `null` = fora da estratégia ou pendente. */
+  assetClass: AssetClass | null;
+  mapping: PositionMapping;
+  valueCents: Cents;
+  /** Data civil (`AAAA-MM-DD`) da última atualização (RN-14). */
+  updatedAt: CivilDate;
+}
+
+export interface PositionClassification {
+  assetClass: AssetClass | null;
+  mapping: "automatic" | "pending";
+}
+
+export interface GroupedPositions {
+  byClass: Record<AssetClass, Cents>;
+  outsideStrategy: readonly Position[];
+}
+
+const MAPPINGS: readonly PositionMapping[] = ["automatic", "manual", "pending"];
+
+/** RN-13: tickers reconhecidos pelo código exato. */
+const TICKERS: Readonly<Record<string, AssetClass>> = {
+  LFTS11: "CDI",
+  B5P211: "IMAB5",
+  BOVA11: "IBOV",
+  IBOB11: "IBOV",
+  IB5M11: "IMAB5P",
+  B5MB11: "IMAB5P",
+  IRFM11: "IRFM",
+  WRLD11: "GLOBAL",
+};
+
+/**
+ * RN-13: tipos do `CDI` reconhecidos pelo começo do código, com a palavra
+ * inteira (`LCI Banco X 2028`, mas não `LCIX11`). CDB com liquidez diária e
+ * Tesouro IPCA+ até 5 anos ficam pendentes: o modelo de dados não guarda a
+ * liquidez nem o vencimento (SPEC-19).
+ */
+const CDI_PREFIXES: readonly string[] = ["LCI", "LCA", "TESOURO SELIC"];
+
+function normalize(code: string): string {
+  return code.trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+/** RN-13: sugere a classe pelo código; o que não reconhece fica pendente. */
+export function classifyPosition(code: string): PositionClassification {
+  if (typeof code !== "string") {
+    throw new RangeError(`código de posição inválido: ${String(code)}`);
+  }
+  const normalized = normalize(code);
+  const ticker = TICKERS[normalized];
+  if (ticker !== undefined) return { assetClass: ticker, mapping: "automatic" };
+  const isCdiType = CDI_PREFIXES.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix} `),
+  );
+  if (isCdiType) return { assetClass: "CDI", mapping: "automatic" };
+  return { assetClass: null, mapping: "pending" };
+}
+
+/** Lança `RangeError` quando a posição não tem a forma de `Position`. */
+export function assertPosition(position: unknown, index: number): void {
+  const label = `posição ${index + 1}`;
+  if (typeof position !== "object" || position === null) {
+    throw new RangeError(`${label} inválida`);
+  }
+  const { code, assetClass, mapping, valueCents, updatedAt } =
+    position as Record<string, unknown>;
+  if (typeof code !== "string") {
+    throw new RangeError(`${label} sem código`);
+  }
+  if (
+    assetClass !== null &&
+    !(ASSET_CLASSES as readonly unknown[]).includes(assetClass)
+  ) {
+    throw new RangeError(`${label} com classe inválida: ${String(assetClass)}`);
+  }
+  if (!(MAPPINGS as readonly unknown[]).includes(mapping)) {
+    throw new RangeError(
+      `${label} com mapeamento inválido: ${String(mapping)}`,
+    );
+  }
+  if (
+    typeof valueCents !== "number" ||
+    !Number.isSafeInteger(valueCents) ||
+    valueCents < 0
+  ) {
+    throw new RangeError(`${label} com valor inválido: ${String(valueCents)}`);
+  }
+  if (typeof updatedAt !== "string" || !isCivilDate(updatedAt)) {
+    throw new RangeError(`${label} com data inválida: ${String(updatedAt)}`);
+  }
+}
+
+/**
+ * Soma as posições por classe; as sem classe (fora da estratégia ou
+ * pendentes) saem à parte e não entram em `atual` (RN-13).
+ */
+export function groupByClass(positions: readonly Position[]): GroupedPositions {
+  if (!Array.isArray(positions)) {
+    throw new RangeError("lista de posições inválida");
+  }
+  positions.forEach(assertPosition);
+  const byClass = Object.fromEntries(
+    ASSET_CLASSES.map((assetClass) => [
+      assetClass,
+      sumCents(
+        positions
+          .filter((position) => position.assetClass === assetClass)
+          .map((position) => position.valueCents),
+      ),
+    ]),
+  ) as Record<AssetClass, Cents>;
+  return {
+    byClass,
+    outsideStrategy: positions.filter(
+      (position) => position.assetClass === null,
+    ),
+  };
+}
