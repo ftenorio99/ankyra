@@ -1,7 +1,7 @@
 # SPEC-20: adiciona o cliente SGS e a série da Selic desde 2010
 
 **Issue:** #20 · **PRD:** F6 (item 11 do fatiamento; story `docs/stories/3.1.cliente-sgs-e-selic.story.md`, criada com esta spec) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-19
+**Status:** aprovada · **Atualizada em:** 2026-11-19
 
 ## Contexto
 A F6 (RF-63) pede a Selic e os demais dados atualizados sem intervenção. A meta Selic (série 432 do SGS do Banco Central) é a única fonte crítica: o sinal dos juros (RN-04) e o bloqueio "juros desatualizados" (RN-23) dependem dela, e o núcleo já a recebe como `SelicSeries` (`packages/core/src/signal.ts`). Esta issue abre o Épico 3: cria o cliente do SGS em `packages/market-data`, que as issues #21 a #25 reaproveitam, a tabela da meta Selic e a função de carga com upsert. O job diário, o frescor e `/api/saude` ficam na #21.
@@ -179,3 +179,4 @@ O tempo limite usa `AbortSignal.timeout(timeoutMs)` passado como `signal` do `fe
 
 ## Histórico
 - 2026-11-19: criação.
+- 2026-11-19: aprovada.
