@@ -1,8 +1,10 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -127,4 +129,11 @@ export const preferences = pgTable("preferences", {
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+// Meta Selic diária (série 432 do SGS). O valor é `numeric(6,2)` e trafega como
+// texto do começo ao fim, sem passar por ponto flutuante.
+export const selicTarget = pgTable("selic_target", {
+  date: date("date", { mode: "string" }).primaryKey(),
+  value: numeric("value", { precision: 6, scale: 2 }).notNull(),
 });
