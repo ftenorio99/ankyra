@@ -257,5 +257,17 @@ Arquivos de `packages/core/src`: `posicoes.ts` → `positions.ts`, `bloqueios.ts
 
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
+### Dados de mercado: cliente SGS e meta Selic (SPEC-20)
+| Português | Inglês no código |
+|---|---|
+| tabela `selic_meta` (`data`, `valor`) | `selic_target` (`date`, `value`); `selicTarget` no Drizzle |
+| meta Selic (série 432) | `SelicTarget`; `SELIC_TARGET_SERIES` |
+| janela de consulta | `SgsWindow` (`start`, `end`) |
+| ponto do SGS | `SgsPoint` (`date`, `value`) |
+| início da história da Selic | `SELIC_HISTORY_START` |
+| carga da meta Selic | `loadSelicTarget` |
+
+Arquivos de `packages/market-data/src`: `sgs.ts` (`splitWindows`, `fetchSgsSeries`, `SgsError`, `BROWSER_USER_AGENT`) e `selic.ts` (`fetchSelicTarget`). Em `apps/web/src/server/market-data/`: `selic-target.ts` (`upsertSelicTarget`, `loadSelicTarget`). Nas URLs e nos filtros do SGS, `dataInicial` e `dataFinal` continuam em português, porque são o contrato do provedor.
+
 ### Termos ainda sem nome em inglês
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
