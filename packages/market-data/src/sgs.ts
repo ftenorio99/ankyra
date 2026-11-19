@@ -242,7 +242,27 @@ async function fetchWindow(
         let body: unknown;
         try {
           body = await response.json();
-        } catch {
+        } catch (error) {
+          if (isTimeoutError(error)) {
+            last = new SgsError({
+              kind: "timeout",
+              series,
+              window,
+              cause: error,
+            });
+            log(logLine({ ...context, kind: "timeout" }));
+            continue;
+          }
+          if (!(error instanceof SyntaxError)) {
+            last = new SgsError({
+              kind: "network",
+              series,
+              window,
+              cause: error,
+            });
+            log(logLine({ ...context, kind: "network" }));
+            continue;
+          }
           throw schemaError(context, "corpo: invalid_json");
         }
         return parsePoints(body, context);
@@ -257,6 +277,7 @@ async function fetchWindow(
         log(logLine({ ...context, kind: "http", status: response.status }));
         continue;
       }
+      log(logLine({ ...context, kind: "http", status: response.status }));
       throw new SgsError({
         kind: "http",
         series,

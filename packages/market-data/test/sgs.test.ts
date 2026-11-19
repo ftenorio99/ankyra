@@ -237,6 +237,51 @@ describe("fetchSgsSeries (CA5)", () => {
     expect(calls).toHaveLength(3);
     expect(error).toMatchObject({ kind: "timeout" });
   });
+
+  it("tempo esgotado na leitura do corpo é tentativa falha, não erro de esquema", async () => {
+    const calls: string[] = [];
+    const impl = (async (url: string) => {
+      calls.push(url);
+      return {
+        status: 200,
+        ok: true,
+        json: async () => {
+          throw new DOMException("The operation was aborted.", "TimeoutError");
+        },
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    const opts = options({ fetch: impl, timeoutMs: 5 });
+    const error = await fetchSgsSeries(
+      432,
+      "2010-01-01",
+      "2019-12-31",
+      opts,
+    ).catch((thrown: unknown) => thrown);
+    expect(calls).toHaveLength(3);
+    expect(opts.sleeps).toEqual([1_000, 2_000]);
+    expect(error).toMatchObject({ kind: "timeout" });
+    expect(opts.lines).toHaveLength(3);
+    expect(opts.lines[0]).toContain("tipo=timeout");
+  });
+  it("falha de rede na leitura do corpo também é tentada de novo", async () => {
+    const impl = (async () =>
+      ({
+        status: 200,
+        ok: true,
+        json: async () => {
+          throw new TypeError("terminated");
+        },
+      }) as unknown as Response) as unknown as typeof fetch;
+    const opts = options({ fetch: impl });
+    const error = await fetchSgsSeries(
+      432,
+      "2010-01-01",
+      "2019-12-31",
+      opts,
+    ).catch((thrown: unknown) => thrown);
+    expect(opts.sleeps).toEqual([1_000, 2_000]);
+    expect(error).toMatchObject({ kind: "network" });
+  });
 });
 
 describe("fetchSgsSeries (CA6)", () => {
@@ -252,16 +297,21 @@ describe("fetchSgsSeries (CA6)", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("400 é erro http, sem nova tentativa", async () => {
+  it("400 é erro http, sem nova tentativa, com a linha de log", async () => {
     const { impl, calls } = fakeFetch([response(null, 400)]);
+    const opts = options({ fetch: impl });
     const error = await fetchSgsSeries(
       432,
       "2010-01-01",
       "2019-12-31",
-      options({ fetch: impl }),
+      opts,
     ).catch((thrown: unknown) => thrown);
     expect(calls).toHaveLength(1);
     expect(error).toMatchObject({ kind: "http", status: 400 });
+    expect(opts.lines).toHaveLength(1);
+    expect(opts.lines[0]).toContain("tipo=http");
+    expect(opts.lines[0]).toContain("status=400");
+    expect(opts.lines[0]).toContain("tentativa=1");
   });
 });
 
