@@ -8,6 +8,13 @@
       "when": 1794491086436,
       "tag": "0000_initial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795110308683,
+      "tag": "0001_selic_target",
+      "breakpoints": true
     }
   ]
 }

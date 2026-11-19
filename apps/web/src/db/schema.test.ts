@@ -7,8 +7,11 @@ async function columns(table: string) {
     column_name: string;
     column_default: string | null;
     data_type: string;
+    is_nullable: string;
+    numeric_precision: number | null;
+    numeric_scale: number | null;
   }>(
-    sql`SELECT column_name, column_default, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table}`,
+    sql`SELECT column_name, column_default, data_type, is_nullable, numeric_precision, numeric_scale FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ${table}`,
   );
   return result.rows;
 }
@@ -64,5 +67,24 @@ describe("esquema do banco (CA2)", () => {
       sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'single_user'`,
     );
     expect(result.rows[0]?.indexdef).toContain("UNIQUE");
+  });
+
+  it("selic_target é date como PK e numeric(6,2) não nulo (CA11)", async () => {
+    const rows = await columns("selic_target");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(["date", "value"]);
+    expect(byName.date?.data_type).toBe("date");
+    expect(byName.date?.is_nullable).toBe("NO");
+    expect(byName.value?.data_type).toBe("numeric");
+    expect(Number(byName.value?.numeric_precision)).toBe(6);
+    expect(Number(byName.value?.numeric_scale)).toBe(2);
+    expect(byName.value?.is_nullable).toBe("NO");
+
+    const primaryKey = await getDb().execute<{ column_name: string }>(
+      sql`SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.table_schema = 'public' AND tc.table_name = 'selic_target' AND tc.constraint_type = 'PRIMARY KEY'`,
+    );
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual(["date"]);
   });
 });
