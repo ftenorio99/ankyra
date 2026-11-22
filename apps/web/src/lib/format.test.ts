@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatBRL, formatCompetence, formatPercent } from "./format";
+import {
+  formatBRL,
+  formatCivilDate,
+  formatCompetence,
+  formatPercent,
+  parseBRL,
+} from "./format";
 
 describe("formatBRL", () => {
   it("formata centavos em reais no padrão brasileiro", () => {
@@ -41,5 +47,43 @@ describe("formatCompetence", () => {
   it("recusa formato inválido", () => {
     expect(() => formatCompetence("2026-13")).toThrow(RangeError);
     expect(() => formatCompetence("11/2026")).toThrow(RangeError);
+  });
+});
+
+describe("formatCivilDate (CA14)", () => {
+  it("formata a data civil com o mês abreviado", () => {
+    expect(formatCivilDate("2026-11-22")).toBe("22 de nov 2026");
+    expect(formatCivilDate("2027-01-05")).toBe("5 de jan 2027");
+  });
+
+  it("recusa texto fora do formato AAAA-MM-DD", () => {
+    expect(() => formatCivilDate("2026-13-01")).toThrow(RangeError);
+    expect(() => formatCivilDate("22/11/2026")).toThrow(RangeError);
+  });
+});
+
+describe("parseBRL (CA14)", () => {
+  it.each([
+    ["1.234,56", 123_456],
+    ["1234,5", 123_450],
+    ["1234", 123_400],
+    ["0", 0],
+    [" 1.000,00 ", 100_000],
+    ["999.999.999.999,99", 99_999_999_999_999],
+  ])("converte %j em %d centavos", (text, cents) => {
+    expect(parseBRL(text)).toBe(cents);
+  });
+
+  it.each([
+    "",
+    "-1",
+    "1,234",
+    "12,345",
+    "abc",
+    "1.2.3,00",
+    "1000000000000",
+    "999.999.999.999,991",
+  ])("recusa %j", (text) => {
+    expect(parseBRL(text)).toBeNull();
   });
 });

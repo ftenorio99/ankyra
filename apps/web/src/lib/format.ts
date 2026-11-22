@@ -58,3 +58,36 @@ export function formatCompetence(yyyymm: string): string {
   }
   return `${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
 }
+
+/** Data civil "2026-11-22" → "22 de nov 2026". */
+export function formatCivilDate(civilDate: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(
+    civilDate,
+  );
+  if (!match) {
+    throw new RangeError(
+      `formatCivilDate: esperava AAAA-MM-DD (recebido ${civilDate})`,
+    );
+  }
+  return `${Number(match[3])} de ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+}
+
+/** Maior valor aceito nos campos de dinheiro: R$ 999.999.999.999,99. */
+const MAX_INPUT_CENTS = 99_999_999_999_999;
+// Inteiro com milhar por ponto (1.234.567) ou sem separador, e até duas casas.
+const BRL_INPUT = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/;
+
+/**
+ * Texto digitado no formato brasileiro ("1.234,56", "1234,5", "1234") →
+ * centavos inteiros. Devolve `null` para texto vazio, negativo, com mais de
+ * duas casas, milhar malformado ou acima de R$ 999.999.999.999,99.
+ */
+export function parseBRL(text: string): number | null {
+  const match = BRL_INPUT.exec(text.trim());
+  if (!match) return null;
+  const integer = Number(match[1]!.replace(/\./g, ""));
+  const fraction = Number((match[2] ?? "").padEnd(2, "0"));
+  const cents = integer * 100 + fraction;
+  if (!Number.isSafeInteger(cents) || cents > MAX_INPUT_CENTS) return null;
+  return cents;
+}
