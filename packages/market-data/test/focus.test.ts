@@ -254,17 +254,20 @@ describe("fetchFocusSelic — tentativas (CA5)", () => {
     expect(calls).toHaveLength(3);
   });
 
-  it.each([400, 404])("%i → http com o status depois de 1 chamada", async (status) => {
-    const { impl, calls } = fakeFetch([
-      response({}, status),
-      response(recorded),
-    ]);
-    const opts = options(impl);
-    const error = await fetchFocusSelic(opts).catch((e: unknown) => e);
-    expect(error).toMatchObject({ kind: "http", status });
-    expect(calls).toHaveLength(1);
-    expect(opts.sleeps).toEqual([]);
-  });
+  it.each([400, 404])(
+    "%i → http com o status depois de 1 chamada",
+    async (status) => {
+      const { impl, calls } = fakeFetch([
+        response({}, status),
+        response(recorded),
+      ]);
+      const opts = options(impl);
+      const error = await fetchFocusSelic(opts).catch((e: unknown) => e);
+      expect(error).toMatchObject({ kind: "http", status });
+      expect(calls).toHaveLength(1);
+      expect(opts.sleeps).toEqual([]);
+    },
+  );
 
   it("três falhas de rede → network", async () => {
     const fail = () => {
@@ -308,7 +311,10 @@ describe("fetchFocusSelic — tentativas (CA5)", () => {
     } as unknown as Response;
     const { impl, calls } = fakeFetch([broken, response(recorded)]);
     const error = await fetchFocusSelic(options(impl)).catch((e: unknown) => e);
-    expect(error).toMatchObject({ kind: "schema", detail: "corpo: invalid_json" });
+    expect(error).toMatchObject({
+      kind: "schema",
+      detail: "corpo: invalid_json",
+    });
     expect(calls).toHaveLength(1);
   });
 });

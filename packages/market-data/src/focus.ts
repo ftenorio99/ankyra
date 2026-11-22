@@ -104,7 +104,9 @@ export function compareMeetings(a: string, b: string): number {
 export function pickFocusOutlook(
   rows: readonly FocusSelicRow[],
 ): FocusOutlook | null {
-  const sorted = [...rows].sort((a, b) => compareMeetings(a.meeting, b.meeting));
+  const sorted = [...rows].sort((a, b) =>
+    compareMeetings(a.meeting, b.meeting),
+  );
   const first = sorted[0];
   if (!first) return null;
   const eighth = sorted[7];

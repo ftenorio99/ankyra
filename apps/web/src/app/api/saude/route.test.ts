@@ -109,7 +109,11 @@ describe("GET /api/saude", () => {
   it("mostra o frescor do Focus depois do job, com e sem erro (CA18)", async () => {
     const focus = async () => {
       const body = (await (await handleHealth({ read })).json()) as {
-        fontes: Array<{ fonte: string; cobreAte: string | null; comErro: boolean }>;
+        fontes: Array<{
+          fonte: string;
+          cobreAte: string | null;
+          comErro: boolean;
+        }>;
       };
       return body.fontes.find((fonte) => fonte.fonte === "focus");
     };

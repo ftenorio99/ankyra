@@ -123,9 +123,15 @@ describe("POST /api/jobs/focus — status do job", () => {
 
   it("200 com oitavaReuniao nula quando a pesquisa tem menos de 8 reuniões", async () => {
     const seven = recordedFocusRows("2026-11-13").filter((row) =>
-      ["R8/2026", "R1/2027", "R2/2027", "R3/2027", "R4/2027", "R5/2027", "R6/2027"].includes(
-        row.Reuniao,
-      ),
+      [
+        "R8/2026",
+        "R1/2027",
+        "R2/2027",
+        "R3/2027",
+        "R4/2027",
+        "R5/2027",
+        "R6/2027",
+      ].includes(row.Reuniao),
     );
     const setup = deps({ JOBS_SECRET: SECRET }, [olindaResponse(seven)]);
     const response = await handleFocusJob(

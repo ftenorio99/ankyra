@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { isAuthorizedJobRequest, readJobsSecret } from "../../../server/jobs/auth";
+import {
+  isAuthorizedJobRequest,
+  readJobsSecret,
+} from "../../../server/jobs/auth";
 
 /** Corpo de erro dos jobs: `{ erro: { codigo, mensagem } }`. */
 export function jobError(status: number, codigo: string, mensagem: string) {

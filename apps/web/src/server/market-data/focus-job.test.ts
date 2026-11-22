@@ -279,9 +279,13 @@ describe("runFocusJob — só informativo", () => {
           sql`SELECT date::text, value::text FROM selic_target ORDER BY date`,
         )
       ).rows,
-      freshness: (await readFreshness(db)).find((row) => row.source === "selic"),
+      freshness: (await readFreshness(db)).find(
+        (row) => row.source === "selic",
+      ),
       preferences: (
-        await db.execute(sql`SELECT row_to_json(p)::text AS json FROM preferences p`)
+        await db.execute(
+          sql`SELECT row_to_json(p)::text AS json FROM preferences p`,
+        )
       ).rows,
     });
     try {
