@@ -113,23 +113,23 @@ Cada marco corresponde a um épico de `docs/epics/` e cada item a uma story (M1 
 - **16.** feat: adiciona a semente histórica desde 2012 (F7) · depende de 15 · #25
 
 ### M4 · Carteira e plano (F1, F2, F3, F4, F5)
-- **17.** feat: adiciona o cadastro manual de posições, o mapeamento e a lista fora da estratégia (F2) · depende de 4, 10
-- **18.** feat: adiciona a tela Carteira com blocos expansíveis e a divisão do risco (F2) · depende de 17
-- **19.** feat: adiciona a simulação do plano com recálculo ao digitar (F3) · depende de 8, 12, 14, 17
-- **20.** feat: adiciona a conclusão do mês, o fechamento imutável e o histórico (F3) · depende de 19
-- **21.** feat: adiciona a tela Hoje com conclusão, bloqueios e datas (F1) · depende de 10, 14, 20
-- **22.** feat: adiciona a tela Sinais com justificativa, histórico e simulação (F4) · depende de 6, 12, 14
-- **23.** feat: adiciona o perfil e as preferências (F3, F5) · depende de 4
-- **24.** test: adiciona os testes de ponta a ponta dos fluxos críticos e a revisão de acessibilidade (base) · depende de 18, 20, 21, 22, 23
+- **17.** feat: adiciona o cadastro manual de posições, o mapeamento e a lista fora da estratégia (F2) · depende de 4, 10 · #44
+- **18.** feat: adiciona a tela Carteira com blocos expansíveis e a divisão do risco (F2) · depende de 17 · #45
+- **19.** feat: adiciona a simulação do plano com recálculo ao digitar (F3) · depende de 8, 12, 14, 17 · #46
+- **20.** feat: adiciona a conclusão do mês, o fechamento imutável e o histórico (F3) · depende de 19 · #47
+- **21.** feat: adiciona a tela Hoje com conclusão, bloqueios e datas (F1) · depende de 10, 14, 20 · #48
+- **22.** feat: adiciona a tela Sinais com justificativa, histórico e simulação (F4) · depende de 6, 12, 14 · #49
+- **23.** feat: adiciona o perfil e as preferências (F3, F5) · depende de 4 · #50
+- **24.** test: adiciona os testes de ponta a ponta dos fluxos críticos e a revisão de acessibilidade (base) · depende de 18, 20, 21, 22, 23 · #51
 
 ### M5 · Evolução e termômetros (F2, F7, F8, F9)
-- **25.** feat: adiciona as séries em base 100 e a API de evolução (F7) · depende de 9, 16, 24
-- **26.** feat: adiciona o valor mensal da carteira e a cota real (F7) · depende de 20, 25
-- **27.** feat: adiciona a tela Evolução com gráfico e referências dos testes (F7) · depende de 25, 26
-- **28.** feat: adiciona o Focus na tela Sinais (F8) · depende de 13, 22
-- **29.** feat: adiciona a estimativa de imposto nas vendas (F9) · depende de 19
-- **30.** feat: adiciona a divisão do risco com os pesos atuais (F2) · depende de 18
-- **31.** feat: adiciona o termômetro de câmbio e inflação (F8) · depende de 15, 22
+- **25.** feat: adiciona as séries em base 100 e a API de evolução (F7) · depende de 9, 16, 24 · #52
+- **26.** feat: adiciona o valor mensal da carteira e a cota real (F7) · depende de 20, 25 · #53
+- **27.** feat: adiciona a tela Evolução com gráfico e referências dos testes (F7) · depende de 25, 26 · #54
+- **28.** feat: adiciona o Focus na tela Sinais (F8) · depende de 13, 22 · #55
+- **29.** feat: adiciona a estimativa de imposto nas vendas (F9) · depende de 19 · #56
+- **30.** feat: adiciona a divisão do risco com os pesos atuais (F2) · depende de 18 · #57
+- **31.** feat: adiciona o termômetro de câmbio e inflação (F8) · depende de 15, 22 · #58
 
 ### M6 · Aprender (F10)
 - **32.** feat: adiciona as oito lições revisadas em Markdown (F10) · depende de 4
