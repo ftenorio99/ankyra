@@ -1,12 +1,9 @@
 import { NextResponse } from "next/server";
 import type { SgsFetchOptions } from "@ankyra/market-data";
 import type { Database } from "../../../../db/client";
-import {
-  isAuthorizedJobRequest,
-  readJobsSecret,
-} from "../../../../server/jobs/auth";
 import { runSelicJob } from "../../../../server/market-data/selic-job";
 import type { loadSelicTarget } from "../../../../server/market-data/selic-target";
+import { jobError as error, rejectJobRequest } from "../job-auth";
 
 export type SelicJobDeps = {
   env: Record<string, string | undefined>;
@@ -17,10 +14,6 @@ export type SelicJobDeps = {
   log?: (line: string) => void;
 } & SgsFetchOptions;
 
-function error(status: number, codigo: string, mensagem: string) {
-  return NextResponse.json({ erro: { codigo, mensagem } }, { status });
-}
-
 /**
  * `POST /api/jobs/selic`: confere o segredo, autoriza pelo cabeçalho
  * `Authorization: Bearer <JOBS_SECRET>` e roda o job. Nem o segredo nem o
@@ -30,17 +23,8 @@ export async function handleSelicJob(
   request: Request,
   deps: SelicJobDeps,
 ): Promise<Response> {
-  const secret = readJobsSecret(deps.env);
-  if (secret === null) {
-    return error(
-      503,
-      "jobs-nao-configurados",
-      "Os jobs não estão configurados neste servidor.",
-    );
-  }
-  if (!isAuthorizedJobRequest(request.headers.get("authorization"), secret)) {
-    return error(401, "nao-autorizado", "Acesso negado.");
-  }
+  const rejected = rejectJobRequest(request, deps.env);
+  if (rejected) return rejected;
 
   const result = await runSelicJob({
     db: deps.db(),

@@ -21,6 +21,8 @@ Resposta: lista de `{ "data": "dd/mm/aaaa", "valor": "13.75" }`. Consultas de s�
 
 `Reuniao` tem a forma `R8/2026`. Usar a pesquisa mais recente: a primeira reunião futura ("próxima") e a oitava à frente ("cerca de 12 meses"). Só informativo (RN-20).
 
+Os parâmetros vão codificados com `%20` no lugar do espaço: o Olinda responde 400 quando o espaço vem como `+`. `Data` vem como `AAAA-MM-DD` e `Mediana` como número JSON com até quatro casas decimais (`13.75`, `11.125`); o cliente a grava como texto com quatro casas (`13.7500`, `11.1250`). A resposta lista só reuniões futuras, cerca de 16 por pesquisa.
+
 ## Anbima: índices IMA
 
 `POST https://www.anbima.com.br/informacoes/ima/ima-sh-down.asp`

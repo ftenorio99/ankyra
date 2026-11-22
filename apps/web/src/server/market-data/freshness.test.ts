@@ -1,4 +1,4 @@
-import { SgsError } from "@ankyra/market-data";
+import { OlindaError, SgsError } from "@ankyra/market-data";
 import { describe, expect, it } from "vitest";
 import { freshnessErrorCode } from "./freshness";
 
@@ -29,5 +29,17 @@ describe("freshnessErrorCode", () => {
 
   it("qualquer outro erro grava unexpected", () => {
     expect(freshnessErrorCode(new Error("qualquer coisa"))).toBe("unexpected");
+  });
+
+  it("OlindaError: http com status, http sem status, network, timeout e schema", () => {
+    expect(
+      freshnessErrorCode(new OlindaError({ kind: "http", status: 503 })),
+    ).toBe("http 503");
+    expect(freshnessErrorCode(new OlindaError({ kind: "http" }))).toBe(
+      "unexpected",
+    );
+    for (const kind of ["network", "timeout", "schema"] as const) {
+      expect(freshnessErrorCode(new OlindaError({ kind }))).toBe(kind);
+    }
   });
 });

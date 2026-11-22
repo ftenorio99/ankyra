@@ -82,10 +82,14 @@ Valor da carteira no fechamento de cada mês, para RN-17.
 | `fonte` | text | |
 
 ### `focus_selic`
+Expectativas da Selic do Focus por reunião do Copom: todas as reuniões de cada pesquisa gravada, gravadas pelo job `POST /api/jobs/focus`. Só informativo (RN-20).
+
 | Coluna | Tipo |
 |---|---|
-| `data_pesquisa`, `reuniao` | PK composta (`R8/2026`) |
-| `mediana` | numeric(6,2) |
+| `survey_date` (`data_pesquisa`), `meeting` (`reuniao`) | date e text; PK composta (`meeting` no formato `R8/2026`) |
+| `median` (`mediana`) | numeric(8,4), % ao ano; quatro casas porque o Focus publica medianas como `11.1250` |
+
+A carga de uma pesquisa faz upsert de cada reunião e remove as reuniões da mesma `survey_date` que não vieram na resposta; outras pesquisas ficam como estão.
 
 ### `source_freshness` (antes `atualizacoes`)
 Frescor por fonte, para avisos e bloqueios (RN-23). Uma linha por fonte; a fonte que nunca rodou não tem linha. Gravada pelos jobs de dados (`POST /api/jobs/*`) e lida por `GET /api/saude`.

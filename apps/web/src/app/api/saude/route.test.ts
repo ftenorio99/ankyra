@@ -7,6 +7,9 @@ import {
   recordFailure,
   recordSuccess,
 } from "../../../server/market-data/freshness";
+import { runFocusJob } from "../../../server/market-data/focus-job";
+import { fakeFetch, sgsResponse } from "../../../../test/fake-sgs";
+import { recordedFocusResponse } from "../../../../test/fake-olinda";
 import { handleHealth } from "./handler";
 
 const db = getDb();
@@ -14,6 +17,7 @@ const read = () => readFreshness(db);
 
 beforeEach(async () => {
   await db.execute(sql`DELETE FROM source_freshness`);
+  await db.execute(sql`DELETE FROM focus_selic`);
 });
 
 afterAll(async () => {
@@ -100,5 +104,50 @@ describe("GET /api/saude", () => {
       },
     });
     expect(lines.join("\n")).not.toContain("segredo-marcador");
+  });
+
+  it("mostra o frescor do Focus depois do job, com e sem erro (CA18)", async () => {
+    const focus = async () => {
+      const body = (await (await handleHealth({ read })).json()) as {
+        fontes: Array<{
+          fonte: string;
+          cobreAte: string | null;
+          comErro: boolean;
+        }>;
+      };
+      return body.fontes.find((fonte) => fonte.fonte === "focus");
+    };
+    const job = (now: string, responses: Parameters<typeof fakeFetch>[0]) =>
+      runFocusJob({
+        db,
+        now: new Date(now),
+        fetch: fakeFetch(responses).fetch,
+        sleep: async () => {},
+        log: () => {},
+      });
+
+    await job("2026-11-23T13:00:00Z", [recordedFocusResponse()]);
+    expect(await focus()).toEqual({
+      fonte: "focus",
+      ultimoSucessoEm: "2026-11-23T13:00:00.000Z",
+      ultimaTentativaEm: "2026-11-23T13:00:00.000Z",
+      cobreAte: "2026-11-13",
+      comErro: false,
+    });
+
+    await job(
+      "2026-11-30T13:00:00Z",
+      Array.from({ length: 3 }, () => sgsResponse({}, 503)),
+    );
+    const response = await handleHealth({ read });
+    const text = await response.text();
+    expect(text).not.toContain("http 503");
+    expect(await focus()).toEqual({
+      fonte: "focus",
+      ultimoSucessoEm: "2026-11-23T13:00:00.000Z",
+      ultimaTentativaEm: "2026-11-30T13:00:00.000Z",
+      cobreAte: "2026-11-13",
+      comErro: true,
+    });
   });
 });
