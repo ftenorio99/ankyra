@@ -47,6 +47,16 @@ export {
   windowMonth,
 } from "./calendar";
 export {
+  type LevelPoint,
+  type ReturnPoint,
+  type ReturnSeries,
+  RETURN_SERIES,
+  closedWindow,
+  globalReturnInBrl,
+  returnsFromLevels,
+  returnsFromMonthlyPercent,
+} from "./market-returns";
+export {
   type CopomCalendar,
   type CopomMeeting,
   CopomCalendarError,
