@@ -1,7 +1,7 @@
 # SPEC-25: adiciona a semente histórica desde 2012
 
 **Issue:** #25 · **PRD:** F7 (item 16 do fatiamento, M3; story 3.6 do épico 3, `docs/stories/3.6.semente-historica.story.md`, criada na implementação) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-22
 
 ## Contexto
 A Evolução (F7) e a cota teórica (RN-16) precisam dos retornos mensais desde 2012 e da meta Selic diária desde 2010. O job `series-mensais` (#24, já na `main`) só preenche as últimas 12 competências fechadas, e o job da Selic (#21) busca a série no SGS. `docs/arquitetura/fontes-de-dados.md` (seção "Carga inicial") pede que a história seja carregada uma vez a partir dos arquivos da base de pesquisa (`dados_v1.csv` e `selic_meta_diaria.csv`, já versionados em `packages/core/test/fixtures/`), e depois só incrementos. Esta issue cria essa carga, pelo comando `npm run dados:semente`.
@@ -174,3 +174,4 @@ O parser valida os dois arquivos antes de `seedHistory` abrir a transação, ent
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-22: aprovada.
