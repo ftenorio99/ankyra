@@ -29,6 +29,13 @@
       "when": 1795354107257,
       "tag": "0003_focus_selic",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795368238488,
+      "tag": "0004_monthly_returns",
+      "breakpoints": true
     }
   ]
 }

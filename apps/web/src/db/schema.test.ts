@@ -17,10 +17,6 @@ async function columns(table: string) {
 }
 
 describe("esquema do banco (CA2)", () => {
-  afterAll(async () => {
-    await getPool().end();
-  });
-
   it("cria as tabelas do Better Auth, rate_limit e preferences", async () => {
     const result = await getDb().execute<{ table_name: string }>(
       sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
@@ -144,4 +140,43 @@ describe("esquema do banco (CA2)", () => {
       "meeting",
     ]);
   });
+});
+
+describe("tabela monthly_returns (CA1)", () => {
+  it("tem colunas NOT NULL com os tipos do modelo e chave composta", async () => {
+    const rows = await columns("monthly_returns");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(
+      ["asset_class", "competence", "source", "value"].sort(),
+    );
+    expect(byName.competence?.data_type).toBe("text");
+    expect(byName.asset_class?.data_type).toBe("text");
+    expect(byName.value?.data_type).toBe("double precision");
+    expect(byName.source?.data_type).toBe("text");
+    for (const column of ["competence", "asset_class", "value", "source"]) {
+      expect(byName[column]?.is_nullable).toBe("NO");
+    }
+    const primaryKey = await getDb().execute<{ column_name: string }>(
+      sql`SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.table_schema = 'public' AND tc.table_name = 'monthly_returns' AND tc.constraint_type = 'PRIMARY KEY' ORDER BY kcu.ordinal_position`,
+    );
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual([
+      "competence",
+      "asset_class",
+    ]);
+  });
+
+  it("recusa competência com mês 13 pelo CHECK do formato", async () => {
+    await expect(
+      getDb().execute(
+        sql`INSERT INTO monthly_returns (competence, asset_class, value, source) VALUES ('2026-13', 'CDI', 0.01, 'cdi')`,
+      ),
+    ).rejects.toThrow();
+  });
+});
+
+// O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
+afterAll(async () => {
+  await getPool().end();
 });
