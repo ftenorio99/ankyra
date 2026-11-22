@@ -29,13 +29,19 @@ export async function fetchSgsMonthly(
   const startDate = `${input.start}-01`;
   const points = await fetchSgsSeries(series, startDate, input.end, options);
   return points.map((point) => {
-    if (!point.date.endsWith("-01")) {
-      throw new SgsError({
+    const schemaFailure = (detail: string) =>
+      new SgsError({
         kind: "schema",
         series,
         window: { start: startDate, end: input.end },
-        detail: "dia-diferente-de-01",
+        detail,
       });
+    if (!point.date.endsWith("-01")) throw schemaFailure("dia-diferente-de-01");
+    // CDI é percentual, que precisa ser maior que −100. PTAX é nível, que precisa ser maior que zero.
+    const value = Number(point.value);
+    const floor = series === CDI_MONTHLY_SERIES ? -100 : 0;
+    if (!Number.isFinite(value) || value <= floor) {
+      throw schemaFailure("valor-fora-da-faixa");
     }
     return { competence: point.date.slice(0, 7), value: point.value };
   });

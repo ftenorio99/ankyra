@@ -130,7 +130,11 @@ describe("runMonthlySeriesJob — idempotência (CA7)", () => {
       ),
     ).toBe(true);
     expect(await returnRows()).toEqual(before);
-    expect((await freshnessOf("cdi"))?.lastSuccessAt).toEqual(LATER);
+    for (const source of ["cdi", "ptax", "anbima", "yahoo"]) {
+      const row = await freshnessOf(source);
+      expect(row?.lastSuccessAt).toEqual(LATER);
+      expect(row?.lastAttemptAt).toEqual(LATER);
+    }
   });
 });
 
@@ -239,6 +243,7 @@ describe("runMonthlySeriesJob — falha isolada (CA12, CA13, CA14)", () => {
     expect(result.sources.find((s) => s.source === "anbima")?.ok).toBe(true);
     const rows = await returnRows();
     expect(rows.some((row) => row.asset_class === "USD")).toBe(false);
+    expect(rows.filter((row) => row.asset_class === "IBOV")).toHaveLength(12);
     expect(rows.some((row) => row.asset_class === "GLOBAL")).toBe(false);
     expect((await freshnessOf("ptax"))?.error).toBe("http 503");
     expect((await freshnessOf("yahoo"))?.error).toBeNull();
@@ -274,6 +279,12 @@ describe("runMonthlySeriesJob — falha isolada (CA12, CA13, CA14)", () => {
     expect(anbima?.error).toBe("network");
     expect(anbima?.lastSuccessAt).toEqual(before?.lastSuccessAt);
     expect(anbima?.lastAttemptAt).toEqual(LATER);
+    expect(anbima?.coversUntil).toBe(before?.coversUntil);
+    for (const source of ["cdi", "ptax", "yahoo"]) {
+      const row = await freshnessOf(source);
+      expect(row?.lastSuccessAt).toEqual(LATER);
+      expect(row?.error).toBeNull();
+    }
 
     await runMonthlySeriesJob({
       db,
@@ -282,7 +293,10 @@ describe("runMonthlySeriesJob — falha isolada (CA12, CA13, CA14)", () => {
       sleep: async () => {},
       log: () => {},
     });
-    expect((await freshnessOf("anbima"))?.error).toBeNull();
+    const recovered = await freshnessOf("anbima");
+    expect(recovered?.error).toBeNull();
+    expect(recovered?.lastSuccessAt).toEqual(LATER);
+    expect(recovered?.coversUntil).toBe("2026-10-31");
   });
 });
 

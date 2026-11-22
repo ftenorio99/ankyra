@@ -1,12 +1,16 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { getDb, getPool } from "../../../../db/client";
+import type { Database } from "../../../../db/client";
 import { monthlySourcesFetch } from "../../../../../test/fake-monthly-sources";
 import { handleMonthlySeriesJob } from "./handler";
 
 const db = getDb();
 const SECRET = "s".repeat(40);
 const NOW = new Date("2026-11-22T15:00:00Z");
+
+// Valores reais das respostas gravadas. Não podem aparecer em resposta, log nem `error`.
+const SERIES_MARKERS = ["5.3843", "0.66", "152"];
 
 function request(authorization?: string): Request {
   const headers: Record<string, string> = {};
@@ -41,7 +45,7 @@ afterAll(async () => {
   await getPool().end();
 });
 
-describe("POST /api/jobs/series-mensais: autorização (CA17, CA18)", () => {
+describe("POST /api/jobs/series-mensais: autorização (CA17)", () => {
   it("sem segredo configurado responde 503 e não toca o banco nem a rede", async () => {
     const calls: string[] = [];
     for (const env of [
@@ -71,8 +75,10 @@ describe("POST /api/jobs/series-mensais: autorização (CA17, CA18)", () => {
     }
     expect(calls).toEqual([]);
   });
+});
 
-  it("nem a resposta nem o log contêm o segredo nem valores das séries", async () => {
+describe("POST /api/jobs/series-mensais: vazamento (CA18)", () => {
+  it("resposta, log e coluna error não contêm o segredo nem valores das séries", async () => {
     const logs: string[] = [];
     const response = await handleMonthlySeriesJob(
       request(`Bearer ${SECRET}`),
@@ -87,9 +93,28 @@ describe("POST /api/jobs/series-mensais: autorização (CA17, CA18)", () => {
       ),
     );
     const text = await response.text();
-    expect(text).not.toContain(SECRET);
-    expect(logs.join("\n")).not.toContain(SECRET);
-    expect(text).not.toContain("5.3843");
+    const freshness = await db.execute<{ error: string | null }>(
+      sql`SELECT error FROM source_freshness`,
+    );
+    const errors = freshness.rows.flatMap((row) =>
+      row.error ? [row.error] : [],
+    );
+    const everything = [text, logs.join("\n"), errors.join("\n")].join("\n");
+
+    expect(everything).not.toContain(SECRET);
+    for (const marker of SERIES_MARKERS) {
+      expect(everything).not.toContain(marker);
+    }
+    // Erro é código curto: `http 503`, `network`, ... nunca texto livre.
+    for (const error of errors) {
+      expect(error).toMatch(/^(http \d{3}|network|timeout|schema|unexpected)$/);
+    }
+    // O log leva só códigos e nomes de classe.
+    expect(
+      logs.some(
+        (line) => line.includes("erro=http 503") || line.includes("erro=http"),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -111,7 +136,7 @@ describe("POST /api/jobs/series-mensais: mapeamento da resposta", () => {
     expect(body.erro).toBeUndefined();
   });
 
-  it("falha de fonte → 502 fonte-indisponivel, com a fonte que falhou sem código de erro", async () => {
+  it("falha de fonte (PTAX 503) → 502 fonte-indisponivel, com a fonte sem código de erro", async () => {
     const response = await handleMonthlySeriesJob(
       request(`Bearer ${SECRET}`),
       deps(
@@ -134,29 +159,66 @@ describe("POST /api/jobs/series-mensais: mapeamento da resposta", () => {
     });
   });
 
-  it("falha inesperada → 500 erro-interno, mesmo com outra fonte em falha de rede", async () => {
+  it("falha de rede da Anbima → 502 com { fonte: anbima, ok: false }", async () => {
     const response = await handleMonthlySeriesJob(
       request(`Bearer ${SECRET}`),
       deps(
         monthlySourcesFetch({
-          fail: (url) => {
-            if (url.includes("ima-sh-down"))
-              return new TypeError("socket") as never;
-            if (url.includes("bcdata.sgs.3696")) {
-              // Nível zero no PTAX: o núcleo recusa, e a falha é inesperada.
-              return new Response(
-                JSON.stringify([{ data: "01/10/2026", valor: "0" }]),
-                {
-                  status: 200,
-                },
-              );
-            }
-            return null;
-          },
+          fail: (url) =>
+            url.includes("ima-sh-down") ? new TypeError("socket") : null,
         }),
       ),
     );
+    expect(response.status).toBe(502);
+    const body = await response.json();
+    expect(
+      body.fontes.find((s: { fonte: string }) => s.fonte === "anbima"),
+    ).toEqual({
+      fonte: "anbima",
+      ok: false,
+    });
+    expect(
+      body.fontes.find((s: { fonte: string }) => s.fonte === "cdi").ok,
+    ).toBe(true);
+  });
+
+  it("nível zero do PTAX é falha de esquema da fonte: 502, não 500", async () => {
+    const response = await handleMonthlySeriesJob(
+      request(`Bearer ${SECRET}`),
+      deps(
+        monthlySourcesFetch({
+          fail: (url) =>
+            url.includes("bcdata.sgs.3696")
+              ? new Response(
+                  JSON.stringify([{ data: "01/10/2026", valor: "0" }]),
+                  {
+                    status: 200,
+                  },
+                )
+              : null,
+        }),
+      ),
+    );
+    expect(response.status).toBe(502);
+    expect((await response.json()).erro.codigo).toBe("fonte-indisponivel");
+  });
+
+  it("falha inesperada no banco → 500 erro-interno, com o detalhe fora da resposta", async () => {
+    const brokenDb = {
+      select: () => {
+        throw new Error("detalhe-do-banco");
+      },
+      insert: () => {
+        throw new Error("detalhe-do-banco");
+      },
+    } as unknown as Database;
+    const logs: string[] = [];
+    const response = await handleMonthlySeriesJob(request(`Bearer ${SECRET}`), {
+      ...deps(monthlySourcesFetch(), logs),
+      db: () => brokenDb,
+    });
     expect(response.status).toBe(500);
     expect((await response.json()).erro.codigo).toBe("erro-interno");
+    expect(logs.join("\n")).not.toContain("detalhe-do-banco");
   });
 });

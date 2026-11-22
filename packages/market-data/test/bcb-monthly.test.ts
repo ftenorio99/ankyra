@@ -50,3 +50,31 @@ describe("fetchSgsMonthly", () => {
     expect(PTAX_MONTH_END_SERIES).toBe(3696);
   });
 });
+
+describe("fetchSgsMonthly: faixa dos valores (SPEC-24)", () => {
+  it("CDI igual a −100 é falha de esquema; −99,5 é aceito", async () => {
+    await expect(
+      fetchSgsMonthly(
+        CDI_MONTHLY_SERIES,
+        { start: "2026-09", end: "2026-11-22" },
+        { fetch: sgsFetch([{ data: "01/09/2026", valor: "-100" }]), sleep },
+      ),
+    ).rejects.toMatchObject({ kind: "schema" });
+    const ok = await fetchSgsMonthly(
+      CDI_MONTHLY_SERIES,
+      { start: "2026-09", end: "2026-11-22" },
+      { fetch: sgsFetch([{ data: "01/09/2026", valor: "-99.5" }]), sleep },
+    );
+    expect(ok).toEqual([{ competence: "2026-09", value: "-99.5" }]);
+  });
+
+  it("nível PTAX igual a zero é falha de esquema", async () => {
+    await expect(
+      fetchSgsMonthly(
+        PTAX_MONTH_END_SERIES,
+        { start: "2026-09", end: "2026-11-22" },
+        { fetch: sgsFetch([{ data: "01/09/2026", valor: "0" }]), sleep },
+      ),
+    ).rejects.toMatchObject({ kind: "schema" });
+  });
+});

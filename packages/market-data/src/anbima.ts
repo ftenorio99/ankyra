@@ -80,10 +80,17 @@ export function parseImaCsv(text: string): ImaLevels | null {
       detail: "linha-ausente-ou-repetida",
     });
   }
+  // Nível do IMA precisa ser maior que zero (SPEC-24, "Regras do cálculo").
+  const level = (text: string | undefined): number => {
+    const value = parseBrazilianNumber(text ?? "");
+    if (value <= 0)
+      throw new AnbimaError({ kind: "schema", detail: "nivel-invalido" });
+    return value;
+  };
   return {
-    IRFM: parseBrazilianNumber(found.IRFM[0] ?? ""),
-    IMAB5: parseBrazilianNumber(found.IMAB5[0] ?? ""),
-    IMAB5P: parseBrazilianNumber(found.IMAB5P[0] ?? ""),
+    IRFM: level(found.IRFM[0]),
+    IMAB5: level(found.IMAB5[0]),
+    IMAB5P: level(found.IMAB5P[0]),
   };
 }
 

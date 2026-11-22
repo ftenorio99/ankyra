@@ -155,3 +155,14 @@ describe("fetchImaLevels", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("parseImaCsv: nível maior que zero (SPEC-24)", () => {
+  it("nível igual a zero ou negativo é falha de esquema", () => {
+    expect(() =>
+      parseImaCsv(csvWith({ irfm: "0", imab5: "2,0", imab5p: "3,0" })),
+    ).toThrow(AnbimaError);
+    expect(() =>
+      parseImaCsv(csvWith({ irfm: "1,0", imab5: "-2,0", imab5p: "3,0" })),
+    ).toThrow(AnbimaError);
+  });
+});

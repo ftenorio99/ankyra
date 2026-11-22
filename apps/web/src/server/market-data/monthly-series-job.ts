@@ -259,8 +259,10 @@ export async function runMonthlySeriesJob(
     now,
     log = (line: string) => console.warn(line),
     upsert = upsertMonthlyReturns,
-    ...options
+    ...fetchOptions
   } = input;
+  // O `log` injetado também vai aos clientes, para que as tentativas saiam por ele.
+  const options: FetchOptions = { ...fetchOptions, log };
   const today = civilDateInSaoPaulo(now);
   const current = competenceFromDate(today);
   const fim = addMonths(current, -1);
