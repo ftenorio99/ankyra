@@ -18,7 +18,9 @@ describe("readJobsSecret (CA2)", () => {
 
   it("devolve o segredo com 32 caracteres ou mais", () => {
     expect(readJobsSecret({ JOBS_SECRET: SECRET })).toBe(SECRET);
-    expect(readJobsSecret({ JOBS_SECRET: `${SECRET}xyz` })).toBe(`${SECRET}xyz`);
+    expect(readJobsSecret({ JOBS_SECRET: `${SECRET}xyz` })).toBe(
+      `${SECRET}xyz`,
+    );
   });
 });
 
