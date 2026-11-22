@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type Position, classifyPosition, groupByClass } from "../src";
+import {
+  type Position,
+  classifyPosition,
+  groupByClass,
+  resolveMapping,
+} from "../src";
 
 function position(overrides: Partial<Position>): Position {
   return {
@@ -113,5 +118,62 @@ describe("groupByClass (RN-13)", () => {
     ["mapeamento desconhecido", { mapping: "auto" as never }],
   ])("RN-13: posição com %s lança RangeError", (_, overrides) => {
     expect(() => groupByClass([position(overrides)])).toThrow(RangeError);
+  });
+});
+
+describe("resolveMapping (RN-13)", () => {
+  it.each([
+    [
+      "BOVA11",
+      { mapping: "automatic" },
+      { assetClass: "IBOV", mapping: "automatic" },
+    ],
+    [
+      "CDB Banco Y",
+      { mapping: "automatic" },
+      { assetClass: null, mapping: "pending" },
+    ],
+    [
+      "BOVA11",
+      { mapping: "manual", assetClass: "CDI" },
+      { assetClass: "CDI", mapping: "manual" },
+    ],
+    [
+      "BOVA11",
+      { mapping: "manual", assetClass: "IBOV" },
+      { assetClass: "IBOV", mapping: "manual" },
+    ],
+    [
+      "BOVA11",
+      { mapping: "manual", assetClass: null },
+      { assetClass: null, mapping: "manual" },
+    ],
+  ] as const)("RN-13: %s com %j resolve para %j", (code, choice, expected) => {
+    expect(resolveMapping(code, choice)).toEqual(expected);
+  });
+
+  it("RN-13: troca de código recalcula a escolha automática e mantém a manual", () => {
+    expect(resolveMapping("XPTO11", { mapping: "automatic" })).toEqual({
+      assetClass: null,
+      mapping: "pending",
+    });
+    expect(
+      resolveMapping("XPTO11", { mapping: "manual", assetClass: "CDI" }),
+    ).toEqual({ assetClass: "CDI", mapping: "manual" });
+    expect(
+      resolveMapping("XPTO11", { mapping: "manual", assetClass: null }),
+    ).toEqual({ assetClass: null, mapping: "manual" });
+  });
+
+  it("RN-13: classe fora de ASSET_CLASSES lança RangeError", () => {
+    expect(() =>
+      resolveMapping("BOVA11", {
+        mapping: "manual",
+        assetClass: "FII" as never,
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      resolveMapping("BOVA11", { mapping: "pending" } as never),
+    ).toThrow(RangeError);
   });
 });

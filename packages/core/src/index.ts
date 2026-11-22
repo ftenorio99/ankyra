@@ -86,11 +86,13 @@ export {
 } from "./tracking";
 export {
   type GroupedPositions,
+  type MappingChoice,
   type Position,
   type PositionClassification,
   type PositionMapping,
   classifyPosition,
   groupByClass,
+  resolveMapping,
 } from "./positions";
 export {
   type MonthCompletion,
