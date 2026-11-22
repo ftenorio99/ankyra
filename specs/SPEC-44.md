@@ -1,7 +1,7 @@
 # SPEC-44: adiciona o cadastro manual de posições, o mapeamento e a lista fora da estratégia
 
 **Issue:** #44 · **PRD:** F2 (RF-11, RF-12; item 17 do fatiamento; story `docs/stories/4.1.posicoes-cadastro-e-mapeamento.story.md`) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-22
 
 ## Contexto
 A F2 pede que o usuário cadastre e edite as posições à mão (RF-11) e veja à parte as que estão fora da estratégia, com a opção de mapear (RF-12). O núcleo já classifica pelo código (`classifyPosition`, RN-13) e soma por classe (`groupByClass`, SPEC-19), mas o banco só tem `preferences`: não há onde guardar posições. Esta issue cria a tabela, as rotas de `docs/arquitetura/api.md` e a tela `/carteira/posicoes` (`docs/ux/telas-e-navegacao.md`). A tela Carteira com blocos e risco reais fica na #45; o plano (#46 em diante) lê as posições gravadas aqui. A ADR 0005 manda a tabela já nascer com `origem` e `mapeamento`, para o Open Finance (F11) e o CSV (F14) entrarem sem migração.
@@ -198,3 +198,4 @@ Rotas e corpos: ver "API".
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-22: aprovada.
