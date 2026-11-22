@@ -1,4 +1,4 @@
-import { SgsError } from "@ankyra/market-data";
+import { OlindaError, SgsError } from "@ankyra/market-data";
 import type { Database } from "../../db/client";
 import { sourceFreshness } from "../../db/schema";
 
@@ -77,7 +77,7 @@ export async function readFreshness(db: Database): Promise<FreshnessRow[]> {
  * nem valores da série.
  */
 export function freshnessErrorCode(error: unknown): string {
-  if (error instanceof SgsError) {
+  if (error instanceof SgsError || error instanceof OlindaError) {
     if (error.kind === "http") {
       // Sem status não há código da tabela da spec: cai em "unexpected".
       return error.status === undefined ? "unexpected" : `http ${error.status}`;
