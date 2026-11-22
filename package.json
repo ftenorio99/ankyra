@@ -17,7 +17,8 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e --noEmit",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write apps packages tests .github *.json *.mjs",
-    "e2e:smoke": "node tests/e2e/run.mjs smoke"
+    "e2e:smoke": "node tests/e2e/run.mjs smoke",
+    "dados:semente": "npm run dados:semente -w @ankyra/web"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
