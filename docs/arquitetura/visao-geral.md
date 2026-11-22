@@ -19,19 +19,19 @@ Monorepo TypeScript com três peças: um núcleo de domínio puro, um pacote de 
 
 ## Stack
 
-| Camada | Escolha | Observação |
-|---|---|---|
-| Linguagem | TypeScript, modo `strict` | |
-| Aplicação | Next.js (App Router) | Versão estável na data do scaffold; registrar na story 1.1 |
-| Estilo | CSS Modules com variáveis CSS dos tokens de `DESIGN.md` | Sem biblioteca de componentes (ADR 0006) |
-| Banco | PostgreSQL com Drizzle ORM | Migrações versionadas |
-| Autenticação | Better Auth, e-mail e senha | Um usuário; cadastro fechado |
-| Validação | Zod nas bordas (API, formulários, respostas externas) | |
-| Testes | Vitest (unidade e propriedade com fast-check); Playwright (ponta a ponta) | |
-| Gráfico | SVG próprio, simples | Uma única visualização de linhas |
-| Conteúdo | Markdown em `content/aprender/` | |
-| Execução | Docker Compose (web + Postgres); agendador do host chama `/api/jobs/*` | |
-| Gerenciador | npm workspaces | |
+| Camada       | Escolha                                                                   | Observação                                                 |
+| ------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Linguagem    | TypeScript, modo `strict`                                                 |                                                            |
+| Aplicação    | Next.js (App Router)                                                      | Versão estável na data do scaffold; registrar na story 1.1 |
+| Estilo       | CSS Modules com variáveis CSS dos tokens de `DESIGN.md`                   | Sem biblioteca de componentes (ADR 0006)                   |
+| Banco        | PostgreSQL com Drizzle ORM                                                | Migrações versionadas                                      |
+| Autenticação | Better Auth, e-mail e senha                                               | Um usuário; cadastro fechado                               |
+| Validação    | Zod nas bordas (API, formulários, respostas externas)                     |                                                            |
+| Testes       | Vitest (unidade e propriedade com fast-check); Playwright (ponta a ponta) |                                                            |
+| Gráfico      | SVG próprio, simples                                                      | Uma única visualização de linhas                           |
+| Conteúdo     | Markdown em `content/aprender/`                                           |                                                            |
+| Execução     | Docker Compose (web + Postgres); agendador do host chama `/api/jobs/*`    |                                                            |
+| Gerenciador  | npm workspaces                                                            |                                                            |
 
 ## Estrutura de pastas
 
@@ -53,13 +53,15 @@ packages/core/
   src/risco.ts             RN-19
   src/bloqueios.ts         RN-23, RN-25
   src/dinheiro.ts          centavos, arredondamento, formatação
+  src/market-returns.ts    retornos mensais e janela de competências fechadas (RN-16)
   test/                    vetores e fixtures
 packages/market-data/
   src/bcb-sgs.ts           Selic, CDI, PTAX, IPCA
   src/bcb-focus.ts         expectativas
   src/anbima.ts            IMA-B 5, IMA-B 5+, IRF-M
   src/yahoo.ts             Ibovespa, VT
-  src/series.ts            montagem dos retornos mensais por classe
+  src/bcb-monthly.ts       SGS mensal: CDI (4391) e PTAX de fim de mês (3696)
+  src/http.ts              erro comum e tentativas das fontes de mercado
 config/
   metodologia-v1.json
   copom.json               calendário de reuniões
@@ -79,25 +81,25 @@ docs/
 
 ## Serviços de aplicação
 
-| Serviço | Faz | Usa |
-|---|---|---|
-| `getToday()` | Monta a tela Hoje: bloqueios, frase, blocos, sinal, datas | core, posições, séries |
-| `getPortfolio()` | Blocos, ativos, desvios, risco | core, posições |
-| `simulatePlan(aporte, modo)` | Ordens e explicação, sem gravar | core |
-| `completeMonth(competência, …)` | Grava o fechamento | core, fechamentos |
-| `getSignals()` | Estado, histórico, Focus, simulação | core, séries |
-| `getEvolution()` | Séries em base 100 e referências | core, séries, fechamentos |
-| `savePositions(…)` | Entrada manual, CSV, sincronização | posições |
-| `refreshData()` | Job diário de coleta | market-data, séries |
+| Serviço                         | Faz                                                       | Usa                       |
+| ------------------------------- | --------------------------------------------------------- | ------------------------- |
+| `getToday()`                    | Monta a tela Hoje: bloqueios, frase, blocos, sinal, datas | core, posições, séries    |
+| `getPortfolio()`                | Blocos, ativos, desvios, risco                            | core, posições            |
+| `simulatePlan(aporte, modo)`    | Ordens e explicação, sem gravar                           | core                      |
+| `completeMonth(competência, …)` | Grava o fechamento                                        | core, fechamentos         |
+| `getSignals()`                  | Estado, histórico, Focus, simulação                       | core, séries              |
+| `getEvolution()`                | Séries em base 100 e referências                          | core, séries, fechamentos |
+| `savePositions(…)`              | Entrada manual, CSV, sincronização                        | posições                  |
+| `refreshData()`                 | Job diário de coleta                                      | market-data, séries       |
 
 ## Jobs
 
-| Job | Frequência | Ação |
-|---|---|---|
-| `selic` | Diária, 20h | Atualiza a série 432; detecta mudança (RN-21) |
-| `focus` | Semanal, segunda 10h | Atualiza expectativas |
-| `series-mensais` | Dia 3 e dia 6 de cada mês | CDI, índices Anbima, Ibovespa, VT e PTAX do mês fechado |
-| `lembrete` | Depois de `series-mensais` | Avisa que o plano está disponível (fase de integrações) |
+| Job              | Frequência                 | Ação                                                    |
+| ---------------- | -------------------------- | ------------------------------------------------------- |
+| `selic`          | Diária, 20h                | Atualiza a série 432; detecta mudança (RN-21)           |
+| `focus`          | Semanal, segunda 10h       | Atualiza expectativas                                   |
+| `series-mensais` | Dia 3 e dia 6 de cada mês  | CDI, índices Anbima, Ibovespa, VT e PTAX do mês fechado |
+| `lembrete`       | Depois de `series-mensais` | Avisa que o plano está disponível (fase de integrações) |
 
 As rotas de job exigem o cabeçalho `Authorization: Bearer $JOBS_SECRET` e são idempotentes.
 

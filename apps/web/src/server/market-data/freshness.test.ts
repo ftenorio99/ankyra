@@ -1,4 +1,9 @@
-import { OlindaError, SgsError } from "@ankyra/market-data";
+import {
+  AnbimaError,
+  OlindaError,
+  SgsError,
+  YahooError,
+} from "@ankyra/market-data";
 import { describe, expect, it } from "vitest";
 import { freshnessErrorCode } from "./freshness";
 
@@ -41,5 +46,27 @@ describe("freshnessErrorCode", () => {
     for (const kind of ["network", "timeout", "schema"] as const) {
       expect(freshnessErrorCode(new OlindaError({ kind }))).toBe(kind);
     }
+  });
+});
+
+describe("freshnessErrorCode para as fontes de mercado (CA19)", () => {
+  it("AnbimaError e YahooError seguem a mesma tabela do SGS", () => {
+    expect(
+      freshnessErrorCode(new AnbimaError({ kind: "http", status: 503 })),
+    ).toBe("http 503");
+    expect(freshnessErrorCode(new AnbimaError({ kind: "network" }))).toBe(
+      "network",
+    );
+    expect(
+      freshnessErrorCode(
+        new AnbimaError({ kind: "schema", detail: "no-close" }),
+      ),
+    ).toBe("schema");
+    expect(freshnessErrorCode(new YahooError({ kind: "timeout" }))).toBe(
+      "timeout",
+    );
+    expect(freshnessErrorCode(new YahooError({ kind: "http" }))).toBe(
+      "unexpected",
+    );
   });
 });

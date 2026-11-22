@@ -1,7 +1,9 @@
 import {
   bigint,
   boolean,
+  check,
   date,
+  doublePrecision,
   index,
   integer,
   numeric,
@@ -161,4 +163,25 @@ export const focusSelic = pgTable(
     median: numeric("median", { precision: 8, scale: 4 }).notNull(),
   },
   (table) => [primaryKey({ columns: [table.surveyDate, table.meeting] })],
+);
+
+// Retornos mensais por classe e pelo dólar (retornos_mensais do modelo de dados).
+// `value` é fração (`0.0123` é 1,23%), em `double precision`, como o cálculo.
+// A lista de classes vale no código (`RETURN_SERIES`), sem `CHECK`, para uma
+// metodologia v2 não exigir migração. O formato de `competence` tem `CHECK`.
+export const monthlyReturns = pgTable(
+  "monthly_returns",
+  {
+    competence: text("competence").notNull(),
+    assetClass: text("asset_class").notNull(),
+    value: doublePrecision("value").notNull(),
+    source: text("source").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competence, table.assetClass] }),
+    check(
+      "monthly_returns_competence_format",
+      sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+  ],
 );

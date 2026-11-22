@@ -1,4 +1,12 @@
 import { z } from "zod";
+import {
+  BROWSER_USER_AGENT,
+  type FetchOptions,
+  MarketDataError,
+  type MarketDataErrorKind,
+} from "./http";
+
+export { BROWSER_USER_AGENT };
 
 // Cliente do SGS (sistema de séries temporais do Banco Central). O valor da
 // série continua texto do começo ao fim: nada aqui passa por `number`.
@@ -11,15 +19,12 @@ export type SgsWindow = { start: string; end: string };
 /** Ponto de uma série: a data e o valor em texto, como o SGS devolve. */
 export type SgsPoint = { date: string; value: string };
 
-export type SgsErrorKind = "http" | "network" | "timeout" | "schema";
+export type SgsErrorKind = MarketDataErrorKind;
 
 /** Falha de uma janela do SGS. Nunca carrega o corpo da resposta nem valores da série. */
-export class SgsError extends Error {
-  readonly kind: SgsErrorKind;
+export class SgsError extends MarketDataError {
   readonly series: number;
   readonly window: SgsWindow;
-  readonly status?: number;
-  readonly detail?: string;
 
   constructor(input: {
     kind: SgsErrorKind;
@@ -29,34 +34,21 @@ export class SgsError extends Error {
     detail?: string;
     cause?: unknown;
   }) {
-    super(
-      `sgs: falha ${input.kind} na série ${input.series} (${input.window.start}..${input.window.end})`,
-      { cause: input.cause },
-    );
+    super({
+      kind: input.kind,
+      message: `sgs: falha ${input.kind} na série ${input.series} (${input.window.start}..${input.window.end})`,
+      status: input.status,
+      detail: input.detail,
+      cause: input.cause,
+    });
     this.name = "SgsError";
-    this.kind = input.kind;
     this.series = input.series;
     this.window = input.window;
-    this.status = input.status;
-    this.detail = input.detail;
   }
 }
 
-export interface SgsFetchOptions {
-  /** Padrão: `globalThis.fetch`. */
-  fetch?: typeof fetch;
-  /** Padrão: espera real com `setTimeout`. */
-  sleep?: (ms: number) => Promise<void>;
-  /** Padrão: `console.warn`. */
-  log?: (line: string) => void;
-  /** Tempo limite de cada tentativa, em milissegundos. Padrão: 30 s. */
-  timeoutMs?: number;
-}
-
-/** Cabeçalho de navegador: o SGS recusa o `User-Agent` padrão de biblioteca. */
-export const BROWSER_USER_AGENT =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-  "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+/** Mesmas opções de `FetchOptions`, mantidas com o nome antigo do SGS. */
+export type SgsFetchOptions = FetchOptions;
 
 const SGS_URL = "https://api.bcb.gov.br/dados/serie/bcdata.sgs";
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
