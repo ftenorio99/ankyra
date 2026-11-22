@@ -81,11 +81,7 @@ describe("parseReturnsCsv (CA6)", () => {
   });
 
   it.each([
-    [
-      "cabeçalho sem USD",
-      ",IRFM,IMAB5,IMAB5P,CDI,IBOV,GLOBAL,GLOBAL\n" + ROW,
-      1,
-    ],
+    ["cabeçalho sem USD", ",IRFM,IMAB5,IMAB5P,CDI,IBOV,GLOBAL\n" + ROW, 1],
     [
       "cabeçalho com CDI duas vezes",
       ",IRFM,IMAB5,IMAB5P,CDI,CDI,IBOV,GLOBAL\n" + ROW,
