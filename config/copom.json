@@ -1,5 +1,5 @@
 {
-  "source": "Calendário de reuniões do Copom publicado pelo Banco Central. Revisar todo dezembro.",
+  "source": "Calendário de reuniões do Copom publicado pelo Banco Central. 2026: calendário anterior. 2027: Comunicado nº 45452 (https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Comunicado&numero=45452), texto fornecido pelo usuário em 2026-11-22. Revisar todo dezembro.",
   "meetings": [
     { "start": "2026-01-27", "end": "2026-01-28" },
     { "start": "2026-03-17", "end": "2026-03-18" },
@@ -8,7 +8,14 @@
     { "start": "2026-08-04", "end": "2026-08-05" },
     { "start": "2026-09-15", "end": "2026-09-16" },
     { "start": "2026-11-03", "end": "2026-11-04" },
-    { "start": "2026-12-08", "end": "2026-12-09" }
-  ],
-  "pending": "Incluir as reuniões de 2027 a partir do calendário oficial (story 3.4)."
+    { "start": "2026-12-08", "end": "2026-12-09" },
+    { "start": "2027-01-26", "end": "2027-01-27" },
+    { "start": "2027-03-16", "end": "2027-03-17" },
+    { "start": "2027-04-27", "end": "2027-04-28" },
+    { "start": "2027-06-15", "end": "2027-06-16" },
+    { "start": "2027-08-03", "end": "2027-08-04" },
+    { "start": "2027-09-21", "end": "2027-09-22" },
+    { "start": "2027-10-26", "end": "2027-10-27" },
+    { "start": "2027-12-07", "end": "2027-12-08" }
+  ]
 }

@@ -295,5 +295,17 @@ Arquivos em `apps/web/src`: `lib/civil-date.ts`, `server/jobs/auth.ts` (`readJob
 
 Arquivos: `packages/market-data/src/focus.ts`; em `apps/web/src`, `server/market-data/focus-selic.ts`, `server/market-data/focus-job.ts`, `app/api/jobs/job-auth.ts` (`rejectJobRequest`) e `app/api/jobs/focus/`. `Data`, `Reuniao`, `Mediana` e `baseCalculo` ficam como estão na URL e no esquema do Olinda, porque são o contrato do provedor. As chaves JSON da resposta do job (`dataPesquisa`, `reunioes`, `proximaReuniao`, `oitavaReuniao`, `reuniao`, `mediana`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
+### Núcleo: calendário do Copom (#23)
+| Português | Inglês no código |
+|---|---|
+| calendário do Copom | `copomCalendar` (`CopomCalendar`) |
+| reunião do Copom | `CopomMeeting` (`start`, `end`) |
+| carga do calendário | `loadCopomCalendar` |
+| erro de carga do calendário | `CopomCalendarError` |
+| próxima reunião | `nextMeeting` |
+| sem reunião cadastrada à frente | `NoUpcomingMeetingError` |
+
+Arquivo: `packages/core/src/copom.ts`. O arquivo `config/copom.json` mantém as chaves `meetings`, `start` e `end` (os nomes em inglês, da tabela acima).
+
 ### Termos ainda sem nome em inglês
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

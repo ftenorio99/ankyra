@@ -47,6 +47,14 @@ export {
   windowMonth,
 } from "./calendar";
 export {
+  type CopomCalendar,
+  type CopomMeeting,
+  CopomCalendarError,
+  NoUpcomingMeetingError,
+  loadCopomCalendar,
+  nextMeeting,
+} from "./copom";
+export {
   DEFAULT_PLAN_PREFERENCES,
   type Deviation,
   type Deviations,
