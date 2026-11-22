@@ -74,7 +74,13 @@ describe("runSelicJob — carga inicial (CA6, CA7)", () => {
       initialLoad: true,
       change: null,
     });
-    expect((await selicRows()).length).toBe(5);
+    expect(await selicRows()).toEqual([
+      { date: "2010-01-01", value: "8.75" },
+      { date: "2010-01-02", value: "8.75" },
+      { date: "2019-12-31", value: "4.50" },
+      { date: "2020-01-01", value: "4.50" },
+      { date: "2026-11-19", value: "15.00" },
+    ]);
     expect(await selicFreshness()).toEqual({
       source: "selic",
       lastSuccessAt: T1,
