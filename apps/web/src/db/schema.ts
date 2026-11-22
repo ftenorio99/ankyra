@@ -137,3 +137,14 @@ export const selicTarget = pgTable("selic_target", {
   date: date("date", { mode: "string" }).primaryKey(),
   value: numeric("value", { precision: 6, scale: 2 }).notNull(),
 });
+
+// Frescor de cada fonte de dados de mercado: uma linha por fonte. A lista de
+// fontes vale no código (`DATA_SOURCES`), sem `CHECK`, para as próximas fontes
+// não precisarem de migração. `error` guarda só um código curto.
+export const sourceFreshness = pgTable("source_freshness", {
+  source: text("source").primaryKey(),
+  lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
+  coversUntil: date("covers_until", { mode: "string" }),
+  error: text("error"),
+});
