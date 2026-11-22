@@ -19,7 +19,8 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testMatch: /smoke\.spec\.ts$/,
+      // O alvo `make e2e` roda este projeto: fumaça e posições.
+      testMatch: /(smoke|positions)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
