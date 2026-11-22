@@ -45,7 +45,10 @@ Alvos do `Makefile`, que delegam aos scripts do `package.json`:
 | `npm run dados:atualizar` | Roda os jobs de coleta uma vez (épico 3; ainda não existe, veja "Jobs de dados") |
 
 ## Jobs de dados
-Os jobs de coleta são rotas `POST /api/jobs/*`, protegidas pelo `JOBS_SECRET`. Por enquanto só existe o da Selic (`/api/jobs/selic`), que busca a meta Selic de 2010 até hoje no Banco Central, grava a série e registra o frescor da fonte.
+Os jobs de coleta são rotas `POST /api/jobs/*`, protegidas pelo `JOBS_SECRET`. Existem dois:
+
+- **Selic** (`/api/jobs/selic`): busca a meta Selic de 2010 até hoje no Banco Central, grava a série e registra o frescor da fonte `selic`.
+- **Focus** (`/api/jobs/focus`): busca no Olinda (Banco Central) as expectativas da Selic da pesquisa Focus mais recente, grava todas as reuniões dela e registra o frescor da fonte `focus`. Só informativo: não muda pesos, sinal nem plano.
 
 **Segredo.** Gere o valor e coloque no `.env` da raiz (mínimo de 32 caracteres; mais curto, o servidor trata como não configurado):
 
@@ -57,7 +60,10 @@ openssl rand -base64 32
 
 ```bash
 curl -X POST -H "Authorization: Bearer $JOBS_SECRET" http://localhost:3000/api/jobs/selic
+curl -X POST -H "Authorization: Bearer $JOBS_SECRET" http://localhost:3000/api/jobs/focus
 ```
+
+Selic:
 
 | Status | Significa |
 |---|---|
@@ -66,14 +72,24 @@ curl -X POST -H "Authorization: Bearer $JOBS_SECRET" http://localhost:3000/api/j
 | 502 | O Banco Central não respondeu. Nada foi apagado: o último dado continua valendo, e o erro fica registrado no frescor |
 | 503 | `JOBS_SECRET` ausente ou com menos de 32 caracteres no servidor |
 
-Rodar o job de novo é seguro: ele é idempotente.
+Focus:
+
+| Status | Significa |
+|---|---|
+| 200 | Pesquisa gravada. O corpo traz `dataPesquisa` e `reunioes` (a pesquisa recebida agora), `cobreAte` (a pesquisa mais recente gravada) e `proximaReuniao` e `oitavaReuniao` (`reuniao` e `mediana`; a oitava é `null` se a pesquisa tiver menos de 8 reuniões) |
+| 401 | Cabeçalho ausente ou com o segredo errado |
+| 502 | O Olinda não respondeu ou respondeu fora do esperado. Nada foi apagado: o último dado continua valendo, e o erro fica registrado no frescor |
+| 503 | `JOBS_SECRET` ausente ou com menos de 32 caracteres no servidor |
+
+Rodar qualquer job de novo é seguro: os dois são idempotentes.
 
 **Frescor.** `GET http://localhost:3000/api/saude` lista as seis fontes (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`) com o último sucesso, a última tentativa, até que data a série cobre (`cobreAte`) e `comErro`. Fonte com os campos `null` nunca rodou. O texto do erro não aparece na saúde: só no banco (`source_freshness.error`), como um código curto (`http 503`, `network`, `timeout`, `schema`, `unexpected`). Dado velho não derruba a saúde; banco fora do ar responde 503.
 
-**Frequência.** O job roda uma vez por dia, às 20h de `America/Sao_Paulo` (`docs/arquitetura/visao-geral.md`). O agendamento no servidor ainda não existe (item 43 do fatiamento). Até lá, um exemplo de linha de `crontab` no host, com o fuso do host em `America/Sao_Paulo` e o segredo num arquivo legível só pelo usuário:
+**Frequência.** O job da Selic roda uma vez por dia, às 20h, e o do Focus uma vez por semana, segunda às 10h, os dois em `America/Sao_Paulo` (`docs/arquitetura/visao-geral.md`). O agendamento no servidor ainda não existe (item 43 do fatiamento). Até lá, um exemplo de linhas de `crontab` no host, com o fuso do host em `America/Sao_Paulo` e o segredo num arquivo legível só pelo usuário:
 
 ```cron
 0 20 * * * curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/selic > /dev/null
+0 10 * * 1 curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/focus > /dev/null
 ```
 
 ## Dados de exemplo

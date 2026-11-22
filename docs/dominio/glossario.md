@@ -281,5 +281,19 @@ Arquivos de `packages/market-data/src`: `sgs.ts` (`splitWindows`, `fetchSgsSerie
 
 Arquivos em `apps/web/src`: `lib/civil-date.ts`, `server/jobs/auth.ts` (`readJobsSecret`, `isAuthorizedJobRequest`), `server/market-data/freshness.ts` (`recordSuccess`, `recordFailure`, `readFreshness`, `freshnessErrorCode`) e `server/market-data/selic-job.ts` (`runSelicJob`, `detectSelicChange`). As chaves JSON das respostas (`fonte`, `pontos`, `cobreAte`, `cargaInicial`, `mudanca`, `valorAnterior`, `valorNovo`, `ultimoSucessoEm`, `ultimaTentativaEm`, `comErro`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
+### Dados de mercado: expectativas da Selic do Focus (SPEC-22)
+| Português | Inglês no código |
+|---|---|
+| tabela `focus_selic` (`data_pesquisa`, `reuniao`, `mediana`) | `focus_selic` (`survey_date`, `meeting`, `median`); `focusSelic` no Drizzle |
+| linha do Focus / pesquisa Focus | `FocusSelicRow` / `FocusSurvey` |
+| expectativa de uma reunião | `FocusMeetingExpectation` |
+| próxima reunião / oitava à frente | `next` / `eighthAhead` (`FocusOutlook`) |
+| erro do Olinda | `OlindaError` |
+| busca, carga e leitura do Focus | `fetchFocusSelic`, `loadFocusSelic`, `readFocusSelicOutlook` |
+| ordem das reuniões | `parseMeeting`, `compareMeetings`, `pickFocusOutlook` |
+| job do Focus | `runFocusJob`, `FocusJobResult`, `handleFocusJob` |
+
+Arquivos: `packages/market-data/src/focus.ts`; em `apps/web/src`, `server/market-data/focus-selic.ts`, `server/market-data/focus-job.ts`, `app/api/jobs/job-auth.ts` (`rejectJobRequest`) e `app/api/jobs/focus/`. `Data`, `Reuniao`, `Mediana` e `baseCalculo` ficam como estão na URL e no esquema do Olinda, porque são o contrato do provedor. As chaves JSON da resposta do job (`dataPesquisa`, `reunioes`, `proximaReuniao`, `oitavaReuniao`, `reuniao`, `mediana`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
+
 ### Termos ainda sem nome em inglês
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
