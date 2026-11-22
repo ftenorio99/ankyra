@@ -1,10 +1,104 @@
-import { describe, expect, it } from "vitest";
-import { GET } from "./route";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { getDb, getPool } from "../../../db/client";
+import {
+  DATA_SOURCES,
+  readFreshness,
+  recordFailure,
+  recordSuccess,
+} from "../../../server/market-data/freshness";
+import { handleHealth } from "./handler";
+
+const db = getDb();
+const read = () => readFreshness(db);
+
+beforeEach(async () => {
+  await db.execute(sql`DELETE FROM source_freshness`);
+});
+
+afterAll(async () => {
+  await getPool().end();
+});
 
 describe("GET /api/saude", () => {
-  it("responde 200 com exatamente { ok: true }", async () => {
-    const response = GET();
+  it("com a tabela vazia lista as seis fontes como nunca atualizadas (CA15)", async () => {
+    const response = await handleHealth({ read });
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true });
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      ok: true,
+      fontes: ["selic", "cdi", "ptax", "focus", "anbima", "yahoo"].map(
+        (fonte) => ({
+          fonte,
+          ultimoSucessoEm: null,
+          ultimaTentativaEm: null,
+          cobreAte: null,
+          comErro: false,
+        }),
+      ),
+    });
+    expect(DATA_SOURCES).toEqual([
+      "selic",
+      "cdi",
+      "ptax",
+      "focus",
+      "anbima",
+      "yahoo",
+    ]);
+  });
+
+  it("mostra o erro só como comErro e ignora fonte desconhecida (CA16)", async () => {
+    await recordSuccess(db, {
+      source: "selic",
+      at: new Date("2026-11-21T23:00:04.120Z"),
+      coversUntil: "2026-11-21",
+    });
+    await recordFailure(db, {
+      source: "selic",
+      at: new Date("2026-11-22T23:00:03.900Z"),
+      error: "texto-do-erro-marcador",
+    });
+    await db.execute(
+      sql`INSERT INTO source_freshness (source, error) VALUES ('teste', 'x')`,
+    );
+
+    const response = await handleHealth({ read });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).not.toContain("texto-do-erro-marcador");
+    expect(text).not.toContain("teste");
+    const body = JSON.parse(text) as {
+      ok: boolean;
+      fontes: Array<{ fonte: string }>;
+    };
+    expect(body.ok).toBe(true);
+    expect(body.fontes.map((fonte) => fonte.fonte)).toEqual([...DATA_SOURCES]);
+    expect(body.fontes[0]).toEqual({
+      fonte: "selic",
+      ultimoSucessoEm: "2026-11-21T23:00:04.120Z",
+      ultimaTentativaEm: "2026-11-22T23:00:03.900Z",
+      cobreAte: "2026-11-21",
+      comErro: true,
+    });
+  });
+
+  it("com o banco fora do ar responde 503 banco-indisponivel (CA17)", async () => {
+    const lines: string[] = [];
+    const response = await handleHealth({
+      read: async () => {
+        throw new Error("connect ECONNREFUSED segredo-marcador");
+      },
+      log: (line) => lines.push(line),
+    });
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      ok: false,
+      erro: {
+        codigo: "banco-indisponivel",
+        mensagem: "O banco de dados não está respondendo.",
+      },
+    });
+    expect(lines.join("\n")).not.toContain("segredo-marcador");
   });
 });

@@ -217,7 +217,10 @@ describe("runSelicJob — falha da fonte (CA11, CA12)", () => {
   });
 
   it("um sucesso depois da falha limpa o erro (CA12)", async () => {
-    await run(T1, failing(3, () => sgsResponse({}, 503))).result;
+    await run(
+      T1,
+      failing(3, () => sgsResponse({}, 503)),
+    ).result;
     expect(await selicFreshness()).toEqual({
       source: "selic",
       lastSuccessAt: null,
