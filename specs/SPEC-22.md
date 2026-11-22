@@ -1,7 +1,7 @@
 # SPEC-22: adiciona as expectativas da Selic do Focus
 
 **Issue:** #22 · **PRD:** F8, RF-34, RN-20 (item 13 do fatiamento; story `docs/stories/3.3.focus-selic.story.md`, criada com esta spec) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-22
 
 ## Contexto
 A F8 (RF-34) pede as expectativas do Focus para a próxima reunião do Copom e para cerca de 12 meses, só como contexto (RN-20). A #21 entregou o molde dos jobs de dados (`POST /api/jobs/selic`, `JOBS_SECRET`, `source_freshness`, `/api/saude`). Esta issue cria o cliente do Olinda (BCB), a tabela `focus_selic` e o job `POST /api/jobs/focus`, e deixa pronta a leitura da "próxima reunião" e da "oitava à frente". A exibição na tela Sinais é o item 28 do fatiamento e não entra aqui.
@@ -206,3 +206,4 @@ A rota mapeia `FocusJobResult` para 200/502/500 com os corpos do "Comportamento 
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-22: aprovada.
