@@ -79,7 +79,8 @@ export async function readFreshness(db: Database): Promise<FreshnessRow[]> {
 export function freshnessErrorCode(error: unknown): string {
   if (error instanceof SgsError) {
     if (error.kind === "http") {
-      return error.status === undefined ? "http" : `http ${error.status}`;
+      // Sem status não há código da tabela da spec: cai em "unexpected".
+      return error.status === undefined ? "unexpected" : `http ${error.status}`;
     }
     return error.kind;
   }
