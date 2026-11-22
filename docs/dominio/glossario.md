@@ -2,255 +2,267 @@
 
 Termos na forma em que aparecem na interface e no código.
 
-| Termo | Significado |
-|---|---|
-| **Carteira Âncora** | A metodologia: CDI como base e régua, risco dividido entre Brasil e Mundo. |
-| **Ankyra** | O nome do aplicativo ("âncora" em grego), que até novembro de 2026 se chamava Âncora. Não confundir com a Carteira Âncora (a metodologia) nem com o bloco Âncora. |
-| **Âncora** (bloco) | Parte em CDI: LCI, LCA, Tesouro Selic. 40% no alvo. |
-| **Inflação** (bloco) | Títulos atrelados ao IPCA de até 5 anos (IMA-B 5). |
-| **Brasil** (bloco) | Ibovespa, IPCA longo (IMA-B 5+) e prefixado (IRF-M). É o bloco que entra e sai pelo sinal dos juros. |
-| **Mundo** (bloco) | Ações globais em reais. |
-| **Classe** | Unidade da metodologia com peso próprio: `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL`. |
-| **Veículo** | O ativo comprado para representar uma classe (por exemplo, BOVA11 para `IBOV`). |
-| **Alvo** | Peso que a classe ou o bloco deveria ter. |
-| **Desvio** | Diferença entre o peso atual e o alvo, em pontos percentuais (pp). |
-| **Sinal dos juros** | Regra do ciclo da Selic: diz se o bloco Brasil está **dentro** ou **fora**. |
-| **Dentro / fora** | Estado do bloco Brasil. Fora: o valor dele fica na Âncora. |
-| **Fechamento** | Último dia de um mês. As regras olham sempre o fechamento. |
-| **Competência** | O mês a que um plano se refere, no formato `AAAA-MM`. |
-| **Plano do mês** | Lista de ordens calculadas para a competência. |
-| **Mês de aporte** | Mês em que só se compra, com o dinheiro novo, o que está abaixo do alvo. |
-| **Rebalanceamento integral** | Mês em que se compra e vende para voltar exatamente aos pesos-alvo. |
-| **Ordem** | Valor em reais a comprar (positivo) ou vender (negativo) de um veículo. |
-| **Ordem executável** | Ordem depois do arredondamento e da ordem mínima. |
-| **Régua** | O que a carteira precisa superar: LCI/LCA a 92% do CDI (isenta) e o CDI. |
-| **Janela de avaliação** | Os 36 meses em que a v1 é julgada: nov/2026 a out/2029. |
-| **Base 100** | Série que começa em 100 para comparar evoluções. |
-| **Cota teórica** | Evolução da metodologia aplicada à risca. |
-| **Cota real** | Evolução da carteira do usuário, descontados os aportes. |
-| **TIR** | Taxa interna de retorno: retorno anual que considera a data de cada aporte. |
-| **Termômetro** | Indicador só informativo (Focus, câmbio, inflação). Não muda a carteira. |
-| **Focus** | Pesquisa semanal do Banco Central com as expectativas do mercado. |
-| **Copom** | Comitê do Banco Central que define a meta da Selic. |
-| **Divisão do risco** | Quanto cada bloco contribui para a oscilação da carteira. |
-| **Fora da estratégia** | Posição do usuário que não pertence a nenhuma classe. |
-| **Bloqueio** | Condição que impede gerar o plano, com explicação ao usuário. |
-| **v1, v2** | Versões congeladas da metodologia. |
-| **Saúde** (`/api/saude`) | Rota de verificação que responde `{ "ok": true }`. O caminho da URL é fixado em português pela story 1.1; o restante do código segue em inglês. |
-| **Preferências** (`preferences`) | Uma linha por usuário: tema, aporte padrão, ordem mínima, múltiplo e versão da metodologia. Colunas em inglês: `user_id`, `theme`, `default_contribution_cents`, `min_order_cents`, `round_lot_cents`, `methodology_version`, `updated_at`. |
-| **Usuário único** | O app tem um só usuário (RNF-05). O primeiro acesso cria o acesso; depois disso o cadastro fica fechado (ADR 0009). |
-| **Sessão** (`session`) | Login por cookie `HttpOnly`, guardado no banco. "Sair" a encerra. |
-| **Limite de tentativas** (`rate_limit`) | No máximo 5 tentativas de entrada em 60 s por IP; a sexta recebe "Muitas tentativas". |
+| Termo                                   | Significado                                                                                                                                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Carteira Âncora**                     | A metodologia: CDI como base e régua, risco dividido entre Brasil e Mundo.                                                                                                                                                                  |
+| **Ankyra**                              | O nome do aplicativo ("âncora" em grego), que até novembro de 2026 se chamava Âncora. Não confundir com a Carteira Âncora (a metodologia) nem com o bloco Âncora.                                                                           |
+| **Âncora** (bloco)                      | Parte em CDI: LCI, LCA, Tesouro Selic. 40% no alvo.                                                                                                                                                                                         |
+| **Inflação** (bloco)                    | Títulos atrelados ao IPCA de até 5 anos (IMA-B 5).                                                                                                                                                                                          |
+| **Brasil** (bloco)                      | Ibovespa, IPCA longo (IMA-B 5+) e prefixado (IRF-M). É o bloco que entra e sai pelo sinal dos juros.                                                                                                                                        |
+| **Mundo** (bloco)                       | Ações globais em reais.                                                                                                                                                                                                                     |
+| **Classe**                              | Unidade da metodologia com peso próprio: `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL`.                                                                                                                                                |
+| **Veículo**                             | O ativo comprado para representar uma classe (por exemplo, BOVA11 para `IBOV`).                                                                                                                                                             |
+| **Alvo**                                | Peso que a classe ou o bloco deveria ter.                                                                                                                                                                                                   |
+| **Desvio**                              | Diferença entre o peso atual e o alvo, em pontos percentuais (pp).                                                                                                                                                                          |
+| **Sinal dos juros**                     | Regra do ciclo da Selic: diz se o bloco Brasil está **dentro** ou **fora**.                                                                                                                                                                 |
+| **Dentro / fora**                       | Estado do bloco Brasil. Fora: o valor dele fica na Âncora.                                                                                                                                                                                  |
+| **Fechamento**                          | Último dia de um mês. As regras olham sempre o fechamento.                                                                                                                                                                                  |
+| **Competência**                         | O mês a que um plano se refere, no formato `AAAA-MM`.                                                                                                                                                                                       |
+| **Plano do mês**                        | Lista de ordens calculadas para a competência.                                                                                                                                                                                              |
+| **Mês de aporte**                       | Mês em que só se compra, com o dinheiro novo, o que está abaixo do alvo.                                                                                                                                                                    |
+| **Rebalanceamento integral**            | Mês em que se compra e vende para voltar exatamente aos pesos-alvo.                                                                                                                                                                         |
+| **Ordem**                               | Valor em reais a comprar (positivo) ou vender (negativo) de um veículo.                                                                                                                                                                     |
+| **Ordem executável**                    | Ordem depois do arredondamento e da ordem mínima.                                                                                                                                                                                           |
+| **Régua**                               | O que a carteira precisa superar: LCI/LCA a 92% do CDI (isenta) e o CDI.                                                                                                                                                                    |
+| **Janela de avaliação**                 | Os 36 meses em que a v1 é julgada: nov/2026 a out/2029.                                                                                                                                                                                     |
+| **Base 100**                            | Série que começa em 100 para comparar evoluções.                                                                                                                                                                                            |
+| **Cota teórica**                        | Evolução da metodologia aplicada à risca.                                                                                                                                                                                                   |
+| **Cota real**                           | Evolução da carteira do usuário, descontados os aportes.                                                                                                                                                                                    |
+| **TIR**                                 | Taxa interna de retorno: retorno anual que considera a data de cada aporte.                                                                                                                                                                 |
+| **Termômetro**                          | Indicador só informativo (Focus, câmbio, inflação). Não muda a carteira.                                                                                                                                                                    |
+| **Focus**                               | Pesquisa semanal do Banco Central com as expectativas do mercado.                                                                                                                                                                           |
+| **Copom**                               | Comitê do Banco Central que define a meta da Selic.                                                                                                                                                                                         |
+| **Divisão do risco**                    | Quanto cada bloco contribui para a oscilação da carteira.                                                                                                                                                                                   |
+| **Fora da estratégia**                  | Posição do usuário que não pertence a nenhuma classe.                                                                                                                                                                                       |
+| **Bloqueio**                            | Condição que impede gerar o plano, com explicação ao usuário.                                                                                                                                                                               |
+| **v1, v2**                              | Versões congeladas da metodologia.                                                                                                                                                                                                          |
+| **Saúde** (`/api/saude`)                | Rota de verificação que responde `{ "ok": true }`. O caminho da URL é fixado em português pela story 1.1; o restante do código segue em inglês.                                                                                             |
+| **Preferências** (`preferences`)        | Uma linha por usuário: tema, aporte padrão, ordem mínima, múltiplo e versão da metodologia. Colunas em inglês: `user_id`, `theme`, `default_contribution_cents`, `min_order_cents`, `round_lot_cents`, `methodology_version`, `updated_at`. |
+| **Usuário único**                       | O app tem um só usuário (RNF-05). O primeiro acesso cria o acesso; depois disso o cadastro fica fechado (ADR 0009).                                                                                                                         |
+| **Sessão** (`session`)                  | Login por cookie `HttpOnly`, guardado no banco. "Sair" a encerra.                                                                                                                                                                           |
+| **Limite de tentativas** (`rate_limit`) | No máximo 5 tentativas de entrada em 60 s por IP; a sexta recebe "Muitas tentativas".                                                                                                                                                       |
 
 ## Nomes em inglês no código
 
 O código usa inglês (`CLAUDE.md`); a interface e a documentação seguem em português. As tabelas abaixo são o contrato dos nomes (SPEC-5) e valem até um nome novo ser acrescentado aqui pela spec da issue que o introduz.
 
 ### Blocos e classes
-| Português | Inglês no código |
-|---|---|
-| Âncora | `anchor` |
-| Inflação | `inflation` |
-| Brasil | `brazil` |
-| Mundo | `world` |
-| Classes | os códigos `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL` não mudam |
+
+| Português | Inglês no código                                                        |
+| --------- | ----------------------------------------------------------------------- |
+| Âncora    | `anchor`                                                                |
+| Inflação  | `inflation`                                                             |
+| Brasil    | `brazil`                                                                |
+| Mundo     | `world`                                                                 |
+| Classes   | os códigos `CDI`, `IMAB5`, `IBOV`, `IMAB5P`, `IRFM`, `GLOBAL` não mudam |
 
 ### Chaves de `config/metodologia-v1.json`
-| Português | Inglês |
-|---|---|
-| `nome` | `name` |
-| `versao` | `version` |
-| `congelada_em` | `frozen_at` |
-| `inicio_acompanhamento` | `tracking_start` |
-| `pesos_alvo` | `target_weights` |
-| `bloco_brasil` | `brazil_block` |
-| `regra_ciclo_selic` | `selic_cycle_rule` |
-| `rebalanceamento` | `rebalancing` |
-| `veiculos` | `vehicles` |
-| `referencias` | `benchmarks` |
-| `criterios_revisao` | `review_criteria` |
+
+| Português               | Inglês             |
+| ----------------------- | ------------------ |
+| `nome`                  | `name`             |
+| `versao`                | `version`          |
+| `congelada_em`          | `frozen_at`        |
+| `inicio_acompanhamento` | `tracking_start`   |
+| `pesos_alvo`            | `target_weights`   |
+| `bloco_brasil`          | `brazil_block`     |
+| `regra_ciclo_selic`     | `selic_cycle_rule` |
+| `rebalanceamento`       | `rebalancing`      |
+| `veiculos`              | `vehicles`         |
+| `referencias`           | `benchmarks`       |
+| `criterios_revisao`     | `review_criteria`  |
 
 As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 
 ### Chaves de `config/copom.json`
-| Português | Inglês |
-|---|---|
-| `fonte` | `source` |
+
+| Português  | Inglês     |
+| ---------- | ---------- |
+| `fonte`    | `source`   |
 | `reunioes` | `meetings` |
-| `inicio` | `start` |
-| `fim` | `end` |
-| `pendente` | `pending` |
+| `inicio`   | `start`    |
+| `fim`      | `end`      |
+| `pendente` | `pending`  |
 
 ### Componentes de interface
-| Português | Inglês no código |
-|---|---|
-| Cabeçalho | `Header` |
-| Navegação | `Navigation` |
-| Seção | `Section` |
-| Conclusão | `Conclusion` |
-| Número grande | `BigNumber` |
-| Barra de alocação | `AllocationBar` |
-| Linha de lista | `ListRow` |
-| Bloco expansível | `ExpandableBlock` |
-| Seletor | `Selector` |
-| Campo de valor | `ValueField` |
-| Botão primário | `PrimaryButton` |
-| Botão secundário | `SecondaryButton` |
-| Link de ação | `ActionLink` |
-| Controle de tema | `ThemeControl` |
-| Registro do service worker | `ServiceWorkerRegistration` |
-| Navegação do app | `AppNavigation` |
-| Rótulo de valores de exemplo | `ExampleNotice` |
-| Blocos da carteira | `PortfolioBlocks` |
+
+| Português                    | Inglês no código            |
+| ---------------------------- | --------------------------- |
+| Cabeçalho                    | `Header`                    |
+| Navegação                    | `Navigation`                |
+| Seção                        | `Section`                   |
+| Conclusão                    | `Conclusion`                |
+| Número grande                | `BigNumber`                 |
+| Barra de alocação            | `AllocationBar`             |
+| Linha de lista               | `ListRow`                   |
+| Bloco expansível             | `ExpandableBlock`           |
+| Seletor                      | `Selector`                  |
+| Campo de valor               | `ValueField`                |
+| Botão primário               | `PrimaryButton`             |
+| Botão secundário             | `SecondaryButton`           |
+| Link de ação                 | `ActionLink`                |
+| Controle de tema             | `ThemeControl`              |
+| Registro do service worker   | `ServiceWorkerRegistration` |
+| Navegação do app             | `AppNavigation`             |
+| Rótulo de valores de exemplo | `ExampleNotice`             |
+| Blocos da carteira           | `PortfolioBlocks`           |
 
 ### Telas e dados de exemplo
+
 As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, `/aprender`); os nomes no código são em inglês.
 
-| Português | Inglês no código |
-|---|---|
-| Hoje | `TodayPage` |
-| Carteira | `PortfolioPage` |
-| Plano | `PlanPage` |
-| Sinais | `SignalsPage` |
-| Evolução | `EvolutionPage` |
-| Aprender | `LearnPage` |
-| Dados de exemplo | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`, `EXAMPLE_LESSONS`) |
-| Competência | `competence` (`formatCompetence`) |
-| Aporte | `contribution` |
-| Ordem | `order` |
-| Desvio | `deviation` |
-| Janela (36 meses) | `window` |
-| Lição | `lesson` |
-| Bloco Âncora, Inflação, Brasil, Mundo | `anchor`, `inflation`, `brazil`, `world` |
-| Só aportar / Rebalancear tudo | `contribution` / `rebalance` |
-| Dentro (sinal dos juros) | `inside` |
+| Português                             | Inglês no código                                                                         |
+| ------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Hoje                                  | `TodayPage`                                                                              |
+| Carteira                              | `PortfolioPage`                                                                          |
+| Plano                                 | `PlanPage`                                                                               |
+| Sinais                                | `SignalsPage`                                                                            |
+| Evolução                              | `EvolutionPage`                                                                          |
+| Aprender                              | `LearnPage`                                                                              |
+| Dados de exemplo                      | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`, `EXAMPLE_LESSONS`) |
+| Competência                           | `competence` (`formatCompetence`)                                                        |
+| Aporte                                | `contribution`                                                                           |
+| Ordem                                 | `order`                                                                                  |
+| Desvio                                | `deviation`                                                                              |
+| Janela (36 meses)                     | `window`                                                                                 |
+| Lição                                 | `lesson`                                                                                 |
+| Bloco Âncora, Inflação, Brasil, Mundo | `anchor`, `inflation`, `brazil`, `world`                                                 |
+| Só aportar / Rebalancear tudo         | `contribution` / `rebalance`                                                             |
+| Dentro (sinal dos juros)              | `inside`                                                                                 |
 
 ### Identificadores
-| Português | Inglês |
-|---|---|
-| `blocoBrasil` | `brazilBlock` |
-| `planoDoMes` | `monthlyPlan` |
-| `serieSelic` | `selicSeries` |
-| `variacaoPp` | `changePp` |
-| `executavelCentavos` | `executableCents` |
-| `calculadaCentavos` | `computedCents` |
-| `aporteCentavos` | `contributionCents` |
-| `somadoNaAncoraCentavos` | `addedToAnchorCents` |
-| `impostoEstimadoCentavos` | `estimatedTaxCents` |
-| `salvarPosicoes` | `savePositions` |
-| `proximoRebalanceamento` | `nextRebalancing` |
-| `proximaReuniao` | `nextMeeting` |
-| `mesesDesde` | `monthsSince` |
-| `carregarMetodologia` | `loadMethodology` |
-| `ultimoDia` | `lastDay` |
-| `ultimaMudanca` | `lastChange` |
-| `tipoPlano` / `tipoDoPlano` | `planType` |
-| `tipoIndicadoPelaRegra` | `ruleIndicatedType` |
-| `simularPlano` | `simulatePlan` |
-| `simularMudanca` | `simulateChange` |
-| `pesosEfetivos` | `effectiveWeights` |
-| `ordemMinima` | `minimumOrder` |
-| `obterSinais` | `getSignals` |
-| `obterHoje` | `getToday` |
-| `obterEvolucao` | `getEvolution` |
-| `obterCarteira` | `getPortfolio` |
-| `mudancaAposFechamento` | `changeAfterClose` |
-| `mesDaJanela` | `windowMonth` |
-| `fimDaJanela` | `windowEnd` |
-| `foraDoCalendario` | `outsideCalendar` |
-| `fechamentoExistente` | `existingClose` |
-| `estadoSinal` | `signalState` |
-| `estadoDoCiclo` | `cycleState` |
-| `estadoAnterior` | `previousState` |
-| `dataInicial` | `startDate` |
-| `dataFinal` | `endDate` |
-| `conclusaoDoMes` | `monthCompletion` |
-| `concluirMes` | `completeMonth` |
-| `calendarioCopom` | `copomCalendar` |
-| `calcularPlano` | `computePlan` |
-| `baseCem` | `base100` |
-| `baseCalculo` | `calculationBase` |
-| `atualizarDados` | `refreshData` |
-| `agruparPorClasse` | `groupByClass` |
-| `acimaDoAlvo` | `aboveTarget` |
+
+| Português                   | Inglês               |
+| --------------------------- | -------------------- |
+| `blocoBrasil`               | `brazilBlock`        |
+| `planoDoMes`                | `monthlyPlan`        |
+| `serieSelic`                | `selicSeries`        |
+| `variacaoPp`                | `changePp`           |
+| `executavelCentavos`        | `executableCents`    |
+| `calculadaCentavos`         | `computedCents`      |
+| `aporteCentavos`            | `contributionCents`  |
+| `somadoNaAncoraCentavos`    | `addedToAnchorCents` |
+| `impostoEstimadoCentavos`   | `estimatedTaxCents`  |
+| `salvarPosicoes`            | `savePositions`      |
+| `proximoRebalanceamento`    | `nextRebalancing`    |
+| `proximaReuniao`            | `nextMeeting`        |
+| `mesesDesde`                | `monthsSince`        |
+| `carregarMetodologia`       | `loadMethodology`    |
+| `ultimoDia`                 | `lastDay`            |
+| `ultimaMudanca`             | `lastChange`         |
+| `tipoPlano` / `tipoDoPlano` | `planType`           |
+| `tipoIndicadoPelaRegra`     | `ruleIndicatedType`  |
+| `simularPlano`              | `simulatePlan`       |
+| `simularMudanca`            | `simulateChange`     |
+| `pesosEfetivos`             | `effectiveWeights`   |
+| `ordemMinima`               | `minimumOrder`       |
+| `obterSinais`               | `getSignals`         |
+| `obterHoje`                 | `getToday`           |
+| `obterEvolucao`             | `getEvolution`       |
+| `obterCarteira`             | `getPortfolio`       |
+| `mudancaAposFechamento`     | `changeAfterClose`   |
+| `mesDaJanela`               | `windowMonth`        |
+| `fimDaJanela`               | `windowEnd`          |
+| `foraDoCalendario`          | `outsideCalendar`    |
+| `fechamentoExistente`       | `existingClose`      |
+| `estadoSinal`               | `signalState`        |
+| `estadoDoCiclo`             | `cycleState`         |
+| `estadoAnterior`            | `previousState`      |
+| `dataInicial`               | `startDate`          |
+| `dataFinal`                 | `endDate`            |
+| `conclusaoDoMes`            | `monthCompletion`    |
+| `concluirMes`               | `completeMonth`      |
+| `calendarioCopom`           | `copomCalendar`      |
+| `calcularPlano`             | `computePlan`        |
+| `baseCem`                   | `base100`            |
+| `baseCalculo`               | `calculationBase`    |
+| `atualizarDados`            | `refreshData`        |
+| `agruparPorClasse`          | `groupByClass`       |
+| `acimaDoAlvo`               | `aboveTarget`        |
 
 ### Núcleo: dinheiro, competência e metodologia (SPEC-14)
-| Português | Inglês no código |
-|---|---|
-| `Centavos` (valor em centavos) | `Cents` |
-| `Competencia` (`AAAA-MM`) | `Competence` |
-| Data civil (`AAAA-MM-DD`) | `CivilDate` |
-| Classe | `AssetClass` (`ASSET_CLASSES`) |
-| Bloco | `BlockId` (`anchor`, `inflation`, `brazil`, `world`) |
-| Metodologia | `Methodology` |
-| Erro de metodologia | `MethodologyError` |
-| `somarMeses` | `addMonths` |
-| `blocos` | `getBlocks` |
-| `repartirProporcional` | `splitProportionally` |
-| `arredondarAoMultiplo` | `roundToMultiple` |
+
+| Português                      | Inglês no código                                     |
+| ------------------------------ | ---------------------------------------------------- |
+| `Centavos` (valor em centavos) | `Cents`                                              |
+| `Competencia` (`AAAA-MM`)      | `Competence`                                         |
+| Data civil (`AAAA-MM-DD`)      | `CivilDate`                                          |
+| Classe                         | `AssetClass` (`ASSET_CLASSES`)                       |
+| Bloco                          | `BlockId` (`anchor`, `inflation`, `brazil`, `world`) |
+| Metodologia                    | `Methodology`                                        |
+| Erro de metodologia            | `MethodologyError`                                   |
+| `somarMeses`                   | `addMonths`                                          |
+| `blocos`                       | `getBlocks`                                          |
+| `repartirProporcional`         | `splitProportionally`                                |
+| `arredondarAoMultiplo`         | `roundToMultiple`                                    |
 
 Arquivos de `packages/core/src`: `dinheiro.ts` → `money.ts`, `competencia.ts` → `competence.ts`, `metodologia.ts` → `methodology.ts`.
 
 ### Núcleo: sinal dos juros (SPEC-15)
-| Português | Inglês no código |
-|---|---|
-| Dentro / fora (estado do bloco Brasil) | `inside` / `outside` |
-| Estado do sinal | `SignalState` |
-| Ponto da série da Selic (`{ data, valor }`) | `SelicPoint` (`{ date, value }`) |
-| Série da Selic | `SelicSeries` |
-| Estado do ciclo, com a justificativa | `CycleState` (`state`, `lastChange`, `changePp`, `monthsSince`) |
-| Mudança da Selic (data e variação em pp) | `SelicChange` |
+
+| Português                                   | Inglês no código                                                |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| Dentro / fora (estado do bloco Brasil)      | `inside` / `outside`                                            |
+| Estado do sinal                             | `SignalState`                                                   |
+| Ponto da série da Selic (`{ data, valor }`) | `SelicPoint` (`{ date, value }`)                                |
+| Série da Selic                              | `SelicSeries`                                                   |
+| Estado do ciclo, com a justificativa        | `CycleState` (`state`, `lastChange`, `changePp`, `monthsSince`) |
+| Mudança da Selic (data e variação em pp)    | `SelicChange`                                                   |
 
 Arquivo de `packages/core/src`: `sinal.ts` → `signal.ts`. As funções `cycleState`, `effectiveWeights`, `changeAfterClose` e `simulateChange` já estavam na tabela de identificadores.
 
 ### Núcleo: tipo do plano e calendário (#16)
-| Português | Inglês no código |
-|---|---|
-| Plano de aporte / de rebalanceamento integral (RN-06) | `contribution` / `rebalance` (`PlanKind`), os mesmos valores de "Só aportar / Rebalancear tudo" |
-| Motivo do rebalanceamento integral: calendário / mudança de estado | `calendar` / `state-change` (`PlanReason`) |
-| Tipo do plano, com os motivos (`{ tipo, motivo }`) | `PlanType` (`{ type, reasons }`) |
+
+| Português                                                          | Inglês no código                                                                                |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Plano de aporte / de rebalanceamento integral (RN-06)              | `contribution` / `rebalance` (`PlanKind`), os mesmos valores de "Só aportar / Rebalancear tudo" |
+| Motivo do rebalanceamento integral: calendário / mudança de estado | `calendar` / `state-change` (`PlanReason`)                                                      |
+| Tipo do plano, com os motivos (`{ tipo, motivo }`)                 | `PlanType` (`{ type, reasons }`)                                                                |
 
 Arquivo de `packages/core/src`: `calendario.ts` → `calendar.ts`. As funções `planType`, `nextRebalancing`, `windowMonth` e `windowEnd` já estavam na tabela de identificadores.
 
 ### Núcleo: ordens do plano (SPEC-17)
-| Português | Inglês no código |
-|---|---|
-| Plano do mês (meta, calculadas, executáveis e explicação) | `MonthlyPlan` (`target`, `computed`, `executable`, `explanation`) |
-| Entrada do plano (`{ atual, aporte, pesos, tipo, preferencias }`) | `PlanInput` (`{ current, contribution, weights, kind, preferences }`) |
-| Preferências do RN-09 (ordem mínima e múltiplo) | `PlanPreferences` (`minimumOrder`, `roundLot`); padrões em `DEFAULT_PLAN_PREFERENCES` |
-| Falta (RN-08) | `shortfall` |
-| Explicação das ordens (RN-12) | `PlanExplanation` (`aboveTarget`, `zeroedByMinimum`, `addedToAnchorCents`) |
-| Classes zeradas pela ordem mínima | `zeroedByMinimum` |
-| Desvios por classe e por bloco (RN-11) | `deviations` → `Deviations` (`classes`, `blocks`) |
-| Desvio de uma classe ou bloco | `Deviation` (`currentWeight`, `targetWeight`, `deviationPp`, `onTarget`) |
+
+| Português                                                         | Inglês no código                                                                      |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Plano do mês (meta, calculadas, executáveis e explicação)         | `MonthlyPlan` (`target`, `computed`, `executable`, `explanation`)                     |
+| Entrada do plano (`{ atual, aporte, pesos, tipo, preferencias }`) | `PlanInput` (`{ current, contribution, weights, kind, preferences }`)                 |
+| Preferências do RN-09 (ordem mínima e múltiplo)                   | `PlanPreferences` (`minimumOrder`, `roundLot`); padrões em `DEFAULT_PLAN_PREFERENCES` |
+| Falta (RN-08)                                                     | `shortfall`                                                                           |
+| Explicação das ordens (RN-12)                                     | `PlanExplanation` (`aboveTarget`, `zeroedByMinimum`, `addedToAnchorCents`)            |
+| Classes zeradas pela ordem mínima                                 | `zeroedByMinimum`                                                                     |
+| Desvios por classe e por bloco (RN-11)                            | `deviations` → `Deviations` (`classes`, `blocks`)                                     |
+| Desvio de uma classe ou bloco                                     | `Deviation` (`currentWeight`, `targetWeight`, `deviationPp`, `onTarget`)              |
 
 Arquivo de `packages/core/src`: `plano.ts` → `plan.ts`. `computePlan`, `minimumOrder`, `aboveTarget` e `addedToAnchorCents` já estavam na tabela de identificadores.
 
 ### Núcleo: série teórica (SPEC-18)
-| Português | Inglês no código |
-|---|---|
-| Simular a cota teórica (`simular`) | `simulate` → `Simulation` (`months`, `cashFlows`) |
+
+| Português                                                                                    | Inglês no código                                                                               |
+| -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Simular a cota teórica (`simular`)                                                           | `simulate` → `Simulation` (`months`, `cashFlows`)                                              |
 | Entrada da simulação (`{ retornos, serieSelic, inicio, fim, inicial, aporte, metodologia }`) | `SimulationInput` (`{ returns, selicSeries, start, end, initial, contribution, methodology }`) |
-| Retornos mensais por classe | `MonthlyReturns` |
-| Mês da simulação (patrimônio, cota, bloco Brasil fora) | `SimulationMonth` (`month`, `wealth`, `quota`, `brazilOutside`) |
-| Patrimônio | `wealth` |
-| Cota | `quota` |
-| Fluxos de caixa | `cashFlows` |
-| TIR (`tir`) | `irr` |
+| Retornos mensais por classe                                                                  | `MonthlyReturns`                                                                               |
+| Mês da simulação (patrimônio, cota, bloco Brasil fora)                                       | `SimulationMonth` (`month`, `wealth`, `quota`, `brazilOutside`)                                |
+| Patrimônio                                                                                   | `wealth`                                                                                       |
+| Cota                                                                                         | `quota`                                                                                        |
+| Fluxos de caixa                                                                              | `cashFlows`                                                                                    |
+| TIR (`tir`)                                                                                  | `irr`                                                                                          |
 
 Arquivo de `packages/core/src`: `acompanhamento.ts` → `tracking.ts`. `base100` já estava na tabela de identificadores.
 
 ### Núcleo: posições, bloqueios e frase do mês (SPEC-19)
-| Português | Inglês no código |
-|---|---|
-| Posição (`codigo`, `classe`, `mapeamento`, `valor_centavos`, `atualizado_em`) | `Position` (`code`, `assetClass`, `mapping`, `valueCents`, `updatedAt`) |
-| Mapeamento automático / manual / pendente | `automatic` / `manual` / `pending` (`PositionMapping`) |
-| Classificar a posição (`classificar`) | `classifyPosition` → `PositionClassification` |
-| Posições por classe e fora da estratégia | `GroupedPositions` (`byClass`, `outsideStrategy`) |
-| Bloqueios do plano (`bloqueios`) | `planBlockers` → `PlanBlockersResult` (`blockers`, `warnings`) |
-| Bloqueio: sem posições / juros desatualizados / mês já concluído | `no-positions` / `stale-selic` / `month-closed` (`PlanBlocker`) |
-| Aviso: posições antigas / posições pendentes | `stale-positions` / `pending-positions` (`PlanWarning`) |
-| Frase da tela Hoje (chave e parâmetros) | `MonthCompletion` (`key`, `params`) |
+
+| Português                                                                                         | Inglês no código                                                                       |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Posição (`codigo`, `classe`, `mapeamento`, `valor_centavos`, `atualizado_em`)                     | `Position` (`code`, `assetClass`, `mapping`, `valueCents`, `updatedAt`)                |
+| Mapeamento automático / manual / pendente                                                         | `automatic` / `manual` / `pending` (`PositionMapping`)                                 |
+| Classificar a posição (`classificar`)                                                             | `classifyPosition` → `PositionClassification`                                          |
+| Posições por classe e fora da estratégia                                                          | `GroupedPositions` (`byClass`, `outsideStrategy`)                                      |
+| Bloqueios do plano (`bloqueios`)                                                                  | `planBlockers` → `PlanBlockersResult` (`blockers`, `warnings`)                         |
+| Bloqueio: sem posições / juros desatualizados / mês já concluído                                  | `no-positions` / `stale-selic` / `month-closed` (`PlanBlocker`)                        |
+| Aviso: posições antigas / posições pendentes                                                      | `stale-positions` / `pending-positions` (`PlanWarning`)                                |
+| Frase da tela Hoje (chave e parâmetros)                                                           | `MonthCompletion` (`key`, `params`)                                                    |
 | Chaves da frase: aporte / rebalanceamento / Brasil sai / Brasil volta / mês concluído / bloqueado | `contribution` / `rebalance` / `brazil-out` / `brazil-in` / `month-closed` / `blocked` |
 
 Arquivos de `packages/core/src`: `posicoes.ts` → `positions.ts`, `bloqueios.ts` → `blockers.ts`. `groupByClass`, `monthCompletion`, `existingClose` e `previousState` já estavam na tabela de identificadores.
@@ -258,54 +270,75 @@ Arquivos de `packages/core/src`: `posicoes.ts` → `positions.ts`, `bloqueios.ts
 `dataInicial`, `dataFinal` e `baseCalculo` também são nomes de parâmetros e campos das APIs do Banco Central. Nas URLs e nos filtros dessas APIs (`docs/arquitetura/fontes-de-dados.md`) eles ficam em português, porque são o contrato do provedor; o inglês da tabela vale para variáveis e campos do nosso código.
 
 ### Dados de mercado: cliente SGS e meta Selic (SPEC-20)
-| Português | Inglês no código |
-|---|---|
+
+| Português                             | Inglês no código                                           |
+| ------------------------------------- | ---------------------------------------------------------- |
 | tabela `selic_meta` (`data`, `valor`) | `selic_target` (`date`, `value`); `selicTarget` no Drizzle |
-| meta Selic (série 432) | `SelicTarget`; `SELIC_TARGET_SERIES` |
-| janela de consulta | `SgsWindow` (`start`, `end`) |
-| ponto do SGS | `SgsPoint` (`date`, `value`) |
-| início da história da Selic | `SELIC_HISTORY_START` |
-| carga da meta Selic | `loadSelicTarget` |
+| meta Selic (série 432)                | `SelicTarget`; `SELIC_TARGET_SERIES`                       |
+| janela de consulta                    | `SgsWindow` (`start`, `end`)                               |
+| ponto do SGS                          | `SgsPoint` (`date`, `value`)                               |
+| início da história da Selic           | `SELIC_HISTORY_START`                                      |
+| carga da meta Selic                   | `loadSelicTarget`                                          |
 
 Arquivos de `packages/market-data/src`: `sgs.ts` (`splitWindows`, `fetchSgsSeries`, `SgsError`, `BROWSER_USER_AGENT`) e `selic.ts` (`fetchSelicTarget`). Em `apps/web/src/server/market-data/`: `selic-target.ts` (`upsertSelicTarget`, `loadSelicTarget`). Nas URLs e nos filtros do SGS, `dataInicial` e `dataFinal` continuam em português, porque são o contrato do provedor.
 
 ### Dados de mercado: job da Selic, frescor e saúde (SPEC-21)
-| Português | Inglês no código |
-|---|---|
+
+| Português                                                                                        | Inglês no código                                                                                                           |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
 | tabela `atualizacoes` (`fonte`, `ultimo_sucesso_em`, `ultima_tentativa_em`, `cobre_ate`, `erro`) | `source_freshness` (`source`, `last_success_at`, `last_attempt_at`, `covers_until`, `error`); `sourceFreshness` no Drizzle |
-| fontes de dados | `DATA_SOURCES`, `DataSource` |
-| frescor de uma fonte | `FreshnessRow` |
-| mudança da Selic detectada pelo job | `SelicChange` (`date`, `previousValue`, `newValue`) |
-| job da Selic | `runSelicJob`, `SelicJobResult` |
-| data civil em São Paulo | `civilDateInSaoPaulo` |
+| fontes de dados                                                                                  | `DATA_SOURCES`, `DataSource`                                                                                               |
+| frescor de uma fonte                                                                             | `FreshnessRow`                                                                                                             |
+| mudança da Selic detectada pelo job                                                              | `SelicChange` (`date`, `previousValue`, `newValue`)                                                                        |
+| job da Selic                                                                                     | `runSelicJob`, `SelicJobResult`                                                                                            |
+| data civil em São Paulo                                                                          | `civilDateInSaoPaulo`                                                                                                      |
 
 Arquivos em `apps/web/src`: `lib/civil-date.ts`, `server/jobs/auth.ts` (`readJobsSecret`, `isAuthorizedJobRequest`), `server/market-data/freshness.ts` (`recordSuccess`, `recordFailure`, `readFreshness`, `freshnessErrorCode`) e `server/market-data/selic-job.ts` (`runSelicJob`, `detectSelicChange`). As chaves JSON das respostas (`fonte`, `pontos`, `cobreAte`, `cargaInicial`, `mudanca`, `valorAnterior`, `valorNovo`, `ultimoSucessoEm`, `ultimaTentativaEm`, `comErro`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
 ### Dados de mercado: expectativas da Selic do Focus (SPEC-22)
-| Português | Inglês no código |
-|---|---|
+
+| Português                                                    | Inglês no código                                                            |
+| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | tabela `focus_selic` (`data_pesquisa`, `reuniao`, `mediana`) | `focus_selic` (`survey_date`, `meeting`, `median`); `focusSelic` no Drizzle |
-| linha do Focus / pesquisa Focus | `FocusSelicRow` / `FocusSurvey` |
-| expectativa de uma reunião | `FocusMeetingExpectation` |
-| próxima reunião / oitava à frente | `next` / `eighthAhead` (`FocusOutlook`) |
-| erro do Olinda | `OlindaError` |
-| busca, carga e leitura do Focus | `fetchFocusSelic`, `loadFocusSelic`, `readFocusSelicOutlook` |
-| ordem das reuniões | `parseMeeting`, `compareMeetings`, `pickFocusOutlook` |
-| job do Focus | `runFocusJob`, `FocusJobResult`, `handleFocusJob` |
+| linha do Focus / pesquisa Focus                              | `FocusSelicRow` / `FocusSurvey`                                             |
+| expectativa de uma reunião                                   | `FocusMeetingExpectation`                                                   |
+| próxima reunião / oitava à frente                            | `next` / `eighthAhead` (`FocusOutlook`)                                     |
+| erro do Olinda                                               | `OlindaError`                                                               |
+| busca, carga e leitura do Focus                              | `fetchFocusSelic`, `loadFocusSelic`, `readFocusSelicOutlook`                |
+| ordem das reuniões                                           | `parseMeeting`, `compareMeetings`, `pickFocusOutlook`                       |
+| job do Focus                                                 | `runFocusJob`, `FocusJobResult`, `handleFocusJob`                           |
 
 Arquivos: `packages/market-data/src/focus.ts`; em `apps/web/src`, `server/market-data/focus-selic.ts`, `server/market-data/focus-job.ts`, `app/api/jobs/job-auth.ts` (`rejectJobRequest`) e `app/api/jobs/focus/`. `Data`, `Reuniao`, `Mediana` e `baseCalculo` ficam como estão na URL e no esquema do Olinda, porque são o contrato do provedor. As chaves JSON da resposta do job (`dataPesquisa`, `reunioes`, `proximaReuniao`, `oitavaReuniao`, `reuniao`, `mediana`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
 ### Núcleo: calendário do Copom (#23)
-| Português | Inglês no código |
-|---|---|
-| calendário do Copom | `copomCalendar` (`CopomCalendar`) |
-| reunião do Copom | `CopomMeeting` (`start`, `end`) |
-| carga do calendário | `loadCopomCalendar` |
-| erro de carga do calendário | `CopomCalendarError` |
-| próxima reunião | `nextMeeting` |
-| sem reunião cadastrada à frente | `NoUpcomingMeetingError` |
+
+| Português                       | Inglês no código                  |
+| ------------------------------- | --------------------------------- |
+| calendário do Copom             | `copomCalendar` (`CopomCalendar`) |
+| reunião do Copom                | `CopomMeeting` (`start`, `end`)   |
+| carga do calendário             | `loadCopomCalendar`               |
+| erro de carga do calendário     | `CopomCalendarError`              |
+| próxima reunião                 | `nextMeeting`                     |
+| sem reunião cadastrada à frente | `NoUpcomingMeetingError`          |
 
 Arquivo: `packages/core/src/copom.ts`. O arquivo `config/copom.json` mantém as chaves `meetings`, `start` e `end` (os nomes em inglês, da tabela acima).
 
+### Núcleo e dados: retornos mensais (#24)
+
+| Português                                                               | Inglês no código                                                                                |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| tabela `retornos_mensais` (`competencia`, `classe`, `retorno`, `fonte`) | `monthly_returns` (`competence`, `asset_class`, `value`, `source`); `monthlyReturns` no Drizzle |
+| séries de retorno (classes e dólar)                                     | `RETURN_SERIES`, `ReturnSeries`                                                                 |
+| janela de competências fechadas                                         | `closedWindow`                                                                                  |
+| retornos a partir de níveis                                             | `returnsFromLevels` (`LevelPoint`, `ReturnPoint`)                                               |
+| retornos a partir de percentuais                                        | `returnsFromMonthlyPercent`                                                                     |
+| retorno da classe Global em reais                                       | `globalReturnInBrl`                                                                             |
+| fechamento do IMA no mês                                                | `fetchImaMonthClose`, `ImaLevels`                                                               |
+| erro de fonte de mercado                                                | `MarketDataError` (base), `AnbimaError`, `YahooError`                                           |
+| job das séries mensais                                                  | `runMonthlySeriesJob`, `MonthlySource`, `SourceOutcome`                                         |
+
+Arquivos: `packages/core/src/market-returns.ts`; `packages/market-data/src/http.ts`, `bcb-monthly.ts`, `anbima.ts`, `yahoo.ts`; em `apps/web/src`, `db/schema.ts` (`monthlyReturns`), `server/market-data/monthly-returns.ts` e `monthly-series-job.ts`, e `app/api/jobs/series-mensais/`. Os nomes de `competence` e `value` seguem o modelo de dados; a chave JSON da resposta do job (`fim`, `fontes`, `gravadas`, `cobreAte`) fica em português, como os demais contratos.
+
 ### Termos ainda sem nome em inglês
+
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
