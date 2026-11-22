@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { getDb, getPool } from "./client";
 
@@ -173,6 +173,121 @@ describe("tabela monthly_returns (CA1)", () => {
         sql`INSERT INTO monthly_returns (competence, asset_class, value, source) VALUES ('2026-13', 'CDI', 0.01, 'cdi')`,
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("tabela positions (CA1, CA2)", () => {
+  const userId = "schema-test-positions-user";
+
+  async function insert(values: Record<string, unknown>) {
+    const row = {
+      code: "BOVA11",
+      asset_class: "IBOV",
+      mapping: "automatic",
+      value_cents: 100,
+      average_price_cents: null,
+      origin: "manual",
+      ...values,
+    };
+    await getDb().execute(
+      sql`INSERT INTO positions (user_id, code, asset_class, mapping, value_cents, average_price_cents, origin) VALUES (${userId}, ${row.code}, ${row.asset_class}, ${row.mapping}, ${row.value_cents}, ${row.average_price_cents}, ${row.origin})`,
+    );
+  }
+
+  beforeAll(async () => {
+    // O índice single_user permite um usuário só: a tabela fica vazia antes.
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${userId}, 'Teste', 'positions@example.test')`,
+    );
+  });
+
+  afterAll(async () => {
+    await getDb().execute(sql`DELETE FROM "user" WHERE id = ${userId}`);
+  });
+
+  it("CA1: tem as colunas, tipos, nulidade e padrões do modelo de dados", async () => {
+    const rows = await columns("positions");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(
+      [
+        "asset_class",
+        "average_price_cents",
+        "code",
+        "description",
+        "id",
+        "mapping",
+        "origin",
+        "quantity",
+        "updated_at",
+        "user_id",
+        "value_cents",
+      ].sort(),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      code: ["text", "NO"],
+      description: ["text", "NO"],
+      asset_class: ["text", "YES"],
+      mapping: ["text", "NO"],
+      value_cents: ["bigint", "NO"],
+      quantity: ["numeric", "YES"],
+      average_price_cents: ["bigint", "YES"],
+      origin: ["text", "NO"],
+      updated_at: ["timestamp with time zone", "NO"],
+    };
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+    expect(byName.id?.column_default).toBe("gen_random_uuid()");
+    expect(byName.description?.column_default).toContain("''");
+    expect(byName.origin?.column_default).toContain("'manual'");
+    expect(byName.updated_at?.column_default).toBe("now()");
+
+    const index = await getDb().execute<{ indexdef: string }>(
+      sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'positions_user_id_idx'`,
+    );
+    expect(index.rows[0]?.indexdef).toContain("(user_id)");
+
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'positions' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual(["CASCADE"]);
+  });
+
+  it("CA1: aceita posição automática, manual sem classe e pendente", async () => {
+    await insert({});
+    await insert({ code: "HGLG11", asset_class: null, mapping: "manual" });
+    await insert({
+      code: "CDB Banco Y",
+      asset_class: null,
+      mapping: "pending",
+    });
+    await insert({
+      code: "WRLD11",
+      asset_class: "GLOBAL",
+      mapping: "manual",
+      average_price_cents: 1,
+      origin: "csv",
+    });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["automatic sem classe", { asset_class: null, mapping: "automatic" }],
+    ["pending com classe", { asset_class: "CDI", mapping: "pending" }],
+    ["mapping fora da lista", { mapping: "auto" }],
+    ["origin fora da lista", { origin: "planilha" }],
+    ["value_cents negativo", { value_cents: -1 }],
+    ["average_price_cents zero", { average_price_cents: 0 }],
+    ["average_price_cents negativo", { average_price_cents: -5 }],
+    ["código só com espaços", { code: "   " }],
+    ["código com 61 caracteres", { code: "X".repeat(61) }],
+  ])("CA2: recusa %s", async (_, values) => {
+    await expect(insert(values)).rejects.toThrow();
   });
 });
 
