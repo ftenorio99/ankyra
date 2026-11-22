@@ -1,7 +1,7 @@
 # SPEC-24: adiciona os retornos mensais de CDI, Anbima, Ibovespa, VT e PTAX
 
 **Issue:** #24 · **PRD:** F7 (item 15 do fatiamento, M3; story 3.5 do épico 3, `docs/stories/3.5.retornos-mensais.story.md`, criada na implementação) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-22
 
 ## Contexto
 A Evolução (F7) e a cota teórica (RN-16) precisam do retorno mensal de cada classe da metodologia, e a classe `GLOBAL` precisa da variação do dólar. Hoje esses retornos só existem na fixture `packages/core/test/fixtures/dados_v1.csv`, que vai até 2026-10. Esta issue cria a tabela de retornos mensais, os clientes das fontes que faltam (SGS mensal, Anbima e Yahoo), o cálculo no núcleo e o job `series-mensais`, que grava as competências fechadas e o frescor das fontes `cdi`, `ptax`, `anbima` e `yahoo`, seguindo o padrão do job da Selic (#21). A carga da história desde 2012 é a #25; o agendamento real é o item 43.
@@ -221,3 +221,4 @@ function runMonthlySeriesJob(input: { db: Database; now: Date; log?: (line: stri
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-22: aprovada pelo usuário (label `spec-aprovada`).
