@@ -87,15 +87,17 @@ Valor da carteira no fechamento de cada mês, para RN-17.
 | `data_pesquisa`, `reuniao` | PK composta (`R8/2026`) |
 | `mediana` | numeric(6,2) |
 
-### `atualizacoes`
-Frescor por fonte, para avisos e bloqueios.
+### `source_freshness` (antes `atualizacoes`)
+Frescor por fonte, para avisos e bloqueios (RN-23). Uma linha por fonte; a fonte que nunca rodou não tem linha. Gravada pelos jobs de dados (`POST /api/jobs/*`) e lida por `GET /api/saude`.
 
 | Coluna | Tipo |
 |---|---|
-| `fonte` | text, PK (`selic`, `focus`, `anbima`, `yahoo`, `cdi`, `ptax`) |
-| `ultimo_sucesso_em`, `ultima_tentativa_em` | timestamptz |
-| `cobre_ate` | date |
-| `erro` | text, nulo |
+| `source` (`fonte`) | text, PK (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`; a lista vale no código, sem `CHECK`) |
+| `last_success_at` (`ultimo_sucesso_em`), `last_attempt_at` (`ultima_tentativa_em`) | timestamptz, nulo |
+| `covers_until` (`cobre_ate`) | date, nulo; maior data gravada da série |
+| `error` (`erro`) | text, nulo; só um código curto (`http 503`, `network`, `timeout`, `schema`, `unexpected`), nunca a mensagem do erro |
+
+O sucesso grava as duas datas, `covers_until` e limpa `error`; a falha grava só `last_attempt_at` e `error`, mantendo o último sucesso.
 
 ### `licoes_lidas`
 `usuario_id`, `licao` (PK composta), `lida_em`.

@@ -41,10 +41,15 @@ export async function upsertSelicTarget(
 /**
  * Carrega a meta Selic de 01/01/2010 até `today` (data civil calculada pelo
  * chamador) e grava com upsert. Se a busca falhar, nada é gravado e o erro sobe.
+ * Devolve também os pontos carregados, para o job detectar mudança (RN-21).
  */
 export async function loadSelicTarget(
   input: { db: Database; today: string } & SgsFetchOptions,
-): Promise<{ points: number; lastDate: string | null }> {
+): Promise<{
+  points: number;
+  lastDate: string | null;
+  loaded: SelicTargetPoint[];
+}> {
   const { db, today, ...options } = input;
   const loaded = await fetchSelicTarget(
     { start: SELIC_HISTORY_START, end: today },
@@ -54,5 +59,6 @@ export async function loadSelicTarget(
   return {
     points: loaded.length,
     lastDate: loaded[loaded.length - 1]?.date ?? null,
+    loaded,
   };
 }

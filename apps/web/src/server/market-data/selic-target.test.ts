@@ -131,7 +131,14 @@ describe("loadSelicTarget (CA15)", () => {
       sleep: async () => {},
       log: () => {},
     });
-    expect(result).toEqual({ points: 5, lastDate: "2026-11-19" });
+    expect(result).toMatchObject({ points: 5, lastDate: "2026-11-19" });
+    expect(result.loaded.map((point) => point.date)).toEqual([
+      "2010-01-01",
+      "2010-01-02",
+      "2019-12-31",
+      "2020-01-01",
+      "2026-11-19",
+    ]);
     expect((await rows()).map((row) => row.date)).toEqual([
       "2010-01-01",
       "2010-01-02",

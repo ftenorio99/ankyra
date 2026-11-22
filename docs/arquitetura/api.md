@@ -22,8 +22,8 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `POST /api/aprender/:licao/lida` | Marca ou desmarca | |
 | `GET /api/preferencias` · `PUT /api/preferencias` | Tema, aporte padrão, arredondamento | RN-09 |
 | `GET /api/exportar` | CSV dos fechamentos | |
-| `POST /api/jobs/selic` · `focus` · `series-mensais` · `lembrete` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` | |
-| `GET /api/saude` | Estado do app e frescor por fonte, sem dados pessoais | |
+| `POST /api/jobs/selic` · `focus` · `series-mensais` · `lembrete` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes. | RN-21 (`selic`) |
+| `GET /api/saude` | Estado do app e frescor por fonte (`source_freshness`), sem dados pessoais nem texto de erro; 503 `banco-indisponivel` sem banco | RN-23 |
 
 ## Contratos
 
@@ -48,6 +48,24 @@ Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contratos/` e 
   },
   "estimatedTaxCents": null
 }
+```
+
+Resposta de `POST /api/jobs/selic` (200). `mudanca` (RN-21) é a primeira mudança depois do último ponto gravado antes da carga, ou `null`; na carga inicial é sempre `null`. Falha do SGS responde 502 `fonte-indisponivel`; falha inesperada, 500 `erro-interno`.
+
+```json
+{ "fonte": "selic", "pontos": 6247, "cobreAte": "2026-11-21", "cargaInicial": false,
+  "mudanca": { "data": "2026-11-06", "valorAnterior": "15.00", "valorNovo": "14.75" } }
+```
+
+Resposta de `GET /api/saude` (200, `Cache-Control: no-store`). `fontes` lista sempre as seis fontes, nesta ordem; a fonte que nunca rodou vem com os campos `null`. Dado velho ou com erro não muda o status.
+
+```json
+{ "ok": true,
+  "fontes": [
+    { "fonte": "selic", "ultimoSucessoEm": "2026-11-21T23:00:04.120Z", "ultimaTentativaEm": "2026-11-22T23:00:03.900Z",
+      "cobreAte": "2026-11-21", "comErro": true },
+    { "fonte": "cdi", "ultimoSucessoEm": null, "ultimaTentativaEm": null, "cobreAte": null, "comErro": false }
+  ] }
 ```
 
 ## Interfaces futuras

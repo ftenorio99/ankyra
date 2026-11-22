@@ -269,5 +269,17 @@ Arquivos de `packages/core/src`: `posicoes.ts` → `positions.ts`, `bloqueios.ts
 
 Arquivos de `packages/market-data/src`: `sgs.ts` (`splitWindows`, `fetchSgsSeries`, `SgsError`, `BROWSER_USER_AGENT`) e `selic.ts` (`fetchSelicTarget`). Em `apps/web/src/server/market-data/`: `selic-target.ts` (`upsertSelicTarget`, `loadSelicTarget`). Nas URLs e nos filtros do SGS, `dataInicial` e `dataFinal` continuam em português, porque são o contrato do provedor.
 
+### Dados de mercado: job da Selic, frescor e saúde (SPEC-21)
+| Português | Inglês no código |
+|---|---|
+| tabela `atualizacoes` (`fonte`, `ultimo_sucesso_em`, `ultima_tentativa_em`, `cobre_ate`, `erro`) | `source_freshness` (`source`, `last_success_at`, `last_attempt_at`, `covers_until`, `error`); `sourceFreshness` no Drizzle |
+| fontes de dados | `DATA_SOURCES`, `DataSource` |
+| frescor de uma fonte | `FreshnessRow` |
+| mudança da Selic detectada pelo job | `SelicChange` (`date`, `previousValue`, `newValue`) |
+| job da Selic | `runSelicJob`, `SelicJobResult` |
+| data civil em São Paulo | `civilDateInSaoPaulo` |
+
+Arquivos em `apps/web/src`: `lib/civil-date.ts`, `server/jobs/auth.ts` (`readJobsSecret`, `isAuthorizedJobRequest`), `server/market-data/freshness.ts` (`recordSuccess`, `recordFailure`, `readFreshness`, `freshnessErrorCode`) e `server/market-data/selic-job.ts` (`runSelicJob`, `detectSelicChange`). As chaves JSON das respostas (`fonte`, `pontos`, `cobreAte`, `cargaInicial`, `mudanca`, `valorAnterior`, `valorNovo`, `ultimoSucessoEm`, `ultimaTentativaEm`, `comErro`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
+
 ### Termos ainda sem nome em inglês
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

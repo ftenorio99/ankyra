@@ -87,4 +87,35 @@ describe("esquema do banco (CA2)", () => {
     );
     expect(primaryKey.rows.map((row) => row.column_name)).toEqual(["date"]);
   });
+
+  it("source_freshness tem source como PK e as colunas de frescor nulas (CA1)", async () => {
+    const rows = await columns("source_freshness");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(
+      [
+        "covers_until",
+        "error",
+        "last_attempt_at",
+        "last_success_at",
+        "source",
+      ].sort(),
+    );
+    expect(byName.source?.data_type).toBe("text");
+    expect(byName.source?.is_nullable).toBe("NO");
+    for (const column of ["last_success_at", "last_attempt_at"]) {
+      expect(byName[column]?.data_type).toBe("timestamp with time zone");
+      expect(byName[column]?.is_nullable).toBe("YES");
+    }
+    expect(byName.covers_until?.data_type).toBe("date");
+    expect(byName.covers_until?.is_nullable).toBe("YES");
+    expect(byName.error?.data_type).toBe("text");
+    expect(byName.error?.is_nullable).toBe("YES");
+
+    const primaryKey = await getDb().execute<{ column_name: string }>(
+      sql`SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.table_schema = 'public' AND tc.table_name = 'source_freshness' AND tc.constraint_type = 'PRIMARY KEY'`,
+    );
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual(["source"]);
+  });
 });

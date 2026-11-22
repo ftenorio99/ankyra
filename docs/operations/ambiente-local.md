@@ -42,7 +42,39 @@ Alvos do `Makefile`, que delegam aos scripts do `package.json`:
 | `npm run db:generate -w @ankyra/web` | Gera uma migração a partir de `apps/web/src/db/schema.ts` |
 | `npm run db:studio -w @ankyra/web` | Explorador do banco (Drizzle Studio) |
 | `npm run dados:semente` | Carga histórica das séries (story 3.6) |
-| `npm run dados:atualizar` | Roda os jobs de coleta uma vez (épico 3) |
+| `npm run dados:atualizar` | Roda os jobs de coleta uma vez (épico 3; ainda não existe, veja "Jobs de dados") |
+
+## Jobs de dados
+Os jobs de coleta são rotas `POST /api/jobs/*`, protegidas pelo `JOBS_SECRET`. Por enquanto só existe o da Selic (`/api/jobs/selic`), que busca a meta Selic de 2010 até hoje no Banco Central, grava a série e registra o frescor da fonte.
+
+**Segredo.** Gere o valor e coloque no `.env` da raiz (mínimo de 32 caracteres; mais curto, o servidor trata como não configurado):
+
+```bash
+openssl rand -base64 32
+```
+
+**Disparar em dev**, com o app no ar (`npm run dev`):
+
+```bash
+curl -X POST -H "Authorization: Bearer $JOBS_SECRET" http://localhost:3000/api/jobs/selic
+```
+
+| Status | Significa |
+|---|---|
+| 200 | Série atualizada. O corpo traz `pontos`, `cobreAte`, `cargaInicial` e `mudanca` (a primeira mudança da Selic desde a última execução, ou `null`) |
+| 401 | Cabeçalho ausente ou com o segredo errado |
+| 502 | O Banco Central não respondeu. Nada foi apagado: o último dado continua valendo, e o erro fica registrado no frescor |
+| 503 | `JOBS_SECRET` ausente ou com menos de 32 caracteres no servidor |
+
+Rodar o job de novo é seguro: ele é idempotente.
+
+**Frescor.** `GET http://localhost:3000/api/saude` lista as seis fontes (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`) com o último sucesso, a última tentativa, até que data a série cobre (`cobreAte`) e `comErro`. Fonte com os campos `null` nunca rodou. O texto do erro não aparece na saúde: só no banco (`source_freshness.error`), como um código curto (`http 503`, `network`, `timeout`, `schema`, `unexpected`). Dado velho não derruba a saúde; banco fora do ar responde 503.
+
+**Frequência.** O job roda uma vez por dia, às 20h de `America/Sao_Paulo` (`docs/arquitetura/visao-geral.md`). O agendamento no servidor ainda não existe (item 43 do fatiamento). Até lá, um exemplo de linha de `crontab` no host, com o fuso do host em `America/Sao_Paulo` e o segredo num arquivo legível só pelo usuário:
+
+```cron
+0 20 * * * curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/selic > /dev/null
+```
 
 ## Dados de exemplo
 `npm run dados:exemplo` carrega a carteira de exemplo dos vetores de teste para o usuário local (a partir do épico 2).
