@@ -8,12 +8,12 @@ Todas públicas e sem chave. Implementadas em `packages/market-data`, com valida
 
 Resposta: lista de `{ "data": "dd/mm/aaaa", "valor": "13.75" }`. Consultas de série diária aceitam no máximo 10 anos por chamada: dividir o intervalo.
 
-| Série | Código | Uso |
-|---|---|---|
-| Meta Selic (diária) | 432 | **Sinal dos juros (RN-04).** Única fonte crítica. |
-| CDI acumulado no mês (%) | 4391 | Régua e classe `CDI` |
-| Dólar PTAX, fim de mês | 3696 | Conversão da classe `GLOBAL`; termômetro |
-| IPCA em 12 meses | 13522 | Termômetro |
+| Série                    | Código | Uso                                               |
+| ------------------------ | ------ | ------------------------------------------------- |
+| Meta Selic (diária)      | 432    | **Sinal dos juros (RN-04).** Única fonte crítica. |
+| CDI acumulado no mês (%) | 4391   | Régua e classe `CDI`                              |
+| Dólar PTAX, fim de mês   | 3696   | Conversão da classe `GLOBAL`; termômetro          |
+| IPCA em 12 meses         | 13522  | Termômetro                                        |
 
 ## Banco Central: Focus (Olinda)
 
@@ -34,10 +34,10 @@ Resposta em CSV, codificação Latin-1, separador `;`, números no formato brasi
 
 `GET https://query1.finance.yahoo.com/v8/finance/chart/{código}?period1=…&period2=…&interval=1mo`
 
-| Código | Campo | Uso |
-|---|---|---|
-| `^BVSP` | `close` | Classe `IBOV` |
-| `VT` | `adjclose` (com dividendos) | Classe `GLOBAL`, em dólar |
+| Código  | Campo                       | Uso                       |
+| ------- | --------------------------- | ------------------------- |
+| `^BVSP` | `close`                     | Classe `IBOV`             |
+| `VT`    | `adjclose` (com dividendos) | Classe `GLOBAL`, em dólar |
 
 Retorno de `GLOBAL` em reais: `(1 + retorno do VT) × (1 + variação da PTAX) − 1`.
 
@@ -47,11 +47,11 @@ Não há API estável. Mantido à mão em `config/copom.json` (lista de datas de
 
 ## Criticidade
 
-| Fonte | Se falhar |
-|---|---|
-| Selic (432) | **Bloqueia** o plano se não cobrir o fechamento (RN-23) |
-| CDI, Anbima, Yahoo, PTAX | Evolução mostra a série até o último mês disponível |
-| Focus, IPCA | Seção informativa mostra a data do último dado |
+| Fonte                    | Se falhar                                               |
+| ------------------------ | ------------------------------------------------------- |
+| Selic (432)              | **Bloqueia** o plano se não cobrir o fechamento (RN-23) |
+| CDI, Anbima, Yahoo, PTAX | Evolução mostra a série até o último mês disponível     |
+| Focus, IPCA              | Seção informativa mostra a data do último dado          |
 
 ## Cotações de ativos
 
@@ -59,4 +59,4 @@ No MVP o usuário informa o **valor** de cada posição, então o app não preci
 
 ## Carga inicial
 
-A história desde 2012 (retornos mensais e Selic diária) é carregada uma vez a partir dos arquivos da base de pesquisa do autor (`dados_v1.csv`, `selic_meta_diaria.csv`), copiados para `packages/core/test/fixtures/` e para um script de semente. Depois disso, só incrementos.
+A história desde 2012 (retornos mensais e Selic diária) é carregada uma vez a partir dos arquivos da base de pesquisa do autor (`dados_v1.csv`, `selic_meta_diaria.csv`), versionados em `packages/core/test/fixtures/`. O comando `npm run dados:semente` lê os arquivos dali, sem cópia, e grava as séries em `monthly_returns` (`source = seed`) e `selic_target`, sem sobrescrever linhas que os jobs já gravaram. Depois disso, só incrementos.

@@ -86,9 +86,9 @@ Valor da carteira no fechamento de cada mês, para RN-17.
 | ------------------------------------------------------ | ----------------- | --------------------------------------------------------------------------------------------------- |
 | `competence` (`competencia`), `asset_class` (`classe`) | text; PK composta | `competence` no formato `AAAA-MM` (CHECK); classes de `RETURN_SERIES`: as da metodologia mais `USD` |
 | `value` (`retorno`)                                    | double precision  | fração (0,0123)                                                                                     |
-| `source` (`fonte`)                                     | text              | `cdi`, `ptax`, `anbima` ou `yahoo`                                                                  |
+| `source` (`fonte`)                                     | text              | `cdi`, `ptax`, `anbima`, `yahoo` ou `seed` (carga histórica)                                        |
 
-Gravada pelo job `POST /api/jobs/series-mensais`, com upsert por (`competence`, `asset_class`) e uma transação por fonte. Sem seed.
+Gravada pelo job `POST /api/jobs/series-mensais`, com upsert por (`competence`, `asset_class`) e uma transação por fonte. A carga histórica (`npm run dados:semente`) grava as linhas de 2012 em diante com `source = seed`, sem sobrescrever as que já existem.
 
 ### `focus_selic`
 
