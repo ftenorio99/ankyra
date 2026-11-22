@@ -1,7 +1,7 @@
 # SPEC-21: adiciona o job diário da Selic, o frescor e a rota de saúde
 
 **Issue:** #21 · **PRD:** F6, RF-63 (item 12 do fatiamento; story `docs/stories/3.2.job-selic-frescor-e-saude.story.md`, criada com esta spec) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-22
 
 ## Contexto
 A F6 (RF-63) pede a Selic atualizada uma vez por dia, sem intervenção. A #20 entregou o cliente SGS, a tabela `selic_target` e a carga `loadSelicTarget`, mas nada a dispara. Esta issue cria a rota do job diário, registra o frescor de cada fonte (último sucesso, última tentativa, até quando a série cobre e se houve erro) e estende `GET /api/saude` para mostrar esse frescor. O frescor é o que torna verificável o bloqueio "juros desatualizados" (RN-23). O agendamento no servidor fica no item 43 do fatiamento, e o aviso de mudança da Selic na tela, no item 44.
@@ -220,3 +220,4 @@ As chaves JSON das respostas (`fonte`, `cobreAte`, `mudanca`, `ultimoSucessoEm` 
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-22: aprovada (label `spec-aprovada`).
