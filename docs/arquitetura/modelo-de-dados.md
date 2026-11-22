@@ -40,6 +40,8 @@ Posição atual de cada ativo do usuário.
 | `origem`               | text          | `manual`, `csv`, `open_finance`                                               |
 | `atualizado_em`        | timestamptz   | base de RN-14                                                                 |
 
+No código e no banco (SPEC-44, migração `0005_positions`), a tabela se chama `positions`, com as colunas `id`, `user_id`, `code`, `description` (padrão `''`), `asset_class`, `mapping` (`automatic`, `manual`, `pending`), `value_cents`, `quantity`, `average_price_cents`, `origin` (`manual`, `csv`, `open_finance`) e `updated_at`. `CHECK`s: `automatic` sempre com classe, `pending` sempre sem classe, `value_cents >= 0`, `average_price_cents` nulo ou maior que 0, código de 1 a 60 caracteres. A lista de classes vale no código (`ASSET_CLASSES`), sem `CHECK`. Índice `positions_user_id_idx`; sem índice único em código (a repetição é barrada no `PUT`).
+
 ### `fechamentos`
 
 Registro imutável do mês (RN-24). Único por (`usuario_id`, `competencia`).
