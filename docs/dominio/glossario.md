@@ -339,6 +339,18 @@ Arquivo: `packages/core/src/copom.ts`. O arquivo `config/copom.json` mantém as 
 
 Arquivos: `packages/core/src/market-returns.ts`; `packages/market-data/src/http.ts`, `bcb-monthly.ts`, `anbima.ts`, `yahoo.ts`; em `apps/web/src`, `db/schema.ts` (`monthlyReturns`), `server/market-data/monthly-returns.ts` e `monthly-series-job.ts`, e `app/api/jobs/series-mensais/`. Os nomes de `competence` e `value` seguem o modelo de dados; a chave JSON da resposta do job (`fim`, `fontes`, `gravadas`, `cobreAte`) fica em português, como os demais contratos.
 
+### Dados de mercado: semente histórica (#25)
+
+| Português                            | Inglês no código                                 |
+| ------------------------------------ | ------------------------------------------------ |
+| semente histórica                    | `seedHistory`, `SeedResult`                      |
+| fonte "semente" em `monthly_returns` | `SEED_SOURCE` (`"seed"`)                         |
+| arquivos da semente                  | `SEED_FILES`, `parseReturnsCsv`, `parseSelicCsv` |
+| erro de formato da semente           | `SeedFormatError`                                |
+| comando da semente                   | `runSeedCli` (comando `npm run dados:semente`)   |
+
+Arquivos: em `apps/web/src`, `server/market-data/history-seed.ts` e `cli/seed-history.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

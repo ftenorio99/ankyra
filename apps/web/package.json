@@ -10,7 +10,8 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "dados:semente": "tsx src/cli/seed-history.ts"
   },
   "dependencies": {
     "@ankyra/core": "*",
@@ -33,6 +34,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "drizzle-kit": "^0.31.11",
-    "jsdom": "^31.0.0"
+    "jsdom": "^31.0.0",
+    "tsx": "^4.23.15"
   }
 }

@@ -47,8 +47,18 @@ Alvos do `Makefile`, que delegam aos scripts do `package.json`:
 | `make db-migrate`                    | Aplica as migrações versionadas de `apps/web/drizzle`                            |
 | `npm run db:generate -w @ankyra/web` | Gera uma migração a partir de `apps/web/src/db/schema.ts`                        |
 | `npm run db:studio -w @ankyra/web`   | Explorador do banco (Drizzle Studio)                                             |
-| `npm run dados:semente`              | Carga histórica das séries (story 3.6)                                           |
+| `npm run dados:semente`              | Carga histórica das séries (story 3.6); veja "Carga histórica"                   |
 | `npm run dados:atualizar`            | Roda os jobs de coleta uma vez (épico 3; ainda não existe, veja "Jobs de dados") |
+
+## Carga histórica
+
+Depois de `make db-up` e `make db-migrate`, rode uma vez:
+
+```bash
+npm run dados:semente
+```
+
+O comando lê `dados_v1.csv` e `selic_meta_diaria.csv` de `packages/core/test/fixtures/` e grava 178 meses × 7 séries em `monthly_returns` e 6.152 dias em `selic_target`. Na primeira vez imprime `inseridas=1246` e `inseridas=6152`; repetir é seguro e imprime `inseridas=0`, porque linhas que já existem (inclusive as dos jobs) nunca são sobrescritas. Lê a `DATABASE_URL` do `.env` da raiz. Em caso de erro imprime só `semente: falhou (<código>)`, sem valores nem caminhos, e sai com código 1. Em produção, rode-o uma vez, no ambiente do deploy, depois da migração `0004_monthly_returns`.
 
 ## Jobs de dados
 

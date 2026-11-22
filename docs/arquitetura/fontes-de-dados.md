@@ -59,4 +59,4 @@ No MVP o usuário informa o **valor** de cada posição, então o app não preci
 
 ## Carga inicial
 
-A história desde 2012 (retornos mensais e Selic diária) é carregada uma vez a partir dos arquivos da base de pesquisa do autor (`dados_v1.csv`, `selic_meta_diaria.csv`), copiados para `packages/core/test/fixtures/` e para um script de semente. Depois disso, só incrementos.
+A história desde 2012 (retornos mensais e Selic diária) é carregada uma vez a partir dos arquivos da base de pesquisa do autor (`dados_v1.csv`, `selic_meta_diaria.csv`), versionados em `packages/core/test/fixtures/`. O comando `npm run dados:semente` lê os arquivos dali, sem cópia, e grava as séries em `monthly_returns` (`source = seed`) e `selic_target`, sem sobrescrever linhas que os jobs já gravaram. Depois disso, só incrementos.
