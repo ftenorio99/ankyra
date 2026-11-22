@@ -73,7 +73,10 @@ function compareRows(a: PositionRow, b: PositionRow): number {
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-function listBody(rows: readonly PositionRow[]): PositionsResponse {
+/** Corpo de lista: posições por código, sem caixa, e o maior `updatedAt`. */
+export function toPositionsResponse(
+  rows: readonly PositionRow[],
+): PositionsResponse {
   const sorted = [...rows].sort(compareRows);
   const latest = sorted.reduce<Date | null>(
     (max, row) => (max === null || row.updatedAt > max ? row.updatedAt : max),
@@ -137,7 +140,7 @@ function assertUuid(id: string): void {
 /** `GET /api/posicoes`: as posições do usuário da sessão. */
 export function handleListPositions(deps: PositionsDeps): Promise<Response> {
   return run(deps, async (userId) =>
-    NextResponse.json(listBody(await deps.repository.list(userId)), {
+    NextResponse.json(toPositionsResponse(await deps.repository.list(userId)), {
       headers: NO_STORE,
     }),
   );
@@ -179,7 +182,9 @@ export function handleReplacePositions(
     });
     try {
       const rows = await deps.repository.replace(userId, values, now());
-      return NextResponse.json(listBody(rows), { headers: NO_STORE });
+      return NextResponse.json(toPositionsResponse(rows), {
+        headers: NO_STORE,
+      });
     } catch (error) {
       if (error instanceof PositionNotFoundError) {
         return errorResponse("posicao-inexistente", {
