@@ -6,6 +6,7 @@ import {
   integer,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -148,3 +149,16 @@ export const sourceFreshness = pgTable("source_freshness", {
   coversUntil: date("covers_until", { mode: "string" }),
   error: text("error"),
 });
+
+// Expectativas da Selic do Focus por reunião do Copom: todas as reuniões de cada
+// pesquisa gravada. Só informativo (RN-20). A mediana é `numeric(8,4)` e trafega
+// como texto, sem passar por ponto flutuante.
+export const focusSelic = pgTable(
+  "focus_selic",
+  {
+    surveyDate: date("survey_date", { mode: "string" }).notNull(),
+    meeting: text("meeting").notNull(),
+    median: numeric("median", { precision: 8, scale: 4 }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.surveyDate, table.meeting] })],
+);

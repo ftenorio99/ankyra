@@ -118,4 +118,30 @@ describe("esquema do banco (CA2)", () => {
     );
     expect(primaryKey.rows.map((row) => row.column_name)).toEqual(["source"]);
   });
+
+  it("focus_selic tem survey_date, meeting, median numeric(8,4) e PK composta (CA1)", async () => {
+    const rows = await columns("focus_selic");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(
+      ["meeting", "median", "survey_date"].sort(),
+    );
+    expect(byName.survey_date?.data_type).toBe("date");
+    expect(byName.meeting?.data_type).toBe("text");
+    expect(byName.median?.data_type).toBe("numeric");
+    expect(Number(byName.median?.numeric_precision)).toBe(8);
+    expect(Number(byName.median?.numeric_scale)).toBe(4);
+    for (const column of ["survey_date", "meeting", "median"]) {
+      expect(byName[column]?.is_nullable).toBe("NO");
+    }
+
+    const primaryKey = await getDb().execute<{ column_name: string }>(
+      sql`SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.table_schema = 'public' AND tc.table_name = 'focus_selic' AND tc.constraint_type = 'PRIMARY KEY' ORDER BY kcu.ordinal_position`,
+    );
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual([
+      "survey_date",
+      "meeting",
+    ]);
+  });
 });
