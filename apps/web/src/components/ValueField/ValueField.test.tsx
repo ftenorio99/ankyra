@@ -41,4 +41,18 @@ describe("ValueField (CA2)", () => {
     expect(input).toHaveValue("5.000,00");
     expect(input).toHaveAttribute("readonly");
   });
+
+  it("com erro mostra a frase abaixo do campo e marca o input como inválido", () => {
+    render(
+      <ValueField
+        label="Valor"
+        value="abc"
+        onChange={() => {}}
+        error="Valor inválido."
+      />,
+    );
+    const input = screen.getByLabelText("Valor");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAccessibleDescription("Valor inválido.");
+  });
 });

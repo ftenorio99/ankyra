@@ -1,5 +1,7 @@
 // Formatação na borda (ADR 0007): o domínio guarda centavos e competências `AAAA-MM`.
 
+import { civilDateInSaoPaulo } from "./civil-date";
+
 const brl = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -70,6 +72,11 @@ export function formatCivilDate(civilDate: string): string {
     );
   }
   return `${Number(match[3])} de ${MONTHS[Number(match[2]) - 1]} ${match[1]}`;
+}
+
+/** Instante ISO → data civil em America/Sao_Paulo, como "22 de nov 2026". */
+export function formatInstantDate(iso: string): string {
+  return formatCivilDate(civilDateInSaoPaulo(new Date(iso)));
 }
 
 /** Maior valor aceito nos campos de dinheiro: R$ 999.999.999.999,99. */

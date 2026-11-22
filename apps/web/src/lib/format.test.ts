@@ -3,6 +3,7 @@ import {
   formatBRL,
   formatCivilDate,
   formatCompetence,
+  formatInstantDate,
   formatPercent,
   parseBRL,
 } from "./format";
@@ -54,6 +55,15 @@ describe("formatCivilDate (CA14)", () => {
   it("formata a data civil com o mês abreviado", () => {
     expect(formatCivilDate("2026-11-22")).toBe("22 de nov 2026");
     expect(formatCivilDate("2027-01-05")).toBe("5 de jan 2027");
+  });
+
+  it("formatInstantDate usa a data de America/Sao_Paulo", () => {
+    expect(formatInstantDate("2026-11-23T02:30:00.000Z")).toBe(
+      "22 de nov 2026",
+    );
+    expect(formatInstantDate("2026-11-22T15:00:00.000Z")).toBe(
+      "22 de nov 2026",
+    );
   });
 
   it("recusa texto fora do formato AAAA-MM-DD", () => {
