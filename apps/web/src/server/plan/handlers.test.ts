@@ -1,5 +1,6 @@
 import type { SelicSeries } from "@ankyra/core";
 import { describe, expect, it } from "vitest";
+import { fakeMonthCloseRepository } from "../../../test/fake-month-close-repository";
 import { fakePositionsRepository } from "../../../test/fake-positions-repository";
 import { type PlanDeps, handleSimulatePlan } from "./handlers";
 import { DEFAULT_PLAN_PREFERENCE_VALUES } from "./preferences";
@@ -31,6 +32,7 @@ function setup(overrides: Partial<PlanDeps> = {}, rows = [row()]) {
     positions: fakePositionsRepository(rows).repository,
     readSeries: async () => SERIES,
     readPreferences: async () => ({ ...DEFAULT_PLAN_PREFERENCE_VALUES }),
+    monthCloses: fakeMonthCloseRepository().repository,
     now: () => NOW,
     log: (line) => lines.push(line),
     ...overrides,
