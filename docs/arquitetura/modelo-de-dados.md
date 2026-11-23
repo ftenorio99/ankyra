@@ -42,28 +42,32 @@ Posição atual de cada ativo do usuário.
 
 No código e no banco (SPEC-44, migração `0005_positions`), a tabela se chama `positions`, com as colunas `id`, `user_id`, `code`, `description` (padrão `''`), `asset_class`, `mapping` (`automatic`, `manual`, `pending`), `value_cents`, `quantity`, `average_price_cents`, `origin` (`manual`, `csv`, `open_finance`) e `updated_at`. `CHECK`s: `automatic` sempre com classe, `pending` sempre sem classe, `value_cents >= 0`, `average_price_cents` nulo ou maior que 0, código de 1 a 60 caracteres. A lista de classes vale no código (`ASSET_CLASSES`), sem `CHECK`. Índice `positions_user_id_idx`; sem índice único em código (a repetição é barrada no `PUT`).
 
-### `fechamentos`
+### `month_closes` (`fechamentos` no modelo original)
 
-Registro imutável do mês (RN-24). Único por (`usuario_id`, `competencia`).
+Registro imutável do mês (RN-24, SPEC-47, migrações `0006_month_closes` e `0007_month_closes_immutable`). Um fechamento **ativo** por (`user_id`, `competence`): índice único parcial `month_closes_active_idx` `WHERE reopened_at IS NULL`, de modo que o reaberto fica no histórico e não impede uma nova conclusão do mesmo mês.
 
-| Coluna                 | Tipo              | Observação                                |
-| ---------------------- | ----------------- | ----------------------------------------- |
-| `id`                   | uuid, PK          |                                           |
-| `usuario_id`           | text, FK          |                                           |
-| `competencia`          | text              | mês do plano                              |
-| `metodologia_versao`   | text              |                                           |
-| `estado_sinal`         | text              | `dentro`, `fora`                          |
-| `sinal_ultima_mudanca` | date, nulo        |                                           |
-| `sinal_variacao_pp`    | numeric, nulo     |                                           |
-| `tipo_plano`           | text              | `aporte`, `integral`                      |
-| `fora_do_calendario`   | boolean           | RN-10                                     |
-| `aporte_centavos`      | bigint            |                                           |
-| `valor_antes_centavos` | bigint            | soma das posições usadas                  |
-| `posicoes`             | jsonb             | cópia das posições por classe e por ativo |
-| `ordens_calculadas`    | jsonb             | RN-07 / RN-08                             |
-| `ordens_executaveis`   | jsonb             | RN-09                                     |
-| `concluido_em`         | timestamptz       |                                           |
-| `reaberto_em`          | timestamptz, nulo |                                           |
+| Coluna                | Tipo               | Observação                                                        |
+| --------------------- | ------------------ | ----------------------------------------------------------------- |
+| `id`                  | uuid, PK           | `gen_random_uuid()`                                               |
+| `user_id`             | text, FK           | `on delete cascade`                                               |
+| `competence`          | text               | mês do plano, `AAAA-MM`; `CHECK` de formato                       |
+| `methodology_version` | text               | `v1`                                                              |
+| `signal_state`        | text               | `inside` ou `outside` (`CHECK`)                                   |
+| `signal_last_change`  | date, nulo         | data da última mudança da Selic                                   |
+| `signal_change_pp`    | numeric(6,2), nulo | variação em pontos percentuais; trafega como texto                |
+| `plan_type`           | text               | `contribution` ou `rebalance` (`CHECK`)                           |
+| `outside_calendar`    | boolean            | RN-10: o modo escolhido difere do da regra                        |
+| `contribution_cents`  | bigint             | aporte, `CHECK >= 0`                                              |
+| `value_before_cents`  | bigint             | soma das posições com classe, `CHECK >= 0`                        |
+| `positions`           | jsonb              | `{ items, byClass }`: todas as posições lidas e a soma por classe |
+| `computed_orders`     | jsonb              | ordens calculadas, as seis classes                                |
+| `executable_orders`   | jsonb              | ordens executáveis, as seis classes                               |
+| `min_order_cents`     | bigint             | preferência usada no arredondamento (RN-09)                       |
+| `round_lot_cents`     | bigint             | preferência usada no arredondamento (RN-09)                       |
+| `concluded_at`        | timestamptz        | instante da conclusão                                             |
+| `reopened_at`         | timestamptz, nulo  | única coluna alterável: de nulo para uma data                     |
+
+O gatilho `month_closes_immutable` (`BEFORE UPDATE`, função `month_closes_guard()`, migração `0007`) recusa qualquer `UPDATE` que mude outra coluna que não `reopened_at`, e qualquer alteração de um registro já reaberto. Não há `DELETE` previsto no código. O repositório (`month-close-repository.ts`) só expõe `findActive`, `list`, `insert` e `reopen`.
 
 ### `valores_mensais`
 
@@ -123,7 +127,7 @@ O sucesso grava as duas datas, `covers_until` e limpa `error`; a falha grava só
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.
-- `fechamentos` não tem `UPDATE` no código de aplicação, exceto `reaberto_em`.
+- `month_closes` não aceita `UPDATE` que mude nada além de `reopened_at` (gatilho `month_closes_immutable`, migração `0007`).
 - Séries de mercado são regraváveis (upsert) e não contêm dado pessoal.
 
 ## Fase de integrações
