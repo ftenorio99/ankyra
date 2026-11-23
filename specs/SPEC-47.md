@@ -1,7 +1,7 @@
 # SPEC-47: adiciona a conclusão do mês, o fechamento imutável e o histórico
 
 **Issue:** #47 · **PRD:** F3 (RF-24, RF-25) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-23
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 A F3 termina com "concluir o mês e consultar meses concluídos" (RF-24, RF-25). RN-24 pede um registro imutável do mês, com a versão da metodologia, o estado do sinal e a justificativa, o tipo do plano, as posições usadas, o aporte e as ordens calculadas e executáveis, e só deixa reabrir por ação explícita e registrada. A #46 entregou a simulação em `/plano` (`buildPlanSimulation`, `POST /api/plano/simular`) sem gravar nada e com `existingClose: false` fixo à espera desta issue. Aqui nascem a tabela, a conclusão, a reabertura, o bloqueio `month-closed` no Plano e a tela `/plano/historico`. A frase "Mês concluído. Nada a fazer." da tela Hoje (RN-25) é da #48, que usa o repositório criado aqui.
@@ -216,3 +216,4 @@ O usuário marca as três caixas de conferência e conclui o mês em `/plano`; o
 
 ## Histórico
 - 2026-11-23: criação.
+- 2026-11-23: aprovada (label `spec-aprovada`); implementada na mesma branch.
