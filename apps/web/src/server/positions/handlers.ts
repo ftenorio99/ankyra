@@ -34,6 +34,7 @@ const ERRORS = {
   "json-invalido": [400, "O corpo da requisição não é um JSON válido."],
   "dados-invalidos": [422, "Há campos inválidos nas posições."],
   "codigo-duplicado": [422, "Há códigos repetidos na lista de posições."],
+  "id-duplicado": [422, "Há ids repetidos na lista de posições."],
   "posicao-inexistente": [404, "Posição não encontrada."],
   "banco-indisponivel": [503, "O banco de dados não está respondendo."],
 } as const;
@@ -164,6 +165,22 @@ export function handleReplacePositions(
     if (duplicates.length > 0) {
       return errorResponse("codigo-duplicado", {
         campos: duplicates.map((indice) => ({ indice, campo: "code" })),
+      });
+    }
+    // Dois itens com o mesmo `id` disputariam a mesma posição: o último venceria em silêncio.
+    const idIndexes = new Map<string, number[]>();
+    items.forEach((item, index) => {
+      if (item.id === undefined) return;
+      const key = item.id.toLowerCase();
+      idIndexes.set(key, [...(idIndexes.get(key) ?? []), index]);
+    });
+    const repeatedIds = [...idIndexes.values()]
+      .filter((indexes) => indexes.length > 1)
+      .flat()
+      .sort((a, b) => a - b);
+    if (repeatedIds.length > 0) {
+      return errorResponse("id-duplicado", {
+        campos: repeatedIds.map((indice) => ({ indice, campo: "id" })),
       });
     }
     const values: ReplaceItem[] = items.map((item) => {

@@ -318,6 +318,41 @@ describe("PUT /api/posicoes", () => {
     expect(calls).not.toContain("replace");
   });
 
+  it("id repetido, mesmo com caixa diferente, responde id-duplicado e não substitui nada", async () => {
+    const { deps, calls } = setup([]);
+    const response = await handleReplacePositions(
+      put({
+        positions: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            code: "BOVA11",
+            valueCents: 1,
+            mapping: "automatic",
+          },
+          {
+            id: "11111111-1111-4111-8111-111111111111".toUpperCase(),
+            code: "IVVB11",
+            valueCents: 2,
+            mapping: "automatic",
+          },
+        ],
+      }),
+      deps,
+    );
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      erro: {
+        codigo: "id-duplicado",
+        mensagem: "Há ids repetidos na lista de posições.",
+        campos: [
+          { indice: 0, campo: "id" },
+          { indice: 1, campo: "id" },
+        ],
+      },
+    });
+    expect(calls).not.toContain("replace");
+  });
+
   it("CA8: código repetido sem caixa e com espaços responde codigo-duplicado", async () => {
     const { deps, calls } = setup([]);
     const response = await handleReplacePositions(
