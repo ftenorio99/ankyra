@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Fase de **documentação**. Ainda não há código. A ordem de leitura para começar a desenvolver:
+Fase de **desenvolvimento**. Estão prontos a fundação, o núcleo da metodologia testado contra os vetores e a coleta de dados de mercado (épicos 1 a 3). A carteira e o plano mensal estão em andamento (épico 4). A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|
