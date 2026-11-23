@@ -126,6 +126,7 @@ describe("Antes de concluir", () => {
         "Não foi possível concluir agora. Tente de novo.",
       ),
     ).toBeInTheDocument();
+    boxes().forEach((box) => expect(box).toBeChecked());
     expect(button()).toBeEnabled();
     expect(navigation.refresh).not.toHaveBeenCalled();
   });

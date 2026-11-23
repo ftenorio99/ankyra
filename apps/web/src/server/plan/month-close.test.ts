@@ -114,6 +114,22 @@ describe("fechamento do mês (núcleo do servidor)", () => {
     expect(values.concludedAt).toEqual(NOW);
   });
 
+  it("RN-24: posições pendentes ficam em positions.items, mas fora de valueBeforeCents e byClass", () => {
+    const pending = position("CDB Banco Y", null, 50_000);
+    const result = buildMonthClose(input({ positions: [...EXAMPLE, pending] }));
+    if (!("values" in result)) throw new Error("bloqueado");
+    const { values } = result;
+    expect(values.valueBeforeCents).toBe(47_200_000);
+    expect(values.positions.byClass.CDI).toBe(18_000_000);
+    expect(values.positions.items).toHaveLength(EXAMPLE.length + 1);
+    expect(values.positions.items.at(-1)).toEqual({
+      code: "CDB Banco Y",
+      assetClass: null,
+      mapping: "pending",
+      valueCents: 50_000,
+    });
+  });
+
   it("RN-10: modo diferente da regra grava outsideCalendar verdadeiro; o da regra, falso", () => {
     const rule = buildMonthClose(input());
     if (!("values" in rule)) throw new Error("bloqueado");

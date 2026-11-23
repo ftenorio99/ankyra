@@ -72,7 +72,18 @@ describe("fechamentos do mês no banco", () => {
       concludedAt: NOW.toISOString(),
       reopenedAt: null,
     });
-    expect(await repository.findActive(USER, "2026-11")).toEqual(created);
+    const found = await repository.findActive(USER, "2026-11");
+    expect(found).toEqual(created);
+    expect(found).toMatchObject({
+      competence: "2026-11",
+      planType: "contribution",
+      outsideCalendar: false,
+      positions: values().positions,
+      computedOrders: values().computedOrders,
+      executableOrders: values().executableOrders,
+      preferences: values().preferences,
+      valueBeforeCents: values().valueBeforeCents,
+    });
   });
 
   it("CA4: duas gravações simultâneas da mesma competência deixam um só fechamento ativo", async () => {

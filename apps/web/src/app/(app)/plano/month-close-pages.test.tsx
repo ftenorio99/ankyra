@@ -107,6 +107,49 @@ describe("Plano com fechamento ativo (CA15)", () => {
   });
 });
 
+describe("Link do histórico nos estados do plano (CA17)", () => {
+  it("estado bloqueado tem o link para o histórico", async () => {
+    loadSessionPlan.mockResolvedValue({
+      status: "blocked",
+      blockers: ["stale-selic"],
+      end: "2026-10",
+    } satisfies SessionPlan);
+    render(await PlanPage());
+    expect(
+      screen.getByRole("link", { name: "Meses concluídos →" }),
+    ).toHaveAttribute("href", "/plano/historico");
+  });
+
+  it("estado de simulação tem o link para o histórico", async () => {
+    loadSessionPlan.mockResolvedValue({
+      status: "ready",
+      defaultContributionCents: 500_000,
+      simulation: {
+        competence: "2026-11",
+        planType: "contribution",
+        ruleIndicatedType: "contribution",
+        ruleReasons: [],
+        outsideCalendar: false,
+        signalState: "inside",
+        contributionCents: 500_000,
+        orders: [],
+        explanation: {
+          aboveTarget: [],
+          zeroedByMinimum: [],
+          addedToAnchorCents: 0,
+        },
+        preferences: { minOrderCents: 10_000, roundLotCents: 1_000 },
+        warnings: [],
+        estimatedTaxCents: null,
+      },
+    } satisfies SessionPlan);
+    render(await PlanPage());
+    expect(
+      screen.getByRole("link", { name: "Meses concluídos →" }),
+    ).toHaveAttribute("href", "/plano/historico");
+  });
+});
+
 describe("Histórico (CA17)", () => {
   it("lista os fechamentos na ordem recebida, com modo, aporte e data de reabertura", async () => {
     loadSessionMonthCloses.mockResolvedValue({
