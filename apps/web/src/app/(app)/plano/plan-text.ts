@@ -1,4 +1,5 @@
 import type { AssetClass, PlanKind, PlanReason } from "@ankyra/core";
+import { civilDateInSaoPaulo } from "../../../lib/civil-date";
 import { formatBRL } from "../../../lib/format";
 import type { PlanSimulation } from "../../../server/contracts/plan";
 
@@ -114,4 +115,61 @@ export function explanationNote(
     );
   }
   return parts.length > 0 ? parts.join(" ") : null;
+}
+
+/** Textos do fechamento do mês: conclusão, histórico e reabertura (SPEC-47). */
+export const CLOSE_TEXT = {
+  beforeConclude: "Antes de concluir",
+  checks: [
+    "Conferi as posições",
+    "Enviei as ordens",
+    "As ordens foram executadas",
+  ],
+  concludeButton: "Concluir o mês",
+  concludeFailed: "Não foi possível concluir agora. Tente de novo.",
+  competenceChanged:
+    "O mês mudou. Recarregue a página para ver o plano do mês novo.",
+  closedTitle: "Mês concluído.",
+  reopenButton: "Reabrir o mês",
+  reopenWarning:
+    "O fechamento fica no histórico, marcado como reaberto, e o plano volta a ser calculado.",
+  reopenConfirm: "Confirmar reabertura",
+  reopenCancel: "Cancelar",
+  reopenFailed: "Não foi possível reabrir agora. Tente de novo.",
+  historyLink: "Meses concluídos →",
+  historyTitle: "Meses concluídos",
+  historyEmpty: "Nenhum mês concluído ainda.",
+  historyEmptyLink: "Ir para o plano →",
+  planLink: "← Plano do mês",
+} as const;
+
+const SIGNAL_TEXT = {
+  inside: "Brasil dentro.",
+  outside: "Brasil fora.",
+} as const;
+
+/** Data do instante ISO em São Paulo, como `dd/mm/aaaa` (SPEC-47, CA18). */
+export function formatDateBR(iso: string): string {
+  const [year, month, day] = civilDateInSaoPaulo(new Date(iso)).split("-");
+  return `${day}/${month}/${year}`;
+}
+
+/** Sinal do fechamento em uma frase, como `Brasil dentro.`. */
+export function signalText(state: keyof typeof SIGNAL_TEXT): string {
+  return SIGNAL_TEXT[state];
+}
+
+/** Nome do modo na interface: "Só aportar" ou "Rebalancear tudo". */
+export function modeLabel(planType: PlanKind): string {
+  return (
+    MODE_OPTIONS.find((option) => option.value === planType)?.label ?? planType
+  );
+}
+
+/** Modo do fechamento, com " · fora da regra" quando a escolha difere da regra. */
+export function closeModeText(
+  planType: PlanKind,
+  outsideCalendar: boolean,
+): string {
+  return `Modo: ${modeLabel(planType)}${outsideCalendar ? " · fora da regra" : ""}`;
 }

@@ -6,6 +6,10 @@ import type { SessionPlan } from "../../../server/plan/session-plan";
 import PlanPage from "./page";
 
 const loadSessionPlan = vi.hoisted(() => vi.fn());
+const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: navigation.refresh }),
+}));
 vi.mock("../../../server/plan/session-plan", () => ({ loadSessionPlan }));
 
 const SIMULATION: PlanSimulation = {
@@ -50,8 +54,12 @@ describe("Plano", () => {
     expect(screen.getByRole("radio", { name: "Só aportar" })).toBeChecked();
     expect(screen.getByText("LCI/LCA ou Tesouro Selic")).toBeInTheDocument();
     expect(screen.queryByText("valores de exemplo")).not.toBeInTheDocument();
-    expect(screen.queryByText("Antes de concluir")).not.toBeInTheDocument();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    // SPEC-47: a seção "Antes de concluir" aparece com as três caixas desmarcadas.
+    expect(screen.getByText("Antes de concluir")).toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(
+      screen.getByRole("button", { name: "Concluir o mês" }),
+    ).toBeDisabled();
   });
 
   it("RN-14: mostra os avisos de posições antigas e pendentes sem esconder o plano", async () => {

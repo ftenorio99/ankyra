@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanSimulation } from "../../../server/contracts/plan";
 import { PlanSimulator } from "./plan-simulator";
 
+const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: navigation.refresh }),
+}));
+
 const V2: PlanSimulation = {
   competence: "2026-11",
   planType: "contribution",
@@ -118,7 +123,7 @@ describe("PlanSimulator", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText("valores de exemplo")).not.toBeInTheDocument();
-    expect(screen.queryByText("Antes de concluir")).not.toBeInTheDocument();
+    expect(screen.getByText("Antes de concluir")).toBeInTheDocument();
     expect(
       screen.getByText(/O app não envia ordens\. Execute na sua corretora/),
     ).toBeInTheDocument();
