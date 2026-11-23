@@ -1,7 +1,7 @@
 # SPEC-45: adiciona a tela Carteira com blocos expansíveis e a divisão do risco
 
 **Issue:** #45 · **PRD:** F2 (RF-10, RF-12, RF-13) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-22
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 A F2 pede ver os blocos da carteira com valor, peso, alvo e desvio (RF-10, RN-02, RN-11), as posições fora da estratégia (RF-12) e a divisão do risco (RF-13, RN-19). A #44 gravou as posições reais e ligou só a seção "Posições" da Carteira; blocos e risco ainda vêm de `apps/web/src/example-data/portfolio.ts`, e a seção "Fora da estratégia" da Carteira ficou para esta issue. O núcleo já soma por classe (`groupByClass`), calcula o desvio por bloco (`deviations`), o sinal dos juros (`cycleState`) e os pesos efetivos (`effectiveWeights`). A divisão do risco com os pesos atuais do usuário é a #57.
@@ -125,3 +125,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-22: criação.
+- 2026-11-23: aprovada.
