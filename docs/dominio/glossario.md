@@ -400,6 +400,27 @@ Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio
 
 Arquivos: em `apps/web/src`, `server/contracts/plan.ts`, `server/plan/` (`simulation.ts`, `preferences.ts`, `handlers.ts`, `session-plan.ts`), `app/api/plano/simular/` e `app/(app)/plano/`. Os destinos de cada classe (`B5P211`, `BOVA11`…) são texto de interface e ficam em `plan-text.ts`, fora da API.
 
+### Fechamento do mês (SPEC-47)
+
+| Português                | Inglês                                   |
+| ------------------------ | ---------------------------------------- |
+| fechamento do mês        | `MonthClose` / `month_closes`            |
+| concluir o mês           | `completeMonth` / `handleCompleteMonth`  |
+| reabrir o mês            | `reopenMonth` / `handleReopenMonth`      |
+| fechamento ativo         | `findActive`                             |
+| concluído em             | `concludedAt`                            |
+| reaberto em              | `reopenedAt`                             |
+| carteira antes do aporte | `valueBeforeCents`                       |
+| ordens calculadas        | `computedOrders`                         |
+| ordens executáveis       | `executableOrders`                       |
+| justificativa do sinal   | `signal.lastChange` / `signal.changePp`  |
+| lista de conferência     | `CompletionChecklist`                    |
+| histórico                | `MonthCloseHistory` (`/plano/historico`) |
+| visão do fechamento      | `MonthCloseView`                         |
+| reabertura               | `ReopenMonth`                            |
+
+Arquivos: em `apps/web/src`, `server/contracts/month-close.ts`, `server/plan/` (`month-close.ts`, `month-close-repository.ts`, `handlers.ts`, `session-plan.ts`), `app/api/plano/` (`concluir`, `fechamentos`), e `app/(app)/plano/` (`completion-checklist.tsx`, `reopen-month.tsx`, `month-close-view.tsx`, `historico/`). Os textos de interface ficam em `plan-text.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

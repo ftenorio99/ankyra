@@ -6,7 +6,9 @@ import { formatBRL, parseBRL } from "../../../lib/format";
 import type { PlanSimulation } from "../../../server/contracts/plan";
 import styles from "../screen.module.css";
 import { BLOCK_TEXT } from "../carteira/block-roles";
+import { CompletionChecklist } from "./completion-checklist";
 import {
+  CLOSE_TEXT,
   DESTINATIONS,
   MODE_OPTIONS,
   PLAN_MESSAGES,
@@ -177,6 +179,15 @@ export function PlanSimulator({
           <p className={styles.note}>{note}</p>
         )}
         <p className={styles.note}>{PLAN_MESSAGES.notice}</p>
+      </Section>
+
+      <Section label={CLOSE_TEXT.beforeConclude}>
+        <CompletionChecklist
+          competence={simulation.competence}
+          ready={status === "ready" && cents !== null}
+          contributionCents={cents}
+          mode={mode}
+        />
       </Section>
     </>
   );

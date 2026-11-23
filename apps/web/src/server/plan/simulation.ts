@@ -3,8 +3,10 @@ import {
   type AssetClass,
   type BlockId,
   type Competence,
+  type CycleState,
   type PlanBlocker,
   type PlanKind,
+  type PlanType,
   type Position,
   type SelicSeries,
   addMonths,
@@ -32,6 +34,13 @@ const BLOCK_OF = Object.fromEntries(
   ),
 ) as Record<AssetClass, BlockId>;
 
+/** Bloco de cada classe, para a interface (texto de ordem). */
+export const blockOfClass = (assetClass: AssetClass): BlockId =>
+  BLOCK_OF[assetClass];
+
+/** Versão da metodologia usada no cálculo (`v1`), gravada no fechamento. */
+export const METHODOLOGY_VERSION: string = methodology.version;
+
 /** Posição como o banco a devolve; só o que a simulação lê. */
 export type PlanPosition = {
   code: string;
@@ -49,15 +58,37 @@ export type PlanSimulationInput = {
   contributionCents: number;
   /** Ausente: o modo indicado pela regra. */
   mode?: PlanKind;
+  /** Há fechamento ativo para o mês de `now` (RN-23, `month-closed`). */
+  existingClose?: boolean;
+};
+
+/** Cálculo completo, sem o corte de ordens zeradas da simulação (SPEC-47). */
+export type PlanWorkings = {
+  computed: Record<AssetClass, number>;
+  executable: Record<AssetClass, number>;
+  /** Soma por classe das posições com classe, as usadas no cálculo. */
+  byClass: Record<AssetClass, number>;
+  rule: PlanType;
+  signal: CycleState;
 };
 
 export type PlanSimulationResult =
   | { blocked: PlanBlocker[]; end: Competence }
-  | { blocked?: undefined; simulation: PlanSimulation; end: Competence };
+  | {
+      blocked?: undefined;
+      simulation: PlanSimulation;
+      end: Competence;
+      workings: PlanWorkings;
+    };
 
 /** Mês `fim` do plano: o anterior ao mês de `now` em São Paulo (RN-03). */
 export function planEnd(now: Date): Competence {
   return addMonths(competenceFromDate(civilDateInSaoPaulo(now)), -1);
+}
+
+/** Mês que o plano cobre: o de `now` em São Paulo (`alvo`). */
+export function alvoOf(now: Date): Competence {
+  return addMonths(planEnd(now), 1);
 }
 
 /**
@@ -68,7 +99,14 @@ export function planEnd(now: Date): Competence {
 export function buildPlanSimulation(
   input: PlanSimulationInput,
 ): PlanSimulationResult {
-  const { positions, series, preferences, now, contributionCents } = input;
+  const {
+    positions,
+    series,
+    preferences,
+    now,
+    contributionCents,
+    existingClose = false,
+  } = input;
   const end = planEnd(now);
   const corePositions: Position[] = positions.map((position) => ({
     code: position.code,
@@ -81,13 +119,13 @@ export function buildPlanSimulation(
     positions: corePositions,
     selicSeries: series,
     end,
-    // A tabela de fechamentos nasce na #47.
-    existingClose: false,
+    existingClose,
     today: civilDateInSaoPaulo(now),
   });
   if (blockers.length > 0) return { blocked: [...blockers], end };
 
-  const state = cycleState(series, end).state;
+  const signal = cycleState(series, end);
+  const state = signal.state;
   const weights = effectiveWeights(methodology, state);
   const rule = planType(series, end);
   const kind = input.mode ?? rule.type;
@@ -113,6 +151,13 @@ export function buildPlanSimulation(
 
   return {
     end,
+    workings: {
+      computed: { ...plan.computed },
+      executable: { ...plan.executable },
+      byClass: { ...current },
+      rule,
+      signal,
+    },
     simulation: {
       competence: addMonths(end, 1),
       planType: kind,

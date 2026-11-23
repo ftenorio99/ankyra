@@ -10,11 +10,11 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `PUT /api/posicoes`                                              | Substitui o conjunto de posições (entrada manual ou CSV já lido)                                                                                                                                                                                                                           | RN-13                |
 | `PATCH /api/posicoes/:id`                                        | Altera valor, classe ou preço médio                                                                                                                                                                                                                                                        | RN-13                |
 | `DELETE /api/posicoes/:id`                                       | Remove                                                                                                                                                                                                                                                                                     |                      |
-| `POST /api/plano/simular`                                        | Corpo: `{ contributionCents, mode? }` (`mode`: `contribution` ou `rebalance`; ausente = o da regra). Devolve tipo do plano, ordens calculadas, ordens executáveis, explicação, avisos, estimativa de imposto (`null` até a #56). 409 `plano-bloqueado` com `bloqueios` (RN-23). Não grava. | RN-06 a RN-12, RN-15 |
-| `POST /api/plano/concluir`                                       | Corpo: `{ competencia, contributionCents, modo }`. Grava o fechamento. Idempotente por competência.                                                                                                                                                                                        | RN-24                |
-| `GET /api/plano/fechamentos`                                     | Meses concluídos                                                                                                                                                                                                                                                                           |                      |
-| `GET /api/plano/fechamentos/:competencia`                        | Um fechamento                                                                                                                                                                                                                                                                              |                      |
-| `POST /api/plano/fechamentos/:competencia/reabrir`               | Reabre, com registro                                                                                                                                                                                                                                                                       | RN-24                |
+| `POST /api/plano/simular`                                        | Corpo: `{ contributionCents, mode? }` (`mode`: `contribution` ou `rebalance`; ausente = o da regra). Devolve tipo do plano, ordens calculadas, ordens executáveis, explicação, avisos, estimativa de imposto (`null` até a #56). 409 `plano-bloqueado` com `bloqueios` (RN-23), inclusive `month-closed` quando o mês já está concluído. Não grava. | RN-06 a RN-12, RN-15, RN-23 |
+| `POST /api/plano/concluir`                                       | Corpo: `{ competence, contributionCents, mode }` (`competence` `AAAA-MM` do mês corrente; `mode`: `contribution` ou `rebalance`). Recalcula o plano no servidor e grava o fechamento: 201 com o fechamento, ou 200 com o ativo se o mês já estava concluído (idempotente por competência). 409 `competencia-diferente` ou `plano-bloqueado` com `bloqueios`. | RN-23, RN-24 |
+| `GET /api/plano/fechamentos`                                     | `{ "closes": [...] }`: ativos e reabertos, do mais novo para o mais antigo. | RN-24 |
+| `GET /api/plano/fechamentos/:competence`                        | O fechamento ativo da competência (200), ou 404 `fechamento-inexistente`, inclusive quando só há reaberto. 422 para formato inválido. | RN-24 |
+| `POST /api/plano/fechamentos/:competence/reabrir`               | Reabre o mês corrente, com registro (`reopenedAt`): 200 com o fechamento reaberto. 404 `fechamento-inexistente`; 409 `fechamento-passado` para mês anterior. | RN-24 |
 | `GET /api/sinais`                                                | Estado, justificativa, histórico recente, próxima reunião, Focus, aviso de mudança no mês                                                                                                                                                                                                  | RN-04, RN-20, RN-21  |
 | `POST /api/sinais/simular`                                       | Corpo: `{ changePp, data }`. Devolve estado e ordens hipotéticas.                                                                                                                                                                                                                          | RN-22                |
 | `GET /api/evolucao`                                              | Janela, séries em base 100, referências dos testes                                                                                                                                                                                                                                         | RN-16 a RN-18        |
@@ -26,6 +26,32 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/saude`                                                 | Estado do app e frescor por fonte (`source_freshness`), sem dados pessoais nem texto de erro; 503 `banco-indisponivel` sem banco                                                                                                                                                           | RN-23                |
 
 ## Contratos
+
+Resposta de `POST /api/plano/concluir` (201; o 200 traz o mesmo formato):
+
+```json
+{
+  "id": "…",
+  "competence": "2026-11",
+  "methodologyVersion": "v1",
+  "signal": { "state": "inside", "lastChange": "2026-09-18", "changePp": -0.25 },
+  "planType": "contribution",
+  "outsideCalendar": false,
+  "contributionCents": 500000,
+  "valueBeforeCents": 12000000,
+  "positions": {
+    "items": [{ "code": "BOVA11", "assetClass": "IBOV", "mapping": "automatic", "valueCents": 2000000 }],
+    "byClass": { "CDI": 0, "IMAB5": 0, "IBOV": 2000000, "IMAB5P": 0, "IRFM": 0, "GLOBAL": 0 }
+  },
+  "computedOrders": { "CDI": 260241, "IMAB5": 0, "IBOV": 0, "IMAB5P": 0, "IRFM": 0, "GLOBAL": 0 },
+  "executableOrders": { "CDI": 269000, "IMAB5": 0, "IBOV": 0, "IMAB5P": 0, "IRFM": 0, "GLOBAL": 0 },
+  "preferences": { "minOrderCents": 10000, "roundLotCents": 1000 },
+  "concludedAt": "2026-11-23T14:00:00.000Z",
+  "reopenedAt": null
+}
+```
+
+Os erros novos do fechamento: 409 `competencia-diferente` ("A competência não é a do mês corrente."), 404 `fechamento-inexistente` ("Não há fechamento ativo para esta competência.") e 409 `fechamento-passado` ("Só o mês corrente pode ser reaberto."). As rotas de `/api/plano/fechamentos` e a conclusão respondem `Cache-Control: no-store`, e nenhuma mensagem nem log traz valores do corpo, das posições ou do fechamento.
 
 Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contracts/` e são a fonte dos tipos usados nas telas. Exemplo da resposta de `POST /api/plano/simular`:
 
