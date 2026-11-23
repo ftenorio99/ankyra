@@ -16,6 +16,39 @@ vi.mock("../../server/positions/session-positions", () => ({
   loadSessionPositions: async () => ({ positions: [], updatedAt: null }),
 }));
 
+// O Plano calcula as ordens no servidor com as posições e a Selic da sessão.
+vi.mock("../../server/plan/session-plan", () => ({
+  loadSessionPlan: async () => ({
+    status: "ready",
+    defaultContributionCents: 500_000,
+    simulation: {
+      competence: "2026-11",
+      planType: "contribution",
+      ruleIndicatedType: "contribution",
+      ruleReasons: [],
+      outsideCalendar: false,
+      signalState: "inside",
+      contributionCents: 500_000,
+      orders: [
+        {
+          assetClass: "CDI",
+          block: "anchor",
+          computedCents: 500_000,
+          executableCents: 500_000,
+        },
+      ],
+      explanation: {
+        aboveTarget: [],
+        zeroedByMinimum: [],
+        addedToAnchorCents: 0,
+      },
+      preferences: { minOrderCents: 10_000, roundLotCents: 1_000 },
+      warnings: [],
+      estimatedTaxCents: null,
+    },
+  }),
+}));
+
 const PAGES = [
   ["Hoje", TodayPage],
   ["Carteira", PortfolioPage],

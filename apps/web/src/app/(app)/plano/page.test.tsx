@@ -1,29 +1,122 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PlanSimulation } from "../../../server/contracts/plan";
+import type { SessionPlan } from "../../../server/plan/session-plan";
 import PlanPage from "./page";
 
-describe("Plano (CA8)", () => {
-  it("mostra campo e modo somente leitura, as ordens e a conferência, com o rótulo de exemplo", () => {
-    render(<PlanPage />);
-    expect(screen.getByText("valores de exemplo")).toBeInTheDocument();
-    const input = screen.getByLabelText("Quanto você vai aplicar?");
-    expect(input).toHaveValue("5.000,00");
-    expect(input).toHaveAttribute("readonly");
+const loadSessionPlan = vi.hoisted(() => vi.fn());
+vi.mock("../../../server/plan/session-plan", () => ({ loadSessionPlan }));
+
+const SIMULATION: PlanSimulation = {
+  competence: "2026-11",
+  planType: "contribution",
+  ruleIndicatedType: "contribution",
+  ruleReasons: [],
+  outsideCalendar: false,
+  signalState: "inside",
+  contributionCents: 500_000,
+  orders: [
+    {
+      assetClass: "CDI",
+      block: "anchor",
+      computedCents: 500_000,
+      executableCents: 500_000,
+    },
+  ],
+  explanation: { aboveTarget: [], zeroedByMinimum: [], addedToAnchorCents: 0 },
+  preferences: { minOrderCents: 10_000, roundLotCents: 1_000 },
+  warnings: [],
+  estimatedTaxCents: null,
+};
+
+async function renderPage(plan: SessionPlan) {
+  loadSessionPlan.mockResolvedValue(plan);
+  render(await PlanPage());
+}
+
+beforeEach(() => loadSessionPlan.mockReset());
+
+describe("Plano", () => {
+  it("abre com o aporte padrão e as ordens do primeiro cálculo, sem dados de exemplo", async () => {
+    await renderPage({
+      status: "ready",
+      simulation: SIMULATION,
+      defaultContributionCents: 800_000,
+    });
+    expect(screen.getByLabelText("Quanto você vai aplicar?")).toHaveValue(
+      "8.000,00",
+    );
     expect(screen.getByRole("radio", { name: "Só aportar" })).toBeChecked();
-    expect(
-      screen.getByRole("radio", { name: "Rebalancear tudo" }),
-    ).toBeDisabled();
     expect(screen.getByText("LCI/LCA ou Tesouro Selic")).toBeInTheDocument();
-    expect(screen.getByText("R$ 2.690,00")).toBeInTheDocument();
-    expect(screen.getByText("R$ 1.860,00")).toBeInTheDocument();
-    expect(screen.getByText("R$ 450,00")).toBeInTheDocument();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.queryByText("valores de exemplo")).not.toBeInTheDocument();
+    expect(screen.queryByText("Antes de concluir")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("RN-14: mostra os avisos de posições antigas e pendentes sem esconder o plano", async () => {
+    await renderPage({
+      status: "ready",
+      simulation: {
+        ...SIMULATION,
+        warnings: ["stale-positions", "pending-positions"],
+      },
+      defaultContributionCents: 500_000,
+    });
     expect(
-      screen.getByRole("button", { name: "Concluir o mês" }),
-    ).toBeDisabled();
-    expect(
-      screen.getByText(/O app não envia ordens\. Execute na sua corretora/),
+      screen.getByText(
+        /Suas posições foram atualizadas há mais de 7 dias\. Confira antes de enviar as ordens\./,
+      ),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Atualizar posições" }),
+    ).toHaveAttribute("href", "/carteira/posicoes");
+    expect(
+      screen.getByText("Há posições sem classe. Elas ficam fora do cálculo."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Quanto você vai aplicar?"),
+    ).toBeInTheDocument();
+  });
+
+  it("RN-23: sem posições, mostra a frase e o link, sem campo, seletor nem ordens", async () => {
+    await renderPage({
+      status: "blocked",
+      blockers: ["no-positions", "stale-selic"],
+      end: "2026-10",
+    });
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Plano do mês" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma posição informada.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Informe suas posições para começar" }),
+    ).toHaveAttribute("href", "/carteira/posicoes");
+    expect(
+      screen.queryByLabelText("Quanto você vai aplicar?"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ordens")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Os juros estão desatualizados/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("RN-23: com a Selic desatualizada, mostra o mês de fim por extenso, sem campo nem ordens", async () => {
+    await renderPage({
+      status: "blocked",
+      blockers: ["stale-selic"],
+      end: "2026-10",
+    });
+    expect(
+      screen.getByText(
+        "Os juros estão desatualizados. O plano volta quando a série da Selic cobrir outubro de 2026.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("Quanto você vai aplicar?"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ordens")).not.toBeInTheDocument();
   });
 });
