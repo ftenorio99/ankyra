@@ -4,7 +4,11 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { SgsError, type SgsPoint } from "@ankyra/market-data";
 import { getDb, getPool } from "../../db/client";
-import { loadSelicTarget, upsertSelicTarget } from "./selic-target";
+import {
+  loadSelicTarget,
+  readSelicSeries,
+  upsertSelicTarget,
+} from "./selic-target";
 
 const db = getDb();
 
@@ -173,5 +177,22 @@ describe("loadSelicTarget (CA15)", () => {
     }).catch((thrown: unknown) => thrown);
     expect(error).toBeInstanceOf(SgsError);
     expect(await rows()).toEqual([{ date: "2009-12-31", value: "8.75" }]);
+  });
+});
+
+describe("readSelicSeries (#45)", () => {
+  it("devolve os pontos em ordem crescente, com o valor como número", async () => {
+    await upsertSelicTarget(db, [
+      { date: "2020-01-03", value: "4.25" },
+      { date: "2020-01-02", value: "4.50" },
+    ]);
+    expect(await readSelicSeries(db)).toEqual([
+      { date: "2020-01-02", value: 4.5 },
+      { date: "2020-01-03", value: 4.25 },
+    ]);
+  });
+
+  it("devolve lista vazia sem pontos gravados", async () => {
+    expect(await readSelicSeries(db)).toEqual([]);
   });
 });
