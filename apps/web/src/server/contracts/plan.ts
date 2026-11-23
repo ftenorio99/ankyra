@@ -1,0 +1,69 @@
+import type {
+  AssetClass,
+  BlockId,
+  PlanBlocker,
+  PlanKind,
+  PlanReason,
+  PlanWarning,
+  SignalState,
+} from "@ankyra/core";
+import { z } from "zod";
+
+/**
+ * Contratos da simulação do plano (`POST /api/plano/simular`). O mesmo tipo
+ * da resposta serve à rota, à página e ao simulador do cliente.
+ */
+
+/** Maior aporte aceito: R$ 999.999.999.999,99 (ADR 0007). */
+export const MAX_CONTRIBUTION_CENTS = 99_999_999_999_999;
+
+export const PLAN_MODES = ["contribution", "rebalance"] as const;
+
+/** Corpo da simulação; `mode` ausente vale o tipo indicado pela regra. */
+export const simulatePlanSchema = z.object({
+  contributionCents: z.number().int().min(0).max(MAX_CONTRIBUTION_CENTS),
+  mode: z.enum(PLAN_MODES).optional(),
+});
+
+export type SimulatePlanInput = z.infer<typeof simulatePlanSchema>;
+
+/** Ordem de uma classe: o valor calculado (RN-07, RN-08) e o executável (RN-09). */
+export type PlanOrderDto = {
+  assetClass: AssetClass;
+  block: BlockId;
+  computedCents: number;
+  executableCents: number;
+};
+
+export type PlanSimulation = {
+  /** Mês do plano (`alvo`), `AAAA-MM`. */
+  competence: string;
+  /** Modo usado no cálculo. */
+  planType: PlanKind;
+  /** Modo indicado pela regra (RN-06). */
+  ruleIndicatedType: PlanKind;
+  ruleReasons: PlanReason[];
+  /** O modo escolhido difere do indicado pela regra (RN-10). */
+  outsideCalendar: boolean;
+  signalState: SignalState;
+  contributionCents: number;
+  orders: PlanOrderDto[];
+  explanation: {
+    aboveTarget: AssetClass[];
+    zeroedByMinimum: AssetClass[];
+    addedToAnchorCents: number;
+  };
+  preferences: { minOrderCents: number; roundLotCents: number };
+  warnings: PlanWarning[];
+  /** Estimativa de imposto das vendas: da #56; por ora sempre `null`. */
+  estimatedTaxCents: null;
+};
+
+/** Corpo do 409 `plano-bloqueado`. */
+export type PlanBlockedResponse = {
+  erro: {
+    codigo: "plano-bloqueado";
+    mensagem: string;
+    bloqueios: PlanBlocker[];
+  };
+};

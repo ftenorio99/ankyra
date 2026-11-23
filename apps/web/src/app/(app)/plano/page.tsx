@@ -1,74 +1,63 @@
-import { ListRow, PrimaryButton, Section } from "../../../components";
-import {
-  EXAMPLE_CONTRIBUTION_CENTS,
-  EXAMPLE_ORDERS,
-  EXAMPLE_PLAN,
-} from "../../../example-data";
+import { ActionLink } from "../../../components";
 import { formatBRL } from "../../../lib/format";
-import { ExampleNotice } from "../example-notice";
+import { loadSessionPlan } from "../../../server/plan/session-plan";
 import styles from "../screen.module.css";
-import { PlanInputs } from "./plan-inputs";
-
-const CHECKS = [
-  "Conferi as posições.",
-  "Enviei as ordens.",
-  "As ordens foram executadas.",
-];
+import { PlanSimulator } from "./plan-simulator";
+import { PLAN_MESSAGES, competenceInFull } from "./plan-text";
 
 export const metadata = { title: "Plano · Ankyra" };
 
-/** Plano (`/plano`): aporte, ordens e conferência. Somente leitura nesta etapa. */
-export default function PlanPage() {
-  return (
-    <>
-      <ExampleNotice />
+/** Plano (`/plano`): aporte, modo e ordens do mês, calculados com os dados reais. */
+export default async function PlanPage() {
+  const plan = await loadSessionPlan();
+
+  if (plan.status === "blocked") {
+    // `no-positions` vale mesmo com a Selic desatualizada (RN-23).
+    const noPositions = plan.blockers.includes("no-positions");
+    return (
       <section className={styles.opening}>
         <h1 className={styles.label}>Plano do mês</h1>
-        <PlanInputs
-          contribution={formatBRL(EXAMPLE_CONTRIBUTION_CENTS).replace(
-            /^R\$ /,
-            "",
-          )}
-          mode={EXAMPLE_PLAN.mode}
-        />
-        <p className={styles.support}>{EXAMPLE_PLAN.modeSentence}</p>
+        {noPositions ? (
+          <>
+            <p className={styles.plain}>{PLAN_MESSAGES.noPositions}</p>
+            <ActionLink href="/carteira/posicoes">
+              {PLAN_MESSAGES.noPositionsLink}
+            </ActionLink>
+          </>
+        ) : (
+          <p className={styles.plain}>
+            Os juros estão desatualizados. O plano volta quando a série da Selic
+            cobrir {competenceInFull(plan.end)}.
+          </p>
+        )}
       </section>
+    );
+  }
 
-      <Section label="Ordens">
-        {EXAMPLE_ORDERS.map((order) => (
-          <ListRow
-            key={order.vehicle}
-            label={
-              <>
-                {order.vehicle}
-                <span className={styles.detail}>
-                  {order.side} · {order.block}
-                </span>
-              </>
-            }
-            value={formatBRL(order.valueCents)}
-          />
-        ))}
-        <p className={styles.note}>{EXAMPLE_PLAN.ordersNote}</p>
-      </Section>
-
-      <Section label="Antes de concluir">
-        <ul className={styles.list}>
-          {CHECKS.map((check) => (
-            <li key={check}>
-              <label className={styles.check}>
-                <input type="checkbox" disabled />
-                {check}
-              </label>
-            </li>
-          ))}
-        </ul>
-        <PrimaryButton disabled>Concluir o mês</PrimaryButton>
-        <p className={styles.note}>
-          O app não envia ordens. Execute na sua corretora e marque como
-          concluído.
+  const { simulation, defaultContributionCents } = plan;
+  const notices = (
+    <>
+      {simulation.warnings.includes("stale-positions") && (
+        <p className={styles.plain}>
+          {PLAN_MESSAGES.stalePositions}{" "}
+          <ActionLink href="/carteira/posicoes">
+            {PLAN_MESSAGES.stalePositionsLink}
+          </ActionLink>
         </p>
-      </Section>
+      )}
+      {simulation.warnings.includes("pending-positions") && (
+        <p className={styles.plain}>{PLAN_MESSAGES.pendingPositions}</p>
+      )}
     </>
+  );
+  return (
+    <PlanSimulator
+      initial={simulation}
+      initialContributionText={formatBRL(defaultContributionCents).replace(
+        /^R\$ /,
+        "",
+      )}
+      notices={notices}
+    />
   );
 }

@@ -374,18 +374,32 @@ Arquivos: `packages/core/src/positions.ts` (`resolveMapping`); em `apps/web/src`
 
 ### Carteira por bloco e risco de referência (SPEC-45)
 
-| Português                            | Inglês                                   |
-| ------------------------------------ | ---------------------------------------- |
-| resumo da carteira                   | `PortfolioSummary` / `summarizePortfolio` |
-| valor do bloco                       | `blockValues`                            |
-| peso da posição                      | `positionWeights`                        |
-| grupo de risco                       | `RiskGroup` (`anchorInflation`, `brazil`, `world`) |
-| divisão do risco de referência       | `REFERENCE_RISK_V1`                      |
-| concentração de risco                | `riskConcentration`                      |
-| sinal indisponível                   | `"unavailable"` (`PortfolioSignal`)      |
+| Português                      | Inglês                                             |
+| ------------------------------ | -------------------------------------------------- |
+| resumo da carteira             | `PortfolioSummary` / `summarizePortfolio`          |
+| valor do bloco                 | `blockValues`                                      |
+| peso da posição                | `positionWeights`                                  |
+| grupo de risco                 | `RiskGroup` (`anchorInflation`, `brazil`, `world`) |
+| divisão do risco de referência | `REFERENCE_RISK_V1`                                |
+| concentração de risco          | `riskConcentration`                                |
+| sinal indisponível             | `"unavailable"` (`PortfolioSignal`)                |
 
 Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio/session-portfolio.ts`, `server/market-data/selic-target.ts` (`readSelicSeries`) e `app/(app)/carteira/`.
 
+### Simulação do plano (SPEC-46)
+
+| Português                | Inglês                                   |
+| ------------------------ | ---------------------------------------- |
+| simulação do plano       | `PlanSimulation` / `buildPlanSimulation` |
+| modo                     | `mode` (valores de `PlanKind`)           |
+| tipo indicado pela regra | `ruleIndicatedType`                      |
+| motivos da regra         | `ruleReasons`                            |
+| fora do calendário       | `outsideCalendar`                        |
+| ordem do plano           | `PlanOrderDto`                           |
+| simulador do plano       | `PlanSimulator`                          |
+
+Arquivos: em `apps/web/src`, `server/contracts/plan.ts`, `server/plan/` (`simulation.ts`, `preferences.ts`, `handlers.ts`, `session-plan.ts`), `app/api/plano/simular/` e `app/(app)/plano/`. Os destinos de cada classe (`B5P211`, `BOVA11`…) são texto de interface e ficam em `plan-text.ts`, fora da API.
+
 ### Termos ainda sem nome em inglês
 
-Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
+Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
