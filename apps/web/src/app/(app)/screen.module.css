@@ -111,3 +111,14 @@
   left: 0;
   background: var(--ink);
 }
+
+.riskBar {
+  height: 4px;
+  margin: 0 0 12px;
+  background: var(--line);
+}
+
+.riskBar > div {
+  height: 100%;
+  background: var(--ink);
+}

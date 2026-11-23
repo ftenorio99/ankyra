@@ -1,4 +1,5 @@
-import { sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
+import type { SelicSeries } from "@ankyra/core";
 import {
   SELIC_HISTORY_START,
   fetchSelicTarget,
@@ -61,4 +62,13 @@ export async function loadSelicTarget(
     lastDate: loaded[loaded.length - 1]?.date ?? null,
     loaded,
   };
+}
+
+/** Toda a meta Selic gravada, em ordem crescente de data (`numeric` vira `number`). */
+export async function readSelicSeries(db: Database): Promise<SelicSeries> {
+  const rows = await db
+    .select({ date: selicTarget.date, value: selicTarget.value })
+    .from(selicTarget)
+    .orderBy(asc(selicTarget.date));
+  return rows.map((row) => ({ date: row.date, value: Number(row.value) }));
 }

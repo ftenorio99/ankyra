@@ -372,6 +372,20 @@ Arquivos: em `apps/web/src`, `server/market-data/history-seed.ts` e `cli/seed-hi
 
 Arquivos: `packages/core/src/positions.ts` (`resolveMapping`); em `apps/web/src`, `db/schema.ts` (`positions`), `server/contracts/positions.ts`, `server/positions/` (`repository.ts`, `handlers.ts`, `session-positions.ts`), `app/api/posicoes/` e `app/(app)/carteira/posicoes/`. As rotas e o envelope de erro (`erro`, `codigo`, `mensagem`, `campos`, `indice`, `campo`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
+### Carteira por bloco e risco de referência (SPEC-45)
+
+| Português                            | Inglês                                   |
+| ------------------------------------ | ---------------------------------------- |
+| resumo da carteira                   | `PortfolioSummary` / `summarizePortfolio` |
+| valor do bloco                       | `blockValues`                            |
+| peso da posição                      | `positionWeights`                        |
+| grupo de risco                       | `RiskGroup` (`anchorInflation`, `brazil`, `world`) |
+| divisão do risco de referência       | `REFERENCE_RISK_V1`                      |
+| concentração de risco                | `riskConcentration`                      |
+| sinal indisponível                   | `"unavailable"` (`PortfolioSignal`)      |
+
+Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio/session-portfolio.ts`, `server/market-data/selic-target.ts` (`readSelicSeries`) e `app/(app)/carteira/`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tem nome definido: `modo`. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). A spec da primeira issue que usar `modo` no código dá o nome e acrescenta a linha à tabela acima. Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
