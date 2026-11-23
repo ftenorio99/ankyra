@@ -6,6 +6,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   primaryKey,
@@ -237,6 +238,67 @@ export const positions = pgTable(
     check(
       "positions_origin_values",
       sql`${table.origin} IN ('manual', 'csv', 'open_finance')`,
+    ),
+  ],
+);
+
+// Fechamento do mês (RN-24, SPEC-47). Registro imutável: o repositório só pode
+// reabrir (`reopened_at`), e um gatilho no banco recusa qualquer outra
+// alteração. Há no máximo um fechamento ativo por usuário e competência; o
+// reaberto fica no histórico e não impede uma nova conclusão. Dinheiro em
+// centavos (ADR 0007); competência `AAAA-MM`.
+export const monthCloses = pgTable(
+  "month_closes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    competence: text("competence").notNull(),
+    methodologyVersion: text("methodology_version").notNull(),
+    signalState: text("signal_state").notNull(),
+    signalLastChange: date("signal_last_change", { mode: "string" }),
+    signalChangePp: numeric("signal_change_pp", { precision: 6, scale: 2 }),
+    planType: text("plan_type").notNull(),
+    outsideCalendar: boolean("outside_calendar").notNull(),
+    contributionCents: bigint("contribution_cents", {
+      mode: "number",
+    }).notNull(),
+    valueBeforeCents: bigint("value_before_cents", {
+      mode: "number",
+    }).notNull(),
+    positions: jsonb("positions").notNull(),
+    computedOrders: jsonb("computed_orders").notNull(),
+    executableOrders: jsonb("executable_orders").notNull(),
+    minOrderCents: bigint("min_order_cents", { mode: "number" }).notNull(),
+    roundLotCents: bigint("round_lot_cents", { mode: "number" }).notNull(),
+    concludedAt: timestamp("concluded_at", { withTimezone: true }).notNull(),
+    reopenedAt: timestamp("reopened_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("month_closes_active_idx")
+      .on(table.userId, table.competence)
+      .where(sql`${table.reopenedAt} IS NULL`),
+    index("month_closes_user_id_idx").on(table.userId),
+    check(
+      "month_closes_competence_format",
+      sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "month_closes_signal_state",
+      sql`${table.signalState} IN ('inside', 'outside')`,
+    ),
+    check(
+      "month_closes_plan_type",
+      sql`${table.planType} IN ('contribution', 'rebalance')`,
+    ),
+    check(
+      "month_closes_contribution_non_negative",
+      sql`${table.contributionCents} >= 0`,
+    ),
+    check(
+      "month_closes_value_non_negative",
+      sql`${table.valueBeforeCents} >= 0`,
     ),
   ],
 );
