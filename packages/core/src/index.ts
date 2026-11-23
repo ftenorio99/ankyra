@@ -104,3 +104,10 @@ export {
   monthCompletion,
   planBlockers,
 } from "./blockers";
+export {
+  type PortfolioSummary,
+  type RiskGroup,
+  REFERENCE_RISK_V1,
+  riskConcentration,
+  summarizePortfolio,
+} from "./portfolio";
