@@ -39,11 +39,14 @@ test("smoke: login, seis telas, navegação, tema, layout e PWA", async ({
     await signIn(page);
   });
 
-  await test.step("CA8: as seis telas abrem com título e rótulo de exemplo", async () => {
+  await test.step("CA8: as seis telas abrem com título e, menos a Carteira, rótulo de exemplo", async () => {
     for (const screen of SCREENS) {
       await page.goto(screen.path);
       await expect(page).toHaveTitle(screen.title);
-      await expect(page.getByText("valores de exemplo")).toBeVisible();
+      // A Carteira lê dados reais (#45) e não leva mais o rótulo de exemplo.
+      const example = page.getByText("valores de exemplo");
+      if (screen.path === "/carteira") await expect(example).toHaveCount(0);
+      else await expect(example).toBeVisible();
     }
   });
 
