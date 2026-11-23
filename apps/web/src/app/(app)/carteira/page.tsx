@@ -1,11 +1,7 @@
-import {
-  BigNumber,
-  ListRow,
-  SecondaryButton,
-  Section,
-} from "../../../components";
+import { ActionLink, BigNumber, ListRow, Section } from "../../../components";
 import { EXAMPLE_BLOCKS, EXAMPLE_TOTAL_CENTS } from "../../../example-data";
-import { formatBRL } from "../../../lib/format";
+import { formatBRL, formatInstantDate } from "../../../lib/format";
+import { loadSessionPositions } from "../../../server/positions/session-positions";
 import { ExampleNotice } from "../example-notice";
 import styles from "../screen.module.css";
 import { NO_DATA } from "../no-data";
@@ -14,7 +10,8 @@ import { PortfolioBlocks } from "./portfolio-blocks";
 export const metadata = { title: "Carteira · Ankyra" };
 
 /** Carteira (`/carteira`): os quatro blocos, de onde vem o risco e as posições. */
-export default function PortfolioPage() {
+export default async function PortfolioPage() {
+  const { updatedAt } = await loadSessionPositions();
   return (
     <>
       <ExampleNotice />
@@ -42,9 +39,15 @@ export default function PortfolioPage() {
       </Section>
 
       <Section label="Posições">
-        <p className={styles.plain}>Última atualização: 31 de out 2026.</p>
+        <p className={styles.plain}>
+          {updatedAt === null
+            ? "Nenhuma posição informada."
+            : `Última atualização: ${formatInstantDate(updatedAt)}.`}
+        </p>
         <div className={styles.footerAction}>
-          <SecondaryButton disabled>Atualizar posições</SecondaryButton>
+          <ActionLink href="/carteira/posicoes">
+            {updatedAt === null ? "Informar posições" : "Atualizar posições"}
+          </ActionLink>
         </div>
       </Section>
     </>

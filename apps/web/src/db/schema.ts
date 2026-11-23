@@ -12,6 +12,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
@@ -182,6 +183,60 @@ export const monthlyReturns = pgTable(
     check(
       "monthly_returns_competence_format",
       sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+  ],
+);
+
+// Posições do usuário (posicoes do modelo de dados). Dinheiro em centavos
+// (ADR 0007). Nascem com `origin` e `mapping` para o CSV e o Open Finance
+// entrarem sem migração (ADR 0005). A lista de classes vale no código
+// (`ASSET_CLASSES`), sem `CHECK`, como em `monthly_returns`. Sem índice único
+// em código: a repetição é barrada no `PUT`, com normalização de espaços.
+export const positions = pgTable(
+  "positions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    description: text("description").notNull().default(""),
+    assetClass: text("asset_class"),
+    mapping: text("mapping").notNull(),
+    valueCents: bigint("value_cents", { mode: "number" }).notNull(),
+    quantity: numeric("quantity"),
+    averagePriceCents: bigint("average_price_cents", { mode: "number" }),
+    origin: text("origin").notNull().default("manual"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("positions_user_id_idx").on(table.userId),
+    check(
+      "positions_code_length",
+      sql`length(btrim(${table.code})) BETWEEN 1 AND 60`,
+    ),
+    check(
+      "positions_mapping_values",
+      sql`${table.mapping} IN ('automatic', 'manual', 'pending')`,
+    ),
+    check(
+      "positions_automatic_has_class",
+      sql`${table.mapping} <> 'automatic' OR ${table.assetClass} IS NOT NULL`,
+    ),
+    check(
+      "positions_pending_without_class",
+      sql`${table.mapping} <> 'pending' OR ${table.assetClass} IS NULL`,
+    ),
+    check("positions_value_non_negative", sql`${table.valueCents} >= 0`),
+    check(
+      "positions_average_price_positive",
+      sql`${table.averagePriceCents} IS NULL OR ${table.averagePriceCents} > 0`,
+    ),
+    check(
+      "positions_origin_values",
+      sql`${table.origin} IN ('manual', 'csv', 'open_finance')`,
     ),
   ],
 );

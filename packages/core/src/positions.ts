@@ -72,6 +72,39 @@ export function classifyPosition(code: string): PositionClassification {
   return { assetClass: null, mapping: "pending" };
 }
 
+/**
+ * Escolha de classe de quem grava a posição: seguir a regra (RN-13) ou
+ * escolher à mão uma classe ou "fora da estratégia" (`null`).
+ */
+export type MappingChoice =
+  | { mapping: "automatic" }
+  | { mapping: "manual"; assetClass: AssetClass | null };
+
+/**
+ * RN-13: resolve o par classe e mapeamento a gravar. Com `automatic`, a classe
+ * vem sempre da regra pelo código (sem classe, a posição fica pendente); com
+ * `manual`, vale a escolha do usuário, mesmo que coincida com a da regra.
+ */
+export function resolveMapping(
+  code: string,
+  choice: MappingChoice,
+): { assetClass: AssetClass | null; mapping: PositionMapping } {
+  if (choice.mapping === "automatic") return classifyPosition(code);
+  if (choice.mapping !== "manual") {
+    throw new RangeError(
+      `escolha de mapeamento inválida: ${String((choice as { mapping: unknown }).mapping)}`,
+    );
+  }
+  const { assetClass } = choice;
+  if (
+    assetClass !== null &&
+    !(ASSET_CLASSES as readonly unknown[]).includes(assetClass)
+  ) {
+    throw new RangeError(`classe inválida: ${String(assetClass)}`);
+  }
+  return { assetClass, mapping: "manual" };
+}
+
 /** Lança `RangeError` quando a posição não tem a forma de `Position`. */
 export function assertPosition(position: unknown, index: number): void {
   const label = `posição ${index + 1}`;

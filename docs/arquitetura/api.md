@@ -27,7 +27,7 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 
 ## Contratos
 
-Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contratos/` e são a fonte dos tipos usados nas telas. Exemplo da resposta de `POST /api/plano/simular`:
+Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contracts/` e são a fonte dos tipos usados nas telas. Exemplo da resposta de `POST /api/plano/simular`:
 
 ```json
 {
@@ -107,6 +107,24 @@ Resposta de `GET /api/saude` (200, `Cache-Control: no-store`). `fontes` lista se
   ]
 }
 ```
+
+### Posições (`/api/posicoes`, SPEC-44)
+
+Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os tipos do domínio); envelope de erro e rotas em português. Toda resposta leva `Cache-Control: no-store`. Sem sessão, 401 `nao-autenticado`; cada rota só toca as posições do usuário da sessão. As mensagens de erro nunca repetem código, descrição ou valor da posição.
+
+| Rota                       | Entrada                                            | Sucesso                                                                                                                                        | Erros                                                                                                          |
+| -------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /api/posicoes`        | —                                                  | 200 `{ positions: PositionDto[], updatedAt: string \| null }`, por código sem caixa e depois por `id`; `updatedAt` é o maior entre as posições | 503 `banco-indisponivel`                                                                                       |
+| `PUT /api/posicoes`        | `{ positions: PositionInput[] }`, de 0 a 200 itens | 200 com o corpo do `GET`                                                                                                                       | 400 `json-invalido`; 422 `dados-invalidos` e `codigo-duplicado` (com `campos`); 422 `posicao-inexistente`; 503 |
+| `PATCH /api/posicoes/:id`  | `PositionPatch`                                    | 200 `{ position: PositionDto }`                                                                                                                | 400 `json-invalido`; 404 `posicao-inexistente`; 422 `dados-invalidos`; 503                                     |
+| `DELETE /api/posicoes/:id` | —                                                  | 204                                                                                                                                            | 404 `posicao-inexistente`; 503                                                                                 |
+
+- `PositionInput`: `{ id?, code, description?, valueCents, averagePriceCents?, mapping: "automatic" }` ou `{ …, mapping: "manual", assetClass: <classe> | null }`. O cliente manda a escolha; o servidor grava o par `assetClass`/`mapping` com `resolveMapping` (RN-13).
+- `PositionPatch`: ao menos um entre `valueCents`, `averagePriceCents` (`null` apaga) e a escolha de classe. Não troca código nem descrição.
+- `PositionDto`: `{ id, code, description, assetClass, mapping, valueCents, averagePriceCents, origin, updatedAt }`.
+- O `PUT` substitui o conjunto numa transação: atualiza os itens com `id` (mantém `origin`), insere os sem `id` (`origin = "manual"`), apaga os ausentes e grava `updatedAt = agora` em todos (RN-14). Código repetido (sem caixa e sem espaços extras) dá 422 `codigo-duplicado`.
+- `campos`: `[{ "indice": <posição na lista>, "campo": "code" | "valueCents" | … }]`, sem os valores.
+- `id` fora do formato UUID em `PATCH` e `DELETE` dá 404 `posicao-inexistente`.
 
 ## Interfaces futuras
 

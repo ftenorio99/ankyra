@@ -143,7 +143,7 @@ As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, 
 | `aporteCentavos`            | `contributionCents`  |
 | `somadoNaAncoraCentavos`    | `addedToAnchorCents` |
 | `impostoEstimadoCentavos`   | `estimatedTaxCents`  |
-| `salvarPosicoes`            | `savePositions`      |
+| `salvarPosicoes`            | `replacePositions`   |
 | `proximoRebalanceamento`    | `nextRebalancing`    |
 | `proximaReuniao`            | `nextMeeting`        |
 | `mesesDesde`                | `monthsSince`        |
@@ -350,6 +350,27 @@ Arquivos: `packages/core/src/market-returns.ts`; `packages/market-data/src/http.
 | comando da semente                   | `runSeedCli` (comando `npm run dados:semente`)   |
 
 Arquivos: em `apps/web/src`, `server/market-data/history-seed.ts` e `cli/seed-history.ts`.
+
+### Cadastro de posições e mapeamento (SPEC-44)
+
+| Português                                  | Inglês no código                            |
+| ------------------------------------------ | ------------------------------------------- |
+| Posições (tabela `posicoes`)               | `positions`                                 |
+| `codigo` / `descricao`                     | `code` / `description`                      |
+| `classe`                                   | `asset_class` / `assetClass`                |
+| `mapeamento`                               | `mapping`                                   |
+| `valor_centavos`                           | `value_cents` / `valueCents`                |
+| `quantidade`                               | `quantity`                                  |
+| `preco_medio_centavos`                     | `average_price_cents` / `averagePriceCents` |
+| `origem` (`manual`, `csv`, `open_finance`) | `origin` (`manual`, `csv`, `open_finance`)  |
+| `atualizado_em`                            | `updated_at` / `updatedAt`                  |
+| escolha de classe                          | `MappingChoice`                             |
+| resolver o mapeamento                      | `resolveMapping`                            |
+| substituir as posições (`salvarPosicoes`)  | `replacePositions`                          |
+| editor de posições                         | `PositionsEditor`                           |
+| lista fora da estratégia                   | `OutsideStrategyList`                       |
+
+Arquivos: `packages/core/src/positions.ts` (`resolveMapping`); em `apps/web/src`, `db/schema.ts` (`positions`), `server/contracts/positions.ts`, `server/positions/` (`repository.ts`, `handlers.ts`, `session-positions.ts`), `app/api/posicoes/` e `app/(app)/carteira/posicoes/`. As rotas e o envelope de erro (`erro`, `codigo`, `mensagem`, `campos`, `indice`, `campo`) ficam em português, como os demais contratos de `docs/arquitetura/api.md`.
 
 ### Termos ainda sem nome em inglês
 
