@@ -20,6 +20,4 @@
 O plano de um mês real é gerado no app, coincide com o do script de referência e é concluído com registro.
 
 ## Pendências conhecidas
-- Incluir o calendário do Copom de 2027 em `config/copom.json`.
-- Fornecer as fixtures de referência para a story 2.5.
 - Decidir se o framework de agentes do autor será instalado neste repositório (ver `AGENTS.md`).
