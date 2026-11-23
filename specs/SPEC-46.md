@@ -1,7 +1,7 @@
 # SPEC-46: adiciona a simulação do plano com recálculo ao digitar
 
 **Issue:** #46 · **PRD:** F3 (RF-20, RF-21, RF-22; RF-26 só na leitura) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-23
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 A F3 pede informar o aporte e ver as ordens recalculadas na hora (RF-20), com o tipo do plano indicado pela regra e a opção de rebalancear fora do calendário com aviso (RF-21, RN-06, RN-10), e com a explicação das ordens (RF-22, RN-12). O núcleo já tem tudo o que calcula: `computePlan` (RN-07 a RN-09, RN-12), `planType` (RN-06), `cycleState` e `effectiveWeights` (RN-04, RN-05), `planBlockers` (RN-14, RN-23) e `groupByClass` (RN-13). As posições reais existem desde a #44 e a Selic gravada desde a #21. Hoje a tela `/plano` mostra só dados de exemplo (`apps/web/src/example-data/plan.ts`), com o campo e o seletor somente leitura. Esta issue liga o núcleo aos dados reais, pela rota `POST /api/plano/simular` e pela tela, sem gravar nada.
@@ -169,3 +169,4 @@ nenhum
 
 ## Histórico
 - 2026-11-23: criação.
+- 2026-11-23: aprovada.
