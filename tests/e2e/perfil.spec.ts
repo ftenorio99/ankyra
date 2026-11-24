@@ -1,0 +1,77 @@
+import { expect, test, type Page } from "@playwright/test";
+import { signIn } from "./helpers/auth";
+import { clearSignInRateLimit } from "./helpers/rate-limit";
+
+// --bg dos dois temas (DESIGN.md).
+const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
+const DEFAULTS = {
+  theme: "system",
+  defaultContributionCents: 500_000,
+  minOrderCents: 10_000,
+  roundLotCents: 1_000,
+};
+
+// Devolve as preferências aos padrões: o plano.spec.ts, que roda depois, espera o aporte de R$ 5.000.
+test.afterEach(async ({ page }) => {
+  await page.request.patch("/api/preferencias", { data: DEFAULTS });
+});
+
+test("perfil: tema persiste mesmo sem cookie, valores gravados voltam depois da recarga (CA11)", async ({
+  page,
+}) => {
+  // Os arquivos anteriores já entraram: zera o limite de tentativas antes de entrar.
+  await clearSignInRateLimit();
+  await signIn(page);
+  await page.goto("/perfil");
+  await expect(page).toHaveTitle("Perfil · Ankyra");
+
+  await test.step("escolher Escuro grava o tema e a recarga o mantém", async () => {
+    // Espera a gravação no banco: o reload sem cookie depende dela.
+    const saved = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/preferencias") &&
+        response.request().method() === "PATCH",
+    );
+    await page.getByRole("radio", { name: "Escuro" }).check();
+    expect((await saved).ok()).toBe(true);
+    await page.reload();
+    await expect(page.getByRole("radio", { name: "Escuro" })).toBeChecked();
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.body).backgroundColor,
+      ),
+    ).toBe(BACKGROUND.dark);
+  });
+
+  await test.step("sem cookie, o tema vem do banco no primeiro quadro", async () => {
+    // Só o cookie do tema: a sessão continua para o afterEach gravar os padrões.
+    await page.context().clearCookies({ name: "theme" });
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  });
+
+  await test.step("salvar aporte e limites e relê-los depois da recarga", async () => {
+    await fillField(page, "Aporte padrão", "3.000,00");
+    await fillField(page, "Ordem mínima", "200,00");
+    await fillField(page, "Múltiplo de arredondamento", "5,00");
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText("Preferências salvas.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(/Aporte padrão/)).toHaveValue("3.000,00");
+    await expect(page.getByLabel(/Ordem mínima/)).toHaveValue("200,00");
+    await expect(page.getByLabel(/Múltiplo de arredondamento/)).toHaveValue(
+      "5,00",
+    );
+  });
+
+  await test.step("a versão da metodologia e o aviso aparecem", async () => {
+    await expect(page.getByText("Metodologia v1")).toBeVisible();
+    await expect(
+      page.getByText("Não é recomendação de investimento.", { exact: false }),
+    ).toBeVisible();
+  });
+});
+
+async function fillField(page: Page, label: string, value: string) {
+  await page.getByLabel(new RegExp(label)).fill(value);
+}
