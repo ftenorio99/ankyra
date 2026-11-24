@@ -1,7 +1,7 @@
 # SPEC-48: adiciona a tela Hoje com conclusão, bloqueios e datas
 
 **Issue:** #48 · **PRD:** F1 (RF-01 a RF-06) · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-23
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 A F1 é a tela de entrada do app: a conclusão do mês em uma frase, o patrimônio, os quatro blocos, o estado do sinal, as próximas datas e, quando houver bloqueio, o que resolver (RF-01 a RF-06; `docs/ux/telas-e-navegacao.md`, seção 1). Hoje a tela `/` mostra só dados de exemplo (`apps/web/src/example-data`) com o rótulo "valores de exemplo". O núcleo já tem tudo o que ela precisa: a frase e os bloqueios (`monthCompletion` e `planBlockers`, #19), o sinal e o calendário (`cycleState`, `planType`, `nextRebalancing`, `windowMonth`), o Copom (`nextMeeting`, #23). Também já existem a simulação do plano (`buildPlanSimulation`, #46) e, na #47, o repositório de fechamentos (`findActive`). Esta issue liga tudo isso a uma rota e à tela, sem regra financeira nova.
@@ -175,3 +175,4 @@ nenhum
 
 ## Histórico
 - 2026-11-23: criação.
+- 2026-11-23: aprovada pelo usuário (label `spec-aprovada`).
