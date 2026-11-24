@@ -1,7 +1,7 @@
 # SPEC-50: adiciona o perfil e as preferências
 
 **Issue:** #50 · **PRD:** F3, F5 (RF-26, RF-61) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-24
 
 ## Contexto
 O plano já calcula com um aporte padrão e com a ordem mínima e o múltiplo de arredondamento de RN-09, mas esses valores estão fixos nos padrões: o RF-26 pede que o usuário os guarde. O RF-61 pede tema claro e escuro, seguindo o sistema ou a escolha do usuário. A tela `/perfil` (`docs/ux/telas-e-navegacao.md`, seção Perfil) reúne isso e mostra os avisos legais e a versão da metodologia. A tabela `preferences` já existe (migração `0000` e o schema), e o cadastro cria a linha do usuário; esta issue não muda o banco. O tema hoje vive só no cookie `theme` (`apps/web/src/lib/theme.ts`, `ThemeControl`).
@@ -134,3 +134,4 @@ nenhum
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-24: aprovada pelo usuário (label `spec-aprovada`).
