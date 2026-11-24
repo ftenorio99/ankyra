@@ -1,7 +1,7 @@
 # SPEC-49: adiciona a tela Sinais com justificativa, histórico e simulação
 
 **Issue:** #49 · **PRD:** F4 (RF-30, RF-31, RF-32, RF-33, RF-35) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-23
+**Status:** aprovada · **Atualizada em:** 2026-11-23
 
 ## Contexto
 A F4 pede que o usuário veja o estado do sinal dos juros e o porquê (RF-30, RN-04), a regra em três passos (RF-31), as últimas decisões da Selic e a próxima reunião (RF-32), a simulação "e se o Copom subir?" (RF-33, RN-22) e o aviso de mudança da Selic depois do fechamento (RF-35, RN-21). O núcleo já tem `cycleState`, `effectiveWeights`, `changeAfterClose` e `simulateChange` (#15), `nextMeeting` e `loadCopomCalendar` (#23) e `computePlan` e `groupByClass`. A série da Selic é gravada pela #21, e as posições existem desde a #44. Hoje a tela `/sinais` mostra só dados de exemplo (`EXAMPLE_SIGNAL`, em `apps/web/src/example-data/signal.ts`) com o rótulo "valores de exemplo".
@@ -187,3 +187,4 @@ nenhum
 
 ## Histórico
 - 2026-11-23: criação.
+- 2026-11-24: aprovada pelo usuário (label `spec-aprovada`).
