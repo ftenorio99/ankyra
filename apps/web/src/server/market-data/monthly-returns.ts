@@ -1,5 +1,7 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import {
+  ASSET_CLASSES,
+  type AssetClass,
   type CivilDate,
   type Competence,
   type ReturnSeries,
@@ -121,4 +123,36 @@ export async function sourceCoversUntil(
     }
   }
   return latest === null ? null : lastDay(latest);
+}
+
+/**
+ * Linhas de `from` a `to`, inclusive, das classes da metodologia (sem o
+ * `USD`), para as séries da evolução.
+ */
+export async function readMonthlyReturns(
+  db: Database,
+  from: Competence,
+  to: Competence,
+): Promise<
+  Array<{ competence: Competence; assetClass: AssetClass; value: number }>
+> {
+  const rows = await db
+    .select({
+      competence: monthlyReturns.competence,
+      assetClass: monthlyReturns.assetClass,
+      value: monthlyReturns.value,
+    })
+    .from(monthlyReturns)
+    .where(
+      and(
+        gte(monthlyReturns.competence, from),
+        lte(monthlyReturns.competence, to),
+        inArray(monthlyReturns.assetClass, [...ASSET_CLASSES]),
+      ),
+    );
+  return rows.map((row) => ({
+    competence: row.competence as Competence,
+    assetClass: row.assetClass as AssetClass,
+    value: row.value,
+  }));
 }
