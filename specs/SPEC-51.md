@@ -1,7 +1,7 @@
 # SPEC-51: adiciona os testes de ponta a ponta dos fluxos críticos e a revisão de acessibilidade
 
 **Issue:** #51 · **PRD:** item 24 do M4 (F1, F2, F3, F4 e F5) · **Classe:** implementacao-complexa · **Tamanho:** G
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-24
 
 ## Contexto
 Fecha o M4 e o MVP. As telas Hoje, Carteira, Plano, Sinais e Evolução, mais Aprender, já estão no `main` (#47 a #50 fechadas). A suíte de ponta a ponta hoje tem o alvo `make e2e`, que roda um único projeto (`smoke`) com os arquivos de fluxo já escritos (`today`, `plan`, `month-close`, `signals`, além de `positions`, `portfolio` e `perfil`). Faltam: separar os modos `critical` e `responsive` de `docs/qa/estrategia-de-testes.md`, cobrir dois fluxos que ainda não têm teste, e rodar a verificação de acessibilidade (WCAG 2.1 AA, RNF-06) nas seis telas e nos dois temas. O RNF-07 (sem rolagem horizontal de 360 px ao desktop) hoje é checado só em `smoke`, com três larguras.
@@ -109,3 +109,4 @@ nenhum
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-24: aprovada.
