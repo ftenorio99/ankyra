@@ -104,23 +104,6 @@ test("smoke: login, seis telas, navegação, tema, layout e PWA", async ({
     expect(await bodyBackground(page)).toBe(LIGHT_BG);
   });
 
-  await test.step("CA6: sem rolagem horizontal em 360, 768 e 1440 px", async () => {
-    for (const width of [360, 768, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const screen of SCREENS) {
-        await page.goto(screen.path);
-        const overflow = await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth -
-            document.documentElement.clientWidth,
-        );
-        expect(overflow, `${screen.path} em ${width} px`).toBeLessThanOrEqual(
-          0,
-        );
-      }
-    }
-  });
-
   await test.step("CA7: em 1440 px a navegação fica no topo e o conteúdo numa coluna de até 560 px", async () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/");

@@ -17,10 +17,12 @@
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tests/e2e --noEmit",
     "test": "npm run test --workspaces --if-present",
     "format": "prettier --write apps packages tests .github *.json *.mjs",
+    "e2e": "node tests/e2e/run.mjs smoke critical responsive",
     "e2e:smoke": "node tests/e2e/run.mjs smoke",
     "dados:semente": "npm run dados:semente -w @ankyra/web"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@playwright/test": "^1.65.0",
     "@types/node": "^26.6.6",
     "eslint": "^10.14.0",

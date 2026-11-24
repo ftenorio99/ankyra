@@ -58,6 +58,14 @@ test("fechamento: conclui o mês, mostra no histórico e reabre (CA19)", async (
     await expect(page.getByLabel("Quanto você vai aplicar?")).toHaveCount(0);
   });
 
+  await test.step("F1: a Hoje mostra Mês concluído.", async () => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { level: 1, name: /^Mês concluído\./ }),
+    ).toBeVisible();
+    await page.goto("/plano");
+  });
+
   await test.step("o histórico lista o mês", async () => {
     await page.getByRole("link", { name: "Meses concluídos →" }).click();
     await expect(page).toHaveURL(/\/plano\/historico$/);
