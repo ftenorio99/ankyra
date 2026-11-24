@@ -78,6 +78,26 @@ vi.mock("../../server/today/session-today", () => ({
   }),
 }));
 
+// A Sinais monta a vista no servidor, com as posições e a Selic da sessão.
+vi.mock("../../server/signal/session-signal", () => ({
+  loadSessionSignal: async () => ({
+    status: "ready",
+    end: "2026-10",
+    recent: [],
+    next: { start: "2026-12-08", end: "2026-12-09" },
+    nextInProgress: false,
+    state: {
+      state: "inside",
+      lastChange: null,
+      changePp: null,
+      monthsSince: null,
+    },
+    previousState: "inside",
+    changeAfterClose: null,
+    simulation: null,
+  }),
+}));
+
 const PAGES = [
   ["Hoje", TodayPage],
   ["Carteira", PortfolioPage],

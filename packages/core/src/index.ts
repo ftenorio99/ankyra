@@ -28,6 +28,7 @@ export {
 } from "./methodology";
 export {
   type CycleState,
+  type MeetingDecision,
   type SelicChange,
   type SelicPoint,
   type SelicSeries,
@@ -35,6 +36,7 @@ export {
   changeAfterClose,
   cycleState,
   effectiveWeights,
+  meetingDecision,
   simulateChange,
 } from "./signal";
 export {

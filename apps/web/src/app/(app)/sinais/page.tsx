@@ -1,43 +1,53 @@
-import { Conclusion, ListRow, Section } from "../../../components";
-import { EXAMPLE_SIGNAL } from "../../../example-data";
-import { ExampleNotice } from "../example-notice";
-import styles from "../screen.module.css";
+import { ListRow, Section } from "../../../components";
+import { loadSessionSignal } from "../../../server/signal/session-signal";
+import { copomText } from "../today-text";
 import { NO_DATA } from "../no-data";
+import styles from "../screen.module.css";
+import { SignalOpening } from "./signal-opening";
+import { decisionText } from "./signal-text";
 
 export const metadata = { title: "Sinais · Ankyra" };
 
-/** Sinais (`/sinais`): o sinal dos juros, a regra e o que vem pela frente. */
-export default function SignalsPage() {
+/** Sinais (`/sinais`): o sinal dos juros, a regra, a Selic recente e o que vem pela frente. */
+export default async function SignalsPage() {
+  const view = await loadSessionSignal();
   return (
     <>
-      <ExampleNotice />
-      <section className={styles.opening}>
-        <p className={styles.label}>Sinal dos juros</p>
-        <Conclusion
-          lead={EXAMPLE_SIGNAL.conclusion}
-          rest={EXAMPLE_SIGNAL.conclusionRest}
-        />
-        <p className={styles.support}>{EXAMPLE_SIGNAL.reason}</p>
-        <p className={styles.plain}>{EXAMPLE_SIGNAL.simulationLink}</p>
-      </section>
+      <SignalOpening view={view} />
 
       <Section label="A regra">
         <ol className={styles.numbered}>
-          {EXAMPLE_SIGNAL.rule.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
+          <li>
+            Se o Copom sobe a Selic, o bloco Brasil sai da carteira e o valor
+            vai para a Âncora.
+          </li>
+          <li>O bloco fica fora no mês da alta e nos dois meses seguintes.</li>
+          <li>Sem nova alta nesse prazo, ou com um corte, o bloco volta.</li>
         </ol>
       </Section>
 
       <Section label="Selic recente">
-        {EXAMPLE_SIGNAL.recent.map((meeting) => (
-          <ListRow
-            key={meeting.label}
-            label={meeting.label}
-            value={meeting.value}
-          />
-        ))}
-        <ListRow label="Próxima reunião" value={EXAMPLE_SIGNAL.nextMeeting} />
+        {view.recent.length === 0 ? (
+          <p className={styles.support}>
+            Nenhuma reunião anterior no calendário.
+          </p>
+        ) : (
+          view.recent.map(({ meeting, decision }) => (
+            <ListRow
+              key={meeting.end}
+              label={`Reunião de ${copomText({ ...meeting, inProgress: false })}`}
+              value={decisionText(decision)}
+            />
+          ))
+        )}
+        <ListRow
+          label="Próxima reunião"
+          value={
+            view.next === null
+              ? "sem data cadastrada"
+              : copomText({ ...view.next, inProgress: view.nextInProgress })
+          }
+        />
       </Section>
 
       <Section label="O que o mercado espera">
