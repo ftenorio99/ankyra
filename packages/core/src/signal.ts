@@ -5,6 +5,7 @@
  * Nenhuma função confere se a série cobre o fim do mês; esse bloqueio é a
  * RN-23, fora deste módulo.
  */
+import type { CopomMeeting } from "./copom";
 import {
   type CivilDate,
   type Competence,
@@ -220,4 +221,58 @@ export function simulateChange(
     throw new RangeError(`simulação: a meta resultante é negativa (${value})`);
   }
   return [...selicSeries, { date: change.date, value }];
+}
+
+/** Dias depois do fim da reunião em que a nova meta ainda conta como decisão (SPEC-49). */
+const DECISION_WINDOW_DAYS = 7;
+
+/** Data civil somada a `days` dias, só com aritmética UTC (sem relógio). */
+function addCivilDays(date: CivilDate, days: number): CivilDate {
+  const [year, month, day] = date.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return new Date(Date.UTC(year, month - 1, day + days))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * Decisão de uma reunião do Copom, pela série (SPEC-49, RN-04): a primeira
+ * mudança com data em (fim da reunião, fim + 7 dias] é `rise` (alta) ou `cut`
+ * (corte). Sem ela, `hold` (manutenção) com a meta que valia no fim da
+ * reunião. `pending` quando a série não tem dado antes nem depois do fim.
+ */
+export type MeetingDecision =
+  | { kind: "rise" | "cut"; date: CivilDate; changePp: number; value: number }
+  | { kind: "hold"; value: number }
+  | { kind: "pending" };
+
+export function meetingDecision(
+  selicSeries: SelicSeries,
+  meeting: CopomMeeting,
+): MeetingDecision {
+  assertSeries(selicSeries);
+  const end = meeting.end;
+  if (typeof end !== "string" || !isCivilDate(end)) {
+    throw new RangeError(`reunião com data inválida: ${String(end)}`);
+  }
+  const before = selicSeries.filter((point) => point.date <= end).at(-1);
+  const after = selicSeries.filter((point) => point.date > end);
+  if (before === undefined || after.length === 0) return { kind: "pending" };
+
+  const windowEnd = addCivilDays(end, DECISION_WINDOW_DAYS);
+  for (const point of after) {
+    if (point.date > windowEnd) break;
+    if (point.value !== before.value) {
+      return {
+        kind: point.value > before.value ? "rise" : "cut",
+        date: point.date,
+        changePp: roundToHundredths(point.value - before.value),
+        value: point.value,
+      };
+    }
+  }
+  return { kind: "hold", value: before.value };
 }
