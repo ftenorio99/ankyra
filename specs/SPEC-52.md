@@ -1,7 +1,7 @@
 # SPEC-52: adiciona as séries em base 100 e a API de evolução
 
 **Issue:** #52 · **PRD:** F7 (RF-40, RF-41 parcial; item 25 do fatiamento, M5; story 5.1 do épico 5) · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-24
 
 ## Contexto
 A F7 compara a estratégia com a régua: mês da janela de 36 meses (RF-40, RN-18) e gráfico em base 100 com cota teórica, cota real, CDI e LCI 92% (RF-41, RN-16, RN-17). O motor puro já existe em `packages/core/src/tracking.ts` (`simulate`, `base100`, SPEC-18), e os retornos mensais e a meta Selic já estão no banco (`monthly_returns`, `selic_target`, Épico 3). Esta issue entrega a rota `GET /api/evolucao` com a janela e as três séries que não dependem do usuário. A cota real (RN-17) é da #53 e a tela Evolução, da #54.
@@ -161,3 +161,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-24: aprovada.
