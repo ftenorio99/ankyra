@@ -19,8 +19,9 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      // O alvo `make e2e` roda este projeto: fumaça, posições, carteira, plano e fechamento do mês.
-      testMatch: /(smoke|positions|portfolio|plan|month-close)\.spec\.ts$/,
+      // O alvo `make e2e` roda este projeto: fumaça, posições, carteira, plano, fechamento do mês e a tela Hoje.
+      testMatch:
+        /(smoke|positions|portfolio|plan|month-close|today)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

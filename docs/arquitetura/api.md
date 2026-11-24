@@ -153,6 +153,14 @@ Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os 
 - `campos`: `[{ "indice": <posição na lista>, "campo": "code" | "valueCents" | … }]`, sem os valores.
 - `id` fora do formato UUID em `PATCH` e `DELETE` dá 404 `posicao-inexistente`.
 
+### Hoje (`/api/hoje`, SPEC-48)
+
+`GET /api/hoje` não tem corpo nem parâmetros. Devolve os dados da tela Hoje do mês corrente (`alvo`, com `fim` no mês anterior, RN-03), montados por `buildToday` a partir das posições, da série da Selic, das preferências, do fechamento ativo do mês e do calendário do Copom (`config/copom.json`). Só lê: não grava nada. A página `/` usa a mesma montagem por `loadSessionToday`, sem fazer HTTP para a própria rota.
+
+- 200 com `TodayView`: `competence` (`alvo`), `end` (`fim`), `completion` (`{ key, params }`, a chave de RN-25 do núcleo), `blockers` e `warnings` (RN-14, RN-23), `totalCents` (RN-13), `window` (`{ month, of: 36 }`, RN-18, ou `null` antes da janela), `blocks` (os quatro blocos na ordem Âncora, Inflação, Brasil, Mundo, com `currentWeight` e `targetWeight` em fração, ou `null` com total 0), `signal` (`state`: `inside`, `outside` ou `unavailable`, com `lastChange`, `changePp` e `monthsSince`), `selicLastDate`, `nextCopom` (`{ start, end, inProgress }`, ou `null` depois da última reunião cadastrada), `nextRebalancing` (`AAAA-MM`) e `hasPositions`.
+- A rota devolve chaves e números, nunca texto de interface: a frase e os avisos são montados na tela (`today-text.ts`).
+- 401 `nao-autenticado` sem sessão; 503 `banco-indisponivel` quando o banco falha. Toda resposta leva `Cache-Control: no-store`, e o log traz só a classe do erro, nunca valores das posições.
+
 ## Interfaces futuras
 
 CLI, servidor MCP e bot usam estas mesmas rotas com chave de API de escopo limitado (Épico 8). Nenhuma delas calcula regra por conta própria.

@@ -54,10 +54,19 @@ const MONTH_NAMES = [
   "dezembro",
 ];
 
+/** Mês 1 a 12 → "outubro", sem ano. */
+export function monthNameInFull(month: number): string {
+  const name = MONTH_NAMES[month - 1];
+  if (name === undefined) {
+    throw new RangeError(`monthNameInFull: mês inválido (${month})`);
+  }
+  return name;
+}
+
 /** Competência "2026-10" → "outubro de 2026". */
 export function competenceInFull(competence: string): string {
   const [year, month] = competence.split("-");
-  return `${MONTH_NAMES[Number(month) - 1]} de ${year}`;
+  return `${monthNameInFull(Number(month))} de ${year}`;
 }
 
 /** Frase do modo ou, quando difere da regra, o aviso de RN-10 (`warning`). */

@@ -421,6 +421,26 @@ Arquivos: em `apps/web/src`, `server/contracts/plan.ts`, `server/plan/` (`simula
 
 Arquivos: em `apps/web/src`, `server/contracts/month-close.ts`, `server/plan/` (`month-close.ts`, `month-close-repository.ts`, `handlers.ts`, `session-plan.ts`), `app/api/plano/` (`concluir`, `fechamentos`), e `app/(app)/plano/` (`completion-checklist.tsx`, `reopen-month.tsx`, `month-close-view.tsx`, `historico/`). Os textos de interface ficam em `plan-text.ts`.
 
+### Tela Hoje (SPEC-48)
+
+| Português                                | Inglês                             |
+| ---------------------------------------- | ---------------------------------- |
+| tela Hoje                                | `TodayPage` (`app/(app)/page.tsx`) |
+| dados da tela Hoje                       | `TodayView`                        |
+| montagem dos dados da Hoje               | `buildToday`                       |
+| rota da Hoje                             | `GET /api/hoje` / `handleGetToday` |
+| dados da Hoje na sessão                  | `loadSessionToday`                 |
+| há fechamento ativo para alvo            | `hasActiveClose`                   |
+| sinal indisponível (série não cobre fim) | `unavailable` (`TodaySignalState`) |
+| último dado da Selic                     | `selicLastDate`                    |
+| próximo Copom                            | `nextCopom`                        |
+| reunião em andamento                     | `inProgress`                       |
+| próximo rebalanceamento                  | `nextRebalancing`                  |
+| mês da janela                            | `window`                           |
+| peso atual e alvo de um bloco            | `currentWeight` / `targetWeight`   |
+
+Arquivos: em `apps/web/src`, `server/contracts/today.ts`, `server/today/` (`today.ts`, `handlers.ts`, `deps.ts`, `session-today.ts`, `copom-calendar.ts`), `app/api/hoje/route.ts` e `app/(app)/` (`page.tsx`, `today-text.ts`). Os textos da tela ficam em `today-text.ts`; a formatação de `formatBRLShort` e `monthAbbreviation` fica em `lib/format.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

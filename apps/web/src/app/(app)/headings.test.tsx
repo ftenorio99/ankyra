@@ -49,6 +49,35 @@ vi.mock("../../server/plan/session-plan", () => ({
   }),
 }));
 
+// A Hoje monta os dados no servidor com as posições e a Selic da sessão.
+vi.mock("../../server/today/session-today", () => ({
+  loadSessionToday: async () => ({
+    competence: "2026-11",
+    end: "2026-10",
+    completion: { key: "contribution", params: { contributionCents: 500_000 } },
+    blockers: [],
+    warnings: [],
+    totalCents: 47_200_000,
+    window: { month: 1, of: 36 },
+    blocks: [
+      { id: "anchor", currentWeight: 0.381, targetWeight: 0.4 },
+      { id: "inflation", currentWeight: 0.25, targetWeight: 0.2 },
+      { id: "brazil", currentWeight: 0.2, targetWeight: 0.2 },
+      { id: "world", currentWeight: 0.2, targetWeight: 0.2 },
+    ],
+    signal: {
+      state: "inside",
+      lastChange: null,
+      changePp: null,
+      monthsSince: null,
+    },
+    selicLastDate: "2026-10-31",
+    nextCopom: { start: "2026-12-08", end: "2026-12-09", inProgress: false },
+    nextRebalancing: "2026-12",
+    hasPositions: true,
+  }),
+}));
+
 const PAGES = [
   ["Hoje", TodayPage],
   ["Carteira", PortfolioPage],

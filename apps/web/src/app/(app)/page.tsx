@@ -6,70 +6,118 @@ import {
   ListRow,
   Section,
 } from "../../components";
-import {
-  EXAMPLE_BLOCKS,
-  EXAMPLE_PLAN,
-  EXAMPLE_SIGNAL,
-  EXAMPLE_TOTAL_CENTS,
-  EXAMPLE_WINDOW,
-} from "../../example-data";
 import { formatBRL, formatPercent } from "../../lib/format";
-import { ExampleNotice } from "./example-notice";
+import { loadSessionToday } from "../../server/today/session-today";
+import { BLOCK_TEXT } from "./carteira/block-roles";
 import { SignOutButton } from "./sign-out-button";
+import {
+  blocksEmptyText,
+  completionText,
+  copomText,
+  rebalancingText,
+  signalText,
+  warningLines,
+} from "./today-text";
 import styles from "./screen.module.css";
 
 export const metadata = { title: "Hoje · Ankyra" };
 
 /** Hoje (`/`): a frase do mês, o patrimônio, os blocos, o sinal e as datas. */
-export default function TodayPage() {
+export default async function TodayPage() {
+  const view = await loadSessionToday();
+  const completion = completionText(view);
+  const warnings = warningLines(view);
+  const signal = signalText(view.signal, view.end);
+
   return (
     <>
-      <ExampleNotice />
       <section className={styles.opening}>
         <p className={styles.label}>Este mês</p>
-        <Conclusion lead={EXAMPLE_PLAN.conclusion} />
-        <p className={styles.support}>{EXAMPLE_PLAN.support}</p>
-        <ActionLink href="/plano">Ver o plano do mês</ActionLink>
+        <Conclusion lead={completion.headline} />
+        <p className={styles.support}>{completion.support}</p>
+        {warnings.map((warning) => (
+          <div key={warning.text} className={styles.support}>
+            <p>{warning.text}</p>
+            {warning.link ? (
+              <ActionLink href={warning.link.href}>
+                {warning.link.label}
+              </ActionLink>
+            ) : null}
+          </div>
+        ))}
+        {completion.action ? (
+          <ActionLink href={completion.action.href}>
+            {completion.action.label}
+          </ActionLink>
+        ) : null}
       </section>
 
       <Section label="Patrimônio na estratégia">
         <BigNumber
-          value={formatBRL(EXAMPLE_TOTAL_CENTS)}
-          caption={`Mês ${EXAMPLE_WINDOW.month} de ${EXAMPLE_WINDOW.of}`}
+          value={formatBRL(view.totalCents)}
+          caption={
+            view.window
+              ? `Mês ${view.window.month} de ${view.window.of}`
+              : undefined
+          }
         />
         <ActionLink href="/evolucao">Evolução</ActionLink>
       </Section>
 
       <Section label="Blocos">
-        <ul className={styles.blocks}>
-          {EXAMPLE_BLOCKS.map((block) => (
-            <li key={block.id} className={styles.block}>
-              <ListRow
-                label={block.name}
-                value={`${formatPercent(block.currentPercent)} / ${formatPercent(block.targetPercent)}`}
-              />
-              <AllocationBar
-                label={block.name}
-                current={block.currentPercent}
-                target={block.targetPercent}
-              />
-            </li>
-          ))}
-        </ul>
+        {view.blocks === null ? (
+          <p className={styles.support}>{blocksEmptyText(view)}</p>
+        ) : (
+          <>
+            {view.signal.state === "unavailable" ? (
+              <p className={styles.support}>
+                Sinal dos juros indisponível. Os alvos mostrados são os da
+                metodologia, sem a regra dos juros.
+              </p>
+            ) : null}
+            <ul className={styles.blocks}>
+              {view.blocks.map((block) => {
+                const name = BLOCK_TEXT[block.id].name;
+                const current = block.currentWeight * 100;
+                const target = block.targetWeight * 100;
+                return (
+                  <li key={block.id} className={styles.block}>
+                    <ListRow
+                      label={name}
+                      value={`${formatPercent(current)} / ${formatPercent(target)}`}
+                    />
+                    <AllocationBar
+                      label={name}
+                      current={current}
+                      target={target}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
         <ActionLink href="/carteira">Abrir carteira</ActionLink>
       </Section>
 
       <Section label="Sinal dos juros">
-        <p className={styles.statement}>{EXAMPLE_SIGNAL.headline}</p>
-        <p className={styles.support}>{EXAMPLE_SIGNAL.reason}</p>
+        <p className={styles.statement}>{signal.headline}</p>
+        <p className={styles.support}>{signal.reason}</p>
         <ActionLink href="/sinais">Entender o sinal</ActionLink>
       </Section>
 
       <Section label="Datas">
-        <ListRow label="Próximo Copom" value={EXAMPLE_SIGNAL.nextMeeting} />
+        <ListRow
+          label="Próximo Copom"
+          value={
+            view.nextCopom === null
+              ? "sem data cadastrada"
+              : copomText(view.nextCopom)
+          }
+        />
         <ListRow
           label="Próximo rebalanceamento"
-          value={EXAMPLE_PLAN.nextRebalance}
+          value={rebalancingText(view.nextRebalancing)}
         />
       </Section>
 
