@@ -60,6 +60,19 @@ export function formatBRLShort(cents: number): string {
   return typographicMinus(brlWhole.format(cents / 100).replace(/ /g, " "));
 }
 
+/** Variação em pp com duas casas e vírgula: 0.25 → "0,25". */
+export function formatPp(value: number): string {
+  if (!Number.isFinite(value)) {
+    throw new RangeError(`formatPp: esperava um número (recebido ${value})`);
+  }
+  return value.toFixed(2).replace(".", ",");
+}
+
+/** Meta Selic em % ao ano: 14.75 → "14,75%". */
+export function formatSelicRate(value: number): string {
+  return `${formatPp(value)}%`;
+}
+
 /** Mês "3" → "mar", a abreviação de `formatCivilDate`. */
 export function monthAbbreviation(month: number): string {
   const name = MONTHS[month - 1];

@@ -6,6 +6,8 @@ import {
   formatCompetence,
   formatInstantDate,
   formatPercent,
+  formatPp,
+  formatSelicRate,
   monthAbbreviation,
   parseBRL,
 } from "./format";
@@ -117,5 +119,18 @@ describe("parseBRL (CA14)", () => {
     "999.999.999.999,991",
   ])("recusa %j", (text) => {
     expect(parseBRL(text)).toBeNull();
+  });
+});
+
+describe("formatPp e formatSelicRate (SPEC-49)", () => {
+  it("variação em pp com duas casas e vírgula", () => {
+    expect(formatPp(0.25)).toBe("0,25");
+    expect(formatPp(-0.5)).toBe("-0,50");
+    expect(() => formatPp(Number.NaN)).toThrow(RangeError);
+  });
+
+  it("taxa Selic em % com duas casas", () => {
+    expect(formatSelicRate(14.75)).toBe("14,75%");
+    expect(formatSelicRate(14.5)).toBe("14,50%");
   });
 });
