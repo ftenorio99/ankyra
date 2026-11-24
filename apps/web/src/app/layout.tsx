@@ -7,6 +7,7 @@ import "@fontsource/schibsted-grotesk/latin-700.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
+import { readSessionTheme } from "../server/preferences/session-preferences";
 
 export const metadata = {
   title: "Ankyra",
@@ -18,7 +19,11 @@ export default async function RootLayout({
   children: ReactNode;
 }) {
   // O tema sai na própria resposta: o primeiro quadro já vem certo, sem script.
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  // O cookie vale primeiro; sem cookie (outro aparelho), o tema salvo do usuário.
+  const raw = (await cookies()).get(THEME_COOKIE)?.value;
+  const theme =
+    parseTheme(raw) ??
+    (raw === undefined ? await readSessionTheme() : undefined);
   return (
     <html lang="pt-BR" data-theme={theme}>
       <body>{children}</body>
