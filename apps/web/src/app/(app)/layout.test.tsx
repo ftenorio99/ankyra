@@ -14,4 +14,16 @@ describe("casca das telas: nome do app (SPEC-32)", () => {
     );
     expect(screen.getByRole("banner")).toHaveTextContent("Ankyra");
   });
+
+  it("CA10: o nome do app no cabeçalho leva a /perfil", () => {
+    render(
+      <AppLayout>
+        <p>conteúdo</p>
+      </AppLayout>,
+    );
+    expect(screen.getByRole("link", { name: "Ankyra" })).toHaveAttribute(
+      "href",
+      "/perfil",
+    );
+  });
 });

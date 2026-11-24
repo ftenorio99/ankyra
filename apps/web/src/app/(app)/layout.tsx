@@ -13,6 +13,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <div className={styles.header}>
         <Header
           appName="Ankyra"
+          href="/perfil"
           period={formatCompetence(EXAMPLE_COMPETENCE)}
         />
       </div>

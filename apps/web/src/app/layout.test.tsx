@@ -14,6 +14,18 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+// O tema salvo do usuário, só lido quando não há cookie (SPEC-50 CA8).
+const sessionTheme = vi.hoisted(() => ({
+  current: undefined as "light" | "dark" | undefined,
+  calls: 0,
+}));
+vi.mock("../server/preferences/session-preferences", () => ({
+  readSessionTheme: async () => {
+    sessionTheme.calls += 1;
+    return sessionTheme.current;
+  },
+}));
+
 import RootLayout, { metadata } from "./layout";
 
 async function html() {
@@ -44,6 +56,30 @@ describe("layout raiz: tema no servidor (CA9)", () => {
       expect(markup).not.toContain("data-theme");
     },
   );
+});
+
+describe("layout raiz: tema salvo do usuário (SPEC-50 CA8)", () => {
+  beforeEach(() => {
+    cookieValue.current = undefined;
+    sessionTheme.current = undefined;
+    sessionTheme.calls = 0;
+  });
+
+  it("sem cookie e com tema salvo, o primeiro quadro usa o tema do banco", async () => {
+    sessionTheme.current = "dark";
+    expect(await html()).toContain('data-theme="dark"');
+  });
+
+  it("com cookie, o cookie vale e o banco nem é consultado", async () => {
+    cookieValue.current = "light";
+    sessionTheme.current = "dark";
+    expect(await html()).toContain('data-theme="light"');
+    expect(sessionTheme.calls).toBe(0);
+  });
+
+  it("sem cookie e sem sessão (ou com o sistema), não traz o atributo", async () => {
+    expect(await html()).not.toContain("data-theme");
+  });
 });
 
 describe("layout raiz: nome do app (SPEC-32)", () => {

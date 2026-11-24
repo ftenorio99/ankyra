@@ -1,0 +1,47 @@
+/* Formulário de preferências do Perfil (SPEC-50): campos em coluna, toque de 44px. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.label {
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--ink);
+}
+
+.error {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.status {
+  font-size: 13px;
+  color: var(--soft);
+}

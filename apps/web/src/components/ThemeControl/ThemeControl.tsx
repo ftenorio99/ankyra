@@ -4,12 +4,22 @@ import { useState } from "react";
 import { THEME_COOKIE, type Theme } from "../../lib/theme";
 import { Selector } from "../Selector/Selector";
 
-type Choice = Theme | "system";
+export type Choice = Theme | "system";
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-/** Troca o tema na hora e guarda a escolha no cookie `theme`. "Sistema" apaga o cookie. */
-export function ThemeControl({ initial }: { initial?: Theme }) {
+/**
+ * Troca o tema na hora e guarda a escolha no cookie `theme`. "Sistema" apaga o
+ * cookie. `onChange`, quando há, recebe a escolha depois de aplicada (o perfil
+ * grava no banco por ela).
+ */
+export function ThemeControl({
+  initial,
+  onChange,
+}: {
+  initial?: Theme;
+  onChange?: (choice: Choice) => void;
+}) {
   const [choice, setChoice] = useState<Choice>(initial ?? "system");
 
   function apply(next: string) {
@@ -23,6 +33,7 @@ export function ThemeControl({ initial }: { initial?: Theme }) {
       document.cookie = `${THEME_COOKIE}=${value}; path=/; max-age=${ONE_YEAR}; samesite=lax`;
       root.dataset.theme = value;
     }
+    onChange?.(value);
   }
 
   return (
