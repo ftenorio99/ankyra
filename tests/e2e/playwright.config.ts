@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Rodado por `node tests/e2e/run.mjs smoke`, que prepara o banco e o build antes.
+// Rodado por `node tests/e2e/run.mjs smoke critical responsive`, que prepara o banco e o build antes.
 const port = process.env.E2E_PORT ?? "3200";
 const baseURL = `http://localhost:${port}`;
 
@@ -18,10 +18,21 @@ export default defineConfig({
   },
   projects: [
     {
+      // Fumaça, posições, carteira e Perfil.
       name: "smoke",
-      // O alvo `make e2e` roda este projeto: fumaça, posições, carteira, plano, fechamento do mês, o Perfil, a tela Hoje e os Sinais.
-      testMatch:
-        /(smoke|positions|portfolio|plan|month-close|perfil|today|signals)\.spec\.ts$/,
+      testMatch: /(smoke|positions|portfolio|perfil)\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Fluxos críticos (docs/qa/estrategia-de-testes.md) e acessibilidade.
+      name: "critical",
+      testMatch: /(today|plan|month-close|signals|accessibility)\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Sem rolagem horizontal nas seis telas (RNF-07).
+      name: "responsive",
+      testMatch: /responsive\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
   ],

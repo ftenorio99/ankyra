@@ -8,7 +8,7 @@ test:
 	npm test
 
 e2e:
-	npm run e2e:smoke
+	npm run e2e
 
 # Banco local (Postgres do Compose). O volume permanece depois do db-down.
 db-up:

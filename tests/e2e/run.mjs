@@ -1,4 +1,4 @@
-// Executor de ponta a ponta. Uso: `node tests/e2e/run.mjs smoke`.
+// Executor de ponta a ponta. Uso: `node tests/e2e/run.mjs smoke critical responsive` (um ou mais modos, numa só preparação).
 // Sobe um Postgres isolado (ou usa E2E_DATABASE_URL, no CI), recria o banco `ankyra_e2e`,
 // aplica as migrações, constrói o app e roda o Playwright contra `next start`.
 // Nunca toca o banco de desenvolvimento. Sai com código diferente de zero se qualquer passo falhar.
@@ -11,14 +11,15 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(here, "../..");
 const web = resolve(root, "apps/web");
 const compose = ["compose", "-f", resolve(here, "docker-compose.yml")];
-const MODES = ["smoke"];
+const MODES = ["smoke", "critical", "responsive"];
 const E2E_DB = "ankyra_e2e";
 const PORT = process.env.E2E_PORT ?? "3200";
 
-const mode = process.argv[2];
-if (!MODES.includes(mode)) {
+const modes = process.argv.slice(2);
+const unknown = modes.find((mode) => !MODES.includes(mode));
+if (modes.length === 0 || unknown !== undefined) {
   console.error(
-    `Modo desconhecido: ${mode ?? "(nenhum)"}. Modos: ${MODES.join(", ")}.`,
+    `Modo desconhecido: ${unknown ?? "(nenhum)"}. Modos: ${MODES.join(", ")}.`,
   );
   process.exit(2);
 }
@@ -76,13 +77,12 @@ try {
       "test",
       "--config",
       resolve(here, "playwright.config.ts"),
-      "--project",
-      mode,
+      ...modes.flatMap((mode) => ["--project", mode]),
     ],
     { cwd: root, env },
   );
 } catch (error) {
-  console.error(`\nFalha no e2e ${mode}: ${error.message}`);
+  console.error(`\nFalha no e2e ${modes.join(" ")}: ${error.message}`);
   exitCode = 1;
 } finally {
   if (ownDatabase) {
