@@ -77,3 +77,35 @@ test("hoje: sem posições pede o cadastro; com posições, patrimônio, blocos 
     });
   }
 });
+
+test("hoje: sem a Selic cobrindo o fim do mês, mostra Juros desatualizados sem ação e o plano não simula (RN-23, F4)", async ({
+  page,
+}) => {
+  await clearSignInRateLimit();
+  await signIn(page);
+  // Sem `seedSelicToday`: a série não cobre `fim`.
+  await removeSelicToday();
+  const saved = await page.request.put("/api/posicoes", {
+    data: {
+      positions: [
+        { code: "BOVA11", valueCents: 100_000, mapping: "automatic" },
+        { code: "LCI Banco X", valueCents: 300_000, mapping: "automatic" },
+      ],
+    },
+  });
+  expect(saved.ok()).toBe(true);
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Juros desatualizados." }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/O plano volta quando a série da Selic/),
+  ).toBeVisible();
+  await expect(
+    page.locator("main").getByRole("link", { name: /plano|Plano/ }),
+  ).toHaveCount(0);
+
+  await page.goto("/plano");
+  await expect(page.getByLabel("Quanto você vai aplicar?")).toHaveCount(0);
+});
