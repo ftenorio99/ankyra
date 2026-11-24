@@ -475,6 +475,22 @@ Arquivos: no núcleo, `packages/core/src/signal.ts` (`meetingDecision`) e `test/
 
 Arquivos: em `apps/web/src`, `server/contracts/preferences.ts`, `server/preferences/` (`repository.ts`, `handlers.ts`, `deps.ts`, `session-preferences.ts`), `app/api/preferencias/route.ts` e `app/(app)/perfil/` (`page.tsx`, `plan-preferences-form.tsx`, `theme-settings.tsx`, `perfil-text.ts`). Os valores padrão de RN-09 continuam em `server/plan/preferences.ts`.
 
+### Evolução (SPEC-52)
+
+| Português                              | Inglês                                     |
+| -------------------------------------- | ------------------------------------------ |
+| evolução (janela e séries em base 100) | `evolution` / `EvolutionView`              |
+| ponto mensal da série                  | `EvolutionPoint`                           |
+| montar a evolução                      | `buildEvolution`                           |
+| rota de evolução                       | `GET /api/evolucao` / `handleGetEvolution` |
+| ler retornos do intervalo              | `readMonthlyReturns`                       |
+| série com mês faltando no meio         | `IncompleteSeriesError`                    |
+| cota teórica em base 100               | `theoretical`                              |
+| LCI 92% do CDI                         | `lci`                                      |
+| último mês da série                    | `through`                                  |
+
+Arquivos: em `apps/web/src`, `server/evolution/` (`evolution.ts`, `handlers.ts`, `deps.ts`), `server/contracts/evolution.ts`, `server/market-data/monthly-returns.ts` e `app/api/evolucao/route.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
