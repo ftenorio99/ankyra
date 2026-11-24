@@ -441,6 +441,22 @@ Arquivos: em `apps/web/src`, `server/contracts/month-close.ts`, `server/plan/` (
 
 Arquivos: em `apps/web/src`, `server/contracts/today.ts`, `server/today/` (`today.ts`, `handlers.ts`, `deps.ts`, `session-today.ts`, `copom-calendar.ts`), `app/api/hoje/route.ts` e `app/(app)/` (`page.tsx`, `today-text.ts`). Os textos da tela ficam em `today-text.ts`; a formatação de `formatBRLShort` e `monthAbbreviation` fica em `lib/format.ts`.
 
+### Tela Sinais (SPEC-49)
+
+| Português                               | Inglês                                                 |
+| --------------------------------------- | ------------------------------------------------------ |
+| tela Sinais                             | `SignalsPage` (`app/(app)/sinais/page.tsx`)            |
+| vista da tela Sinais                    | `SignalView` / `buildSignalView`                       |
+| dados da Sinais na sessão               | `loadSessionSignal`                                    |
+| abertura do sinal                       | `SignalOpening`                                        |
+| decisão de uma reunião                  | `MeetingDecision` / `meetingDecision`                  |
+| alta, corte, manutenção, aguardando     | `rise`, `cut`, `hold`, `pending`                       |
+| simulação do sinal (e se o Copom subir) | `SignalSimulation`                                     |
+| valor para a Âncora                     | `amountToAnchorCents`                                  |
+| série desatualizada                     | `status: "stale"` (`ready` quando a série cobre `fim`) |
+
+Arquivos: no núcleo, `packages/core/src/signal.ts` (`meetingDecision`) e `test/meeting-decision.test.ts`. Em `apps/web/src`, `server/signal/` (`signal-view.ts`, `session-signal.ts`) e `app/(app)/sinais/` (`page.tsx`, `signal-opening.tsx`, `signal-text.ts`). O calendário do Copom é o de `server/today/copom-calendar.ts`, reusado da SPEC-48.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
