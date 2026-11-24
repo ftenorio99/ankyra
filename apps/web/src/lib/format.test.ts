@@ -1,12 +1,34 @@
 import { describe, expect, it } from "vitest";
 import {
   formatBRL,
+  formatBRLShort,
   formatCivilDate,
   formatCompetence,
   formatInstantDate,
   formatPercent,
+  monthAbbreviation,
   parseBRL,
 } from "./format";
+
+describe("formatBRLShort (RN-25)", () => {
+  it("sem centavos quando o valor é inteiro em reais; com centavos, completo", () => {
+    expect(formatBRLShort(500_000)).toBe("R$ 5.000");
+    expect(formatBRLShort(500_050)).toBe("R$ 5.000,50");
+    expect(formatBRLShort(0)).toBe("R$ 0");
+  });
+
+  it("recusa valor que não é centavos inteiros", () => {
+    expect(() => formatBRLShort(12.5)).toThrow(RangeError);
+  });
+});
+
+describe("monthAbbreviation", () => {
+  it("abrevia o mês de 1 a 12 e recusa o que está fora", () => {
+    expect(monthAbbreviation(3)).toBe("mar");
+    expect(monthAbbreviation(12)).toBe("dez");
+    expect(() => monthAbbreviation(13)).toThrow(RangeError);
+  });
+});
 
 describe("formatBRL", () => {
   it("formata centavos em reais no padrão brasileiro", () => {

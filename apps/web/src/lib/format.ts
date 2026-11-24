@@ -7,6 +7,12 @@ const brl = new Intl.NumberFormat("pt-BR", {
   currency: "BRL",
 });
 // Até uma casa: 38,1% e 40% (sem ",0" em valor inteiro, como em docs/ux).
+const brlWhole = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
 const percent = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 0,
   maximumFractionDigits: 1,
@@ -38,6 +44,29 @@ export function formatBRL(cents: number): string {
   }
   // O Intl separa "R$" do número com espaço sem quebra; o texto da interface usa espaço comum.
   return typographicMinus(brl.format(cents / 100).replace(/ /g, " "));
+}
+
+/**
+ * Centavos → "R$ 5.000" quando é inteiro em reais, e "R$ 5.000,50" com
+ * centavos (RN-25: o aporte da frase da Hoje não arredonda dinheiro).
+ */
+export function formatBRLShort(cents: number): string {
+  if (!Number.isInteger(cents)) {
+    throw new RangeError(
+      `formatBRLShort: esperava centavos inteiros (recebido ${cents})`,
+    );
+  }
+  if (cents % 100 !== 0) return formatBRL(cents);
+  return typographicMinus(brlWhole.format(cents / 100).replace(/ /g, " "));
+}
+
+/** Mês "3" → "mar", a abreviação de `formatCivilDate`. */
+export function monthAbbreviation(month: number): string {
+  const name = MONTHS[month - 1];
+  if (name === undefined) {
+    throw new RangeError(`monthAbbreviation: mês inválido (${month})`);
+  }
+  return name;
 }
 
 /** Percentual (38.1) → "38,1%"; inteiro (40) → "40%". */
