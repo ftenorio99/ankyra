@@ -457,6 +457,24 @@ Arquivos: em `apps/web/src`, `server/contracts/today.ts`, `server/today/` (`toda
 
 Arquivos: no núcleo, `packages/core/src/signal.ts` (`meetingDecision`) e `test/meeting-decision.test.ts`. Em `apps/web/src`, `server/signal/` (`signal-view.ts`, `session-signal.ts`) e `app/(app)/sinais/` (`page.tsx`, `signal-opening.tsx`, `signal-text.ts`). O calendário do Copom é o de `server/today/copom-calendar.ts`, reusado da SPEC-48.
 
+### Perfil e preferências (SPEC-50)
+
+| Português                            | Inglês                                               |
+| ------------------------------------ | ---------------------------------------------------- |
+| tela Perfil                          | `ProfilePage` (`app/(app)/perfil/page.tsx`)          |
+| preferências do usuário              | `PreferencesDto` / `PreferenceRow`                   |
+| atualização parcial das preferências | `patchPreferencesSchema` / `PreferencesPatch`        |
+| ler as preferências                  | `readPreferences` (`createPreferencesRepository`)    |
+| gravar as preferências               | `updatePreferences`                                  |
+| rota de leitura                      | `GET /api/preferencias` / `handleGetPreferences`     |
+| rota de gravação                     | `PATCH /api/preferencias` / `handlePatchPreferences` |
+| preferências da sessão para a tela   | `loadSessionPreferences`                             |
+| tema salvo para o primeiro quadro    | `readSessionTheme`                                   |
+| formulário de aporte e limites       | `PlanPreferencesForm`                                |
+| escolha de tema na tela Perfil       | `ThemeSettings`                                      |
+
+Arquivos: em `apps/web/src`, `server/contracts/preferences.ts`, `server/preferences/` (`repository.ts`, `handlers.ts`, `deps.ts`, `session-preferences.ts`), `app/api/preferencias/route.ts` e `app/(app)/perfil/` (`page.tsx`, `plan-preferences-form.tsx`, `theme-settings.tsx`, `perfil-text.ts`). Os valores padrão de RN-09 continuam em `server/plan/preferences.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
