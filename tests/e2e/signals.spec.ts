@@ -1,7 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
+import { removeFocusSurvey, seedFocusSurvey } from "./helpers/focus";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
-import { removeSelicToday, seedSelicToday } from "./helpers/selic";
+import {
+  removeSelicToday,
+  seedSelicToday,
+  todayCivilDate,
+} from "./helpers/selic";
 
 // --bg dos dois temas (DESIGN.md).
 const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
@@ -18,6 +23,7 @@ async function setTheme(page: Page, value: "dark" | "light") {
 test.afterEach(async ({ page }) => {
   await page.request.put("/api/posicoes", { data: { positions: [] } });
   await removeSelicToday();
+  await removeFocusSurvey();
 });
 
 test("sinais: conclusão real, simulação com o valor em reais e volta ao sinal atual (CA15)", async ({
@@ -71,6 +77,41 @@ test("sinais: conclusão real, simulação com o valor em reais e volta ao sinal
           () => getComputedStyle(document.body).backgroundColor,
         ),
       ).toBe(BACKGROUND[theme]);
+    });
+  }
+});
+
+test("sinais: os dois números do Focus e a data da pesquisa, nos dois temas (SPEC-55 CA7)", async ({
+  page,
+}) => {
+  await clearSignInRateLimit();
+  await signIn(page);
+  await seedFocusSurvey();
+  await page.goto("/sinais");
+
+  const [year, month, day] = todayCivilDate().split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  const months = "jan fev mar abr mai jun jul ago set out nov dez".split(" ");
+  const note = `Pesquisa Focus de ${day} de ${months[month - 1]} ${year}. É só um termômetro.`;
+
+  for (const theme of ["light", "dark"] as const) {
+    await test.step(`tema ${theme}`, async () => {
+      await setTheme(page, theme);
+      expect(
+        await page.evaluate(
+          () => getComputedStyle(document.body).backgroundColor,
+        ),
+      ).toBe(BACKGROUND[theme]);
+      await expect(
+        page.getByText("Selic na próxima reunião").locator(".."),
+      ).toContainText("13,75%");
+      await expect(
+        page.getByText("Selic em cerca de 12 meses").locator(".."),
+      ).toContainText("11,125%");
+      await expect(page.getByText(note)).toBeVisible();
     });
   }
 });

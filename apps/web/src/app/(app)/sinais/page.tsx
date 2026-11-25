@@ -1,10 +1,9 @@
 import { ListRow, Section } from "../../../components";
 import { loadSessionSignal } from "../../../server/signal/session-signal";
 import { copomText } from "../today-text";
-import { NO_DATA } from "../no-data";
 import styles from "../screen.module.css";
 import { SignalOpening } from "./signal-opening";
-import { decisionText } from "./signal-text";
+import { decisionText, focusNoteText, focusRateText } from "./signal-text";
 
 export const metadata = { title: "Sinais · Ankyra" };
 
@@ -51,10 +50,24 @@ export default async function SignalsPage() {
       </Section>
 
       <Section label="O que o mercado espera">
-        <ListRow label="Selic no fim do ano" value={NO_DATA} />
-        <ListRow label="Inflação em 12 meses" value={NO_DATA} />
+        {view.focus !== null && (
+          <>
+            <ListRow
+              label="Selic na próxima reunião"
+              value={focusRateText(view.focus.next.median)}
+            />
+            <ListRow
+              label="Selic em cerca de 12 meses"
+              value={
+                view.focus.eighthAhead === null
+                  ? "sem expectativa do Focus"
+                  : focusRateText(view.focus.eighthAhead.median)
+              }
+            />
+          </>
+        )}
         <p className={styles.note}>
-          É só um termômetro. Os números chegam com os dados do Focus.
+          {focusNoteText(view.focus?.surveyDate ?? null)}
         </p>
       </Section>
     </>
