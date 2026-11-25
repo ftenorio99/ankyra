@@ -305,6 +305,7 @@ describe("POST /api/plano/concluir", () => {
           );
         },
         list: async () => [],
+        listActiveValues: async () => [],
         insert: async () => {
           throw new Error("x");
         },

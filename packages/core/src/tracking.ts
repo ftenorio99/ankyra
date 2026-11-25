@@ -202,3 +202,74 @@ export function base100(
     return value;
   });
 }
+
+/** Valores de um fechamento ativo usados pela cota real (RN-17, RN-24). */
+export interface RealQuotaClose {
+  competence: Competence;
+  /** Inteiro ≥ 0: valor da carteira antes do aporte do mês, em centavos. */
+  valueBeforeCents: number;
+  /** Inteiro ≥ 0: aporte do mês, em centavos. */
+  contributionCents: number;
+}
+
+export interface RealQuotaMonth {
+  month: Competence;
+  /** RN-17: retorno do mês, com o aporte entrando no fim do mês. */
+  monthlyReturn: number;
+  /** Cota real em base 100 no fim do mês. */
+  value: number;
+}
+
+function assertCents(value: unknown, field: string, month: string): void {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new RangeError(`${field} inválido em ${month}: ${String(value)}`);
+  }
+}
+
+/**
+ * RN-17: cota real em base 100 (100 no fim de `start − 1`), de `start` até
+ * `end` no máximo, parando no primeiro mês não calculável. Lista vazia sem
+ * fechamento em `start` ou com `vb(start) = 0`.
+ *
+ * O fechamento de `M` é feito no início de `M`: `vb(M + 1)` é o valor no fim
+ * de `M`, já com o aporte `c(M)`. Por isso
+ * `retorno(M) = (vb(M + 1) − c(M)) / vb(M) − 1`. O encadeamento para no
+ * primeiro mês sem `F(M)` ou `F(M + 1)`, com `vb(M) = 0` ou com fator
+ * `vb(M + 1) − c(M)` negativo.
+ */
+export function realQuota(input: {
+  closes: readonly RealQuotaClose[];
+  start: Competence;
+  end: Competence;
+}): RealQuotaMonth[] {
+  const start = parseCompetence(input.start);
+  const end = parseCompetence(input.end);
+  if (monthsSince(end, start) < 0) {
+    throw new RangeError(`início ${start} depois do fim ${end}`);
+  }
+  const byMonth = new Map<Competence, RealQuotaClose>();
+  for (const close of input.closes) {
+    const month = parseCompetence(close.competence);
+    assertCents(close.valueBeforeCents, "valor antes do aporte", month);
+    assertCents(close.contributionCents, "aporte", month);
+    if (byMonth.has(month)) {
+      throw new RangeError(`dois fechamentos em ${month}`);
+    }
+    byMonth.set(month, close);
+  }
+
+  const months: RealQuotaMonth[] = [];
+  let value = 100;
+  for (let month = start; month <= end; month = addMonths(month, 1)) {
+    const current = byMonth.get(month);
+    const next = byMonth.get(addMonths(month, 1));
+    if (current === undefined || next === undefined) break;
+    if (current.valueBeforeCents === 0) break;
+    const finalValue = next.valueBeforeCents - current.contributionCents;
+    if (finalValue < 0) break;
+    const monthlyReturn = finalValue / current.valueBeforeCents - 1;
+    value *= 1 + monthlyReturn;
+    months.push({ month, monthlyReturn, value });
+  }
+  return months;
+}

@@ -1,5 +1,11 @@
-import type { AssetClass, PlanKind, SignalState } from "@ankyra/core";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import type {
+  AssetClass,
+  Competence,
+  PlanKind,
+  RealQuotaClose,
+  SignalState,
+} from "@ankyra/core";
+import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { monthCloses } from "../../db/schema";
 import type {
@@ -25,6 +31,11 @@ export type MonthCloseRepository = {
   findActive(userId: string, competence: string): Promise<MonthClose | null>;
   /** Ativos e reabertos, do mais novo para o mais antigo. */
   list(userId: string): Promise<MonthClose[]>;
+  /**
+   * Valores dos fechamentos ativos com competência `≥ from`, em ordem de
+   * competência, para a cota real (RN-17).
+   */
+  listActiveValues(userId: string, from: Competence): Promise<RealQuotaClose[]>;
   /** Grava um fechamento novo; lança `MonthCloseConflictError` se já há um ativo. */
   insert(userId: string, values: MonthCloseValues): Promise<MonthClose>;
   /** Marca o ativo como reaberto em `now`; `null` se não há ativo com esse `id`. */
@@ -91,6 +102,24 @@ export function createMonthCloseRepository(db: Database): MonthCloseRepository {
         .where(eq(monthCloses.userId, userId))
         .orderBy(desc(monthCloses.competence), desc(monthCloses.concludedAt));
       return rows.map(toMonthClose);
+    },
+
+    async listActiveValues(userId, from) {
+      return db
+        .select({
+          competence: monthCloses.competence,
+          valueBeforeCents: monthCloses.valueBeforeCents,
+          contributionCents: monthCloses.contributionCents,
+        })
+        .from(monthCloses)
+        .where(
+          and(
+            eq(monthCloses.userId, userId),
+            isNull(monthCloses.reopenedAt),
+            gte(monthCloses.competence, from),
+          ),
+        )
+        .orderBy(asc(monthCloses.competence));
     },
 
     async insert(userId, values) {

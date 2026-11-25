@@ -491,6 +491,19 @@ Arquivos: em `apps/web/src`, `server/contracts/preferences.ts`, `server/preferen
 
 Arquivos: em `apps/web/src`, `server/evolution/` (`evolution.ts`, `handlers.ts`, `deps.ts`), `server/contracts/evolution.ts`, `server/market-data/monthly-returns.ts` e `app/api/evolucao/route.ts`.
 
+### Cota real (SPEC-53)
+
+| Português                                   | Inglês               |
+| ------------------------------------------- | -------------------- |
+| cota real do usuário em base 100 (RN-17)    | `realQuota` / `real` |
+| valores do fechamento usados na cota real   | `RealQuotaClose`     |
+| mês da cota real (retorno e valor)          | `RealQuotaMonth`     |
+| retorno do mês                              | `monthlyReturn`      |
+| ler os fechamentos ativos com seus valores  | `listActiveValues`   |
+| dependência que lê os fechamentos da sessão | `readCloses`         |
+
+Arquivos: `packages/core/src/tracking.ts`; em `apps/web/src`, `server/plan/month-close-repository.ts`, `server/evolution/` (`evolution.ts`, `handlers.ts`, `deps.ts`) e `server/contracts/evolution.ts`.
+
 ### Focus na tela Sinais (SPEC-55)
 
 | Português                                    | Inglês                  |

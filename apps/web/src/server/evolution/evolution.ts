@@ -3,11 +3,13 @@ import {
   type AssetClass,
   type Competence,
   type MonthlyReturns,
+  type RealQuotaClose,
   type SelicSeries,
   addMonths,
   base100,
   loadMethodology,
   monthsSince,
+  realQuota,
   simulate,
   windowEnd,
   windowMonth,
@@ -48,12 +50,14 @@ export const evolutionStart = (): Competence => methodology.trackingStart;
 export const evolutionEnd = (now: Date): Competence => planEnd(now);
 
 /**
- * RN-16 e RN-18: janela e séries em base 100 desde o fechamento do mês anterior
- * ao `tracking_start`. Puro: banco e relógio entram por parâmetro.
+ * RN-16, RN-17 e RN-18: janela e séries em base 100 desde o fechamento do mês
+ * anterior ao `tracking_start`, com a cota real do usuário a partir dos
+ * fechamentos ativos dele. Puro: banco e relógio entram por parâmetro.
  */
 export function buildEvolution(input: {
   rows: ReadonlyArray<EvolutionRow>;
   selicSeries: SelicSeries;
+  closes: readonly RealQuotaClose[];
   now: Date;
 }): EvolutionView {
   const start = methodology.trackingStart;
@@ -92,11 +96,17 @@ export function buildEvolution(input: {
   let through: Competence | null = null;
   for (const month of months) if (isComplete(month)) through = month;
 
+  // RN-17: `vb(start)` é o valor no fim do ponto-base; sem ele, não há cota real.
+  const closes = input.closes.filter((close) => close.competence >= start);
+  const startClose = closes.find((close) => close.competence === start);
+  const hasRealBase =
+    startClose !== undefined && startClose.valueBeforeCents > 0;
   const baseline: EvolutionPoint = {
     month: base,
     theoretical: 100,
     cdi: 100,
     lci: 100,
+    real: hasRealBase ? 100 : null,
   };
   if (through === null) return { window, through, points: [baseline] };
 
@@ -120,6 +130,7 @@ export function buildEvolution(input: {
   const cdis = series.map((month) => byMonth.get(month)!.CDI!);
   const cdi = base100(cdis);
   const lci = base100(cdis, 0.92);
+  const real = realQuota({ closes, start, end: through });
 
   return {
     window,
@@ -131,6 +142,7 @@ export function buildEvolution(input: {
         theoretical: 100 * quotas[i]!.quota,
         cdi: cdi[i]!,
         lci: lci[i]!,
+        real: real[i]?.value ?? null,
       })),
     ],
   };

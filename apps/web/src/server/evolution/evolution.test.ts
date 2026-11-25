@@ -2,6 +2,7 @@ import {
   ASSET_CLASSES,
   type AssetClass,
   type Competence,
+  type RealQuotaClose,
   type SelicSeries,
   loadMethodology,
   simulate,
@@ -19,7 +20,13 @@ const SERIES: SelicSeries = [
   { date: "2026-01-01", value: 14.5 },
   { date: "2026-10-31", value: 14.5 },
 ];
-const BASE = { month: "2026-10", theoretical: 100, cdi: 100, lci: 100 };
+const BASE = {
+  month: "2026-10",
+  theoretical: 100,
+  cdi: 100,
+  lci: 100,
+  real: null,
+};
 
 /** Seis classes de um mês, com o CDI dado e retornos distintos nas demais. */
 function month(
@@ -49,6 +56,7 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows: month("2026-10", 0.01),
       selicSeries: SERIES,
+      closes: [],
       now: at("2026-11-24"),
     });
     expect(view).toEqual({
@@ -62,6 +70,7 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows: month("2026-10", 0.01),
       selicSeries: SERIES,
+      closes: [],
       now: at("2026-12-01"),
     });
     expect(view.window?.month).toBe(2);
@@ -75,6 +84,7 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows,
       selicSeries: SERIES,
+      closes: [],
       now: at("2027-01-10"),
     });
     expect(view.through).toBe("2026-12");
@@ -89,12 +99,14 @@ describe("buildEvolution", () => {
     expect(dec!.cdi).toBeCloseTo(103.02, 9);
     expect(nov!.lci).toBeCloseTo(100.92, 9);
     expect(dec!.lci).toBeCloseTo(102.776928, 9);
+    expect(view.points.map((p) => p.real)).toEqual([null, null, null]);
   });
 
   it("RN-16: a cota teórica é 100 × a cota de simulate", () => {
     const view = buildEvolution({
       rows,
       selicSeries: SERIES,
+      closes: [],
       now: at("2027-01-10"),
     });
     const returns = Object.fromEntries(
@@ -125,6 +137,7 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows: [...month("2026-11", 0.01), ...month("2026-12", 0.02, ["CDI"])],
       selicSeries: SERIES,
+      closes: [],
       now: at("2027-01-10"),
     });
     expect(view.through).toBe("2026-11");
@@ -145,6 +158,7 @@ describe("buildEvolution", () => {
           ...month("2026-12", 0.02),
         ],
         selicSeries: SERIES,
+        closes: [],
         now: at("2027-01-10"),
       });
     expect(run).toThrow(IncompleteSeriesError);
@@ -167,6 +181,7 @@ describe("buildEvolution", () => {
         ...month("2026-12", 0.5),
       ],
       selicSeries: SERIES,
+      closes: [],
       now: at("2026-12-10"),
     });
     expect(view.through).toBe("2026-11");
@@ -184,6 +199,7 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows: all,
       selicSeries: SERIES,
+      closes: [],
       now: at("2029-12-05"),
     });
     expect(view.window?.month).toBe(36);
@@ -195,8 +211,122 @@ describe("buildEvolution", () => {
     const view = buildEvolution({
       rows: month("2026-10", 0.01),
       selicSeries: SERIES,
+      closes: [],
       now: at("2026-10-15"),
     });
     expect(view).toEqual({ window: null, through: null, points: [BASE] });
+  });
+});
+
+/** Fechamento ativo com `vb` e `c` em centavos. */
+const close = (
+  competence: string,
+  valueBeforeCents: number,
+  contributionCents = 0,
+): RealQuotaClose => ({ competence, valueBeforeCents, contributionCents });
+
+const near = (actual: number | null | undefined, expected: number) => {
+  expect(actual).not.toBeNull();
+  expect(Math.abs((actual as number) - expected)).toBeLessThan(1e-9);
+};
+
+describe("buildEvolution com a cota real (SPEC-53)", () => {
+  const rows = [...month("2026-11", 0.01), ...month("2026-12", 0.02)];
+  const closes = [
+    close("2026-11", 10_000_000, 500_000),
+    close("2026-12", 10_605_000, 500_000),
+    close("2027-01", 11_200_000),
+  ];
+
+  it("RN-16, RN-17: real em cada ponto sem mudar theoretical, cdi e lci (CA6)", () => {
+    const input = { rows, selicSeries: SERIES, now: at("2027-01-10") };
+    const view = buildEvolution({ ...input, closes });
+    const without = buildEvolution({ ...input, closes: [] });
+    expect(view.points[0]!.real).toBe(100);
+    near(view.points[1]!.real, 101.05);
+    near(view.points[2]!.real, 101.95520980669495);
+    const others = (points: typeof view.points) =>
+      points.map((p) => [p.month, p.theoretical, p.cdi, p.lci]);
+    expect(others(view.points)).toEqual(others(without.points));
+    expect(view.window).toEqual(without.window);
+    expect(view.through).toBe(without.through);
+  });
+
+  it("RN-16, RN-17: ponto-base 100 só com o fechamento de 2026-11 e vb > 0 (CA7)", () => {
+    const input = { rows, selicSeries: SERIES, now: at("2027-01-10") };
+    expect(
+      buildEvolution({ ...input, closes: [] }).points.map((p) => p.real),
+    ).toEqual([null, null, null]);
+    expect(
+      buildEvolution({
+        ...input,
+        closes: [close("2026-11", 10_000_000, 500_000)],
+      }).points.map((p) => p.real),
+    ).toEqual([100, null, null]);
+    expect(
+      buildEvolution({
+        ...input,
+        closes: [close("2026-11", 0, 500_000), close("2026-12", 500_000)],
+      }).points.map((p) => p.real),
+    ).toEqual([null, null, null]);
+    expect(
+      buildEvolution({
+        ...input,
+        closes: [close("2026-12", 10_605_000), close("2027-01", 11_200_000)],
+      }).points.map((p) => p.real),
+    ).toEqual([null, null, null]);
+  });
+
+  it("RN-16, RN-17: no cenário de hoje, só o ponto-base, com real 100 ou null (CA7)", () => {
+    const input = {
+      rows: month("2026-10", 0.01),
+      selicSeries: SERIES,
+      now: at("2026-11-24"),
+    };
+    const withClose = buildEvolution({
+      ...input,
+      closes: [close("2026-11", 10_000_000, 500_000)],
+    });
+    expect(withClose.through).toBeNull();
+    expect(withClose.points).toEqual([{ ...BASE, real: 100 }]);
+    expect(buildEvolution({ ...input, closes: [] }).points).toEqual([BASE]);
+  });
+
+  it("RN-17: real não cria pontos além de through e ignora fechamentos anteriores a 2026-11 (CA8)", () => {
+    const input = {
+      rows: [...month("2026-11", 0.01), ...month("2026-12", 0.02, ["CDI"])],
+      selicSeries: SERIES,
+      now: at("2027-03-10"),
+    };
+    const later = [...closes, close("2027-02", 11_500_000)];
+    const view = buildEvolution({ ...input, closes: later });
+    expect(view.through).toBe("2026-11");
+    expect(view.points).toHaveLength(2);
+    expect(view.points[0]!.real).toBe(100);
+    near(view.points[1]!.real, 101.05);
+    const withOlder = buildEvolution({
+      ...input,
+      closes: [close("2026-09", 1, 1), close("2026-10", 0, 0), ...later],
+    });
+    expect(withOlder).toEqual(view);
+  });
+
+  it("RN-17: buraco no meio da série dá null dali em diante, sem erro (CA9)", () => {
+    const view = buildEvolution({
+      rows: [
+        ...month("2026-11", 0.01),
+        ...month("2026-12", 0.02),
+        ...month("2027-01", 0.01),
+      ],
+      selicSeries: SERIES,
+      closes: [
+        close("2026-11", 10_000_000, 500_000),
+        close("2027-01", 11_200_000, 500_000),
+        close("2027-02", 11_800_000),
+      ],
+      now: at("2027-02-10"),
+    });
+    expect(view.through).toBe("2027-01");
+    expect(view.points.map((p) => p.real)).toEqual([100, null, null, null]);
   });
 });

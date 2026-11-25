@@ -36,6 +36,21 @@ export function fakeMonthCloseRepository(initial: Stored[] = []) {
             b.concludedAt.localeCompare(a.concludedAt),
         );
     },
+    async listActiveValues(userId, from) {
+      return stored
+        .filter(
+          (item) =>
+            item.userId === userId &&
+            item.close.reopenedAt === null &&
+            item.close.competence >= from,
+        )
+        .map(({ close }) => ({
+          competence: close.competence,
+          valueBeforeCents: close.valueBeforeCents,
+          contributionCents: close.contributionCents,
+        }))
+        .sort((a, b) => a.competence.localeCompare(b.competence));
+    },
     async insert(userId, values: MonthCloseValues) {
       if (await repository.findActive(userId, values.competence)) {
         throw new MonthCloseConflictError();

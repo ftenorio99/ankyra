@@ -79,11 +79,14 @@ export {
 } from "./plan";
 export {
   type MonthlyReturns,
+  type RealQuotaClose,
+  type RealQuotaMonth,
   type Simulation,
   type SimulationInput,
   type SimulationMonth,
   base100,
   irr,
+  realQuota,
   simulate,
 } from "./tracking";
 export {

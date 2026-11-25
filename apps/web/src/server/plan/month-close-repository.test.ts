@@ -133,6 +133,7 @@ describe("fechamentos do mês no banco", () => {
       "findActive",
       "insert",
       "list",
+      "listActiveValues",
       "reopen",
     ]);
   });
@@ -165,5 +166,61 @@ describe("fechamentos do mês no banco", () => {
         LATER,
       ),
     ).toBeNull();
+  });
+
+  it("CA10 e RN-17: listActiveValues devolve só os fechamentos ativos do usuário a partir de from", async () => {
+    const OTHER = "month-close-other-user";
+    // Anterior a `from`: fica de fora.
+    await repository.insert(
+      USER,
+      values({
+        competence: "2026-10",
+        valueBeforeCents: 1,
+        contributionCents: 2,
+      }),
+    );
+    // Reaberto e reconcluído: só o novo entra.
+    const reopened = await repository.insert(
+      USER,
+      values({
+        competence: "2026-11",
+        valueBeforeCents: 9_999,
+        contributionCents: 9,
+      }),
+    );
+    await repository.reopen(USER, reopened.id, LATER);
+    await repository.insert(
+      USER,
+      values({
+        competence: "2026-11",
+        valueBeforeCents: 10_000_000,
+        contributionCents: 500_000,
+        concludedAt: LATER,
+      }),
+    );
+    await repository.insert(
+      USER,
+      values({
+        competence: "2026-12",
+        valueBeforeCents: 10_605_000,
+        contributionCents: 0,
+      }),
+    );
+
+    expect(await repository.listActiveValues(USER, "2026-11")).toEqual([
+      {
+        competence: "2026-11",
+        valueBeforeCents: 10_000_000,
+        contributionCents: 500_000,
+      },
+      {
+        competence: "2026-12",
+        valueBeforeCents: 10_605_000,
+        contributionCents: 0,
+      },
+    ]);
+    // O índice `single_user` aceita um usuário por vez: o filtro de dono é
+    // conferido consultando outro id enquanto os fechamentos de A existem.
+    expect(await repository.listActiveValues(OTHER, "2026-11")).toEqual([]);
   });
 });
