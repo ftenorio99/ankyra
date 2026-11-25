@@ -1,4 +1,4 @@
-import type { Competence, SelicSeries } from "@ankyra/core";
+import type { Competence, RealQuotaClose, SelicSeries } from "@ankyra/core";
 import { NextResponse } from "next/server";
 import {
   type EvolutionRow,
@@ -14,6 +14,8 @@ export type EvolutionDeps = {
   getUserId: () => Promise<string | null>;
   readReturns: (from: Competence, to: Competence) => Promise<EvolutionRow[]>;
   readSeries: () => Promise<SelicSeries>;
+  /** Fechamentos ativos do usuário com competência `≥ from` (RN-17). */
+  readCloses: (userId: string, from: Competence) => Promise<RealQuotaClose[]>;
   now?: () => Date;
   log?: (line: string) => void;
 };
@@ -40,7 +42,7 @@ function errorResponse(code: ErrorCode): Response {
   );
 }
 
-/** `GET /api/evolucao`: janela e séries em base 100. Só lê. */
+/** `GET /api/evolucao`: janela, séries em base 100 e cota real. Só lê. */
 export async function handleGetEvolution(
   deps: EvolutionDeps,
 ): Promise<Response> {
@@ -50,11 +52,12 @@ export async function handleGetEvolution(
     if (userId === null) return errorResponse("nao-autenticado");
 
     const now = (deps.now ?? (() => new Date()))();
-    const [rows, selicSeries] = await Promise.all([
+    const [rows, selicSeries, closes] = await Promise.all([
       deps.readReturns(evolutionStart(), evolutionEnd(now)),
       deps.readSeries(),
+      deps.readCloses(userId, evolutionStart()),
     ]);
-    const view = buildEvolution({ rows, selicSeries, now });
+    const view = buildEvolution({ rows, selicSeries, closes, now });
     return NextResponse.json(view, { status: 200, headers: NO_STORE });
   } catch (error) {
     if (error instanceof IncompleteSeriesError) {

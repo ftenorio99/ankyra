@@ -10,11 +10,14 @@ export type EvolutionPoint = {
   cdi: number;
   /** Base 100 de 92% do CDI (LCI). */
   lci: number;
+  /** Cota real do usuário em base 100 (RN-17); `null` onde não é calculável. */
+  real: number | null;
 };
 
 /**
- * Dados da tela Evolução (`GET /api/evolucao`, SPEC-52): a janela de avaliação
- * e as séries que não dependem do usuário. A cota real é da issue #53.
+ * Dados da tela Evolução (`GET /api/evolucao`, SPEC-52 e SPEC-53): a janela de
+ * avaliação, as séries que não dependem do usuário e a cota real do usuário da
+ * sessão, calculada a partir dos fechamentos ativos dele.
  */
 export type EvolutionView = {
   /** Mês da janela de 36 (RN-18); `null` antes do início da janela. */
