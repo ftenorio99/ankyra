@@ -21,8 +21,28 @@ const MISSING_TEXT = {
     "Faltam retornos mensais desde jan 2012 para calcular com os pesos da sua carteira.",
 } as const;
 
-/** Fração em percentual; o que arredonda para zero não leva sinal. */
+const TWO_DECIMALS = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const WHOLE = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+
+/**
+ * Partes com os pesos atuais: duas casas decimais (42,46%), sem casas quando
+ * o valor é inteiro (102%). O cálculo segue com precisão total; só a tela
+ * arredonda. O que arredonda para zero não leva sinal.
+ */
 function riskPercent(fraction: number): string {
+  const percent = Math.round(fraction * 10000) / 100;
+  if (percent === 0) return "0%";
+  const body = Number.isInteger(percent)
+    ? WHOLE.format(Math.abs(percent))
+    : TWO_DECIMALS.format(Math.abs(percent));
+  return `${percent < 0 ? "−" : ""}${body}%`;
+}
+
+/** Referência da v1: o formato de sempre, com uma casa (6%, 3,7% a.a.). */
+function referencePercent(fraction: number): string {
   const text = formatPercent(fraction * 100);
   return text === formatPercent(-0) ? formatPercent(0) : text;
 }
@@ -32,6 +52,7 @@ export function RiskSection({ risk }: { risk: PortfolioRisk }) {
   const current = risk.kind === "current";
   const { shares, volatility } = current ? risk.breakdown : REFERENCE_RISK_V1;
   const concentrated = riskConcentration(shares);
+  const percent = current ? riskPercent : referencePercent;
 
   return (
     <Section label="De onde vem o risco">
@@ -41,7 +62,7 @@ export function RiskSection({ risk }: { risk: PortfolioRisk }) {
           : "Com os pesos-alvo, de onde vem a oscilação da carteira."}
       </p>
       {RISK_ROWS.map(({ group, label }) => {
-        const text = riskPercent(shares[group]);
+        const text = percent(shares[group]);
         // A parte pode ser negativa ou passar de 100%; a barra, não.
         const width = Math.min(Math.max(shares[group] * 100, 0), 100);
         return (
@@ -59,7 +80,7 @@ export function RiskSection({ risk }: { risk: PortfolioRisk }) {
       })}
       <ListRow
         label="Volatilidade estimada"
-        value={`${riskPercent(volatility)} a.a.`}
+        value={`${percent(volatility)} a.a.`}
       />
       {risk.kind === "current" ? (
         <p className={styles.note}>

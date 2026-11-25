@@ -265,10 +265,10 @@ describe("Carteira: risco com os pesos atuais (CA9, RN-19)", () => {
         "Com os pesos atuais da sua carteira, de onde vem a oscilação.",
       ),
     ).toBeInTheDocument();
-    expect(bar("Âncora e Inflação", "2,2%")).toBeInTheDocument();
+    expect(bar("Âncora e Inflação", "2,20%")).toBeInTheDocument();
     expect(bar("Brasil", "60%")).toBeInTheDocument();
-    expect(bar("Mundo", "37,8%")).toBeInTheDocument();
-    expect(screen.getByText("5,3% a.a.")).toBeInTheDocument();
+    expect(bar("Mundo", "37,80%")).toBeInTheDocument();
+    expect(screen.getByText("5,30% a.a.")).toBeInTheDocument();
     expect(
       screen.getByText(
         "Calculado com os pesos atuais e os retornos mensais de jan 2012 a out 2026.",
@@ -316,11 +316,11 @@ describe("Carteira: formato das partes (CA11, RN-19)", () => {
   const width = (element: HTMLElement) =>
     (element.firstElementChild as HTMLElement).style.width;
 
-  it("RN-19: o que arredonda para zero mostra 0%, sem sinal", async () => {
+  it("RN-19: o que arredonda para 0,00 mostra 0%, sem sinal", async () => {
     fakeRisk = currentRisk({
-      anchorInflation: -0.0001,
-      brazil: 0.0004,
-      world: 0.9997,
+      anchorInflation: -0.00004,
+      brazil: 0.00004,
+      world: 0.99996,
     });
     render(await PortfolioPage());
     expect(bar("Âncora e Inflação", "0%")).toBeInTheDocument();
@@ -335,21 +335,43 @@ describe("Carteira: formato das partes (CA11, RN-19)", () => {
       world: 1.02,
     });
     render(await PortfolioPage());
-    expect(width(bar("Âncora e Inflação", "−1,3%"))).toBe("0%");
+    expect(width(bar("Âncora e Inflação", "−1,30%"))).toBe("0%");
     expect(width(bar("Mundo", "102%"))).toBe("100%");
-    expect(screen.getByText("−1,3%")).toBeInTheDocument();
+    expect(screen.getByText("−1,30%")).toBeInTheDocument();
+  });
+
+  it("RN-19: as partes com os pesos-alvo, com duas casas, somam entre 99,99% e 100,01%", async () => {
+    fakeRisk = currentRisk({
+      anchorInflation: 0.05619,
+      brazil: 0.42456,
+      world: 0.51925,
+    });
+    render(await PortfolioPage());
+    const shares = ["Âncora e Inflação", "Brasil", "Mundo"].map((label) => {
+      const img = screen.getByRole("img", {
+        name: new RegExp(`^${label}: `),
+      });
+      const match = /: (.+) do risco$/.exec(
+        img.getAttribute("aria-label") ?? "",
+      );
+      const text = match?.[1] ?? "";
+      return Number(text.replace("%", "").replace(",", "."));
+    });
+    const sum = shares.reduce((total, share) => total + share, 0);
+    expect(sum).toBeGreaterThanOrEqual(99.99);
+    expect(sum).toBeLessThanOrEqual(100.01);
   });
 });
 
 describe("Carteira: aviso de 70% com os pesos atuais (CA12, RN-19)", () => {
-  it("RN-19: Brasil com 70,04% avisa, mesmo mostrando 70%", async () => {
+  it("RN-19: Brasil com 70,04% avisa, e a linha mostra 70,04%", async () => {
     fakeRisk = currentRisk({
       anchorInflation: 0.1,
       brazil: 0.7004,
       world: 0.1996,
     });
     render(await PortfolioPage());
-    expect(bar("Brasil", "70%")).toBeInTheDocument();
+    expect(bar("Brasil", "70,04%")).toBeInTheDocument();
     expect(screen.getByText(CONCENTRATION)).toBeInTheDocument();
   });
 
