@@ -1,7 +1,7 @@
 # SPEC-56: adiciona a estimativa de imposto nas vendas
 
 **Issue:** #56 · **PRD:** F9 (RF-23, RN-15; item 29 do fatiamento, M5) · **Fonte do escopo:** `docs/stories/5.5.estimativa-de-imposto-nas-vendas.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-25
 
 ## Contexto
 A RN-15 pede que o app mostre, só como informação, o imposto estimado das vendas que o plano sugere: 15% sobre o ganho na venda de ETF, LCI e LCA isentas, e os demais títulos sem estimativa. A simulação do plano (SPEC-43/47, `apps/web/src/server/plan/simulation.ts`) já devolve `estimatedTaxCents: null` à espera desta issue. As ordens são por classe e uma classe pode ter várias posições; pela resposta do usuário na triagem (opção A), a venda de uma classe é dividida entre as posições dela na proporção do valor. O preço atual, que a RN-15 usa, sai de `valor ÷ quantidade`, e a quantidade passa a ser informada no editor de posições (a coluna `quantity` já existe, sem uso).
@@ -160,3 +160,4 @@ nenhum
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-25: aprovada.
