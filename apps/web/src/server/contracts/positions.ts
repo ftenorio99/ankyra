@@ -15,6 +15,8 @@ import { z } from "zod";
 /** Maior valor aceito: R$ 999.999.999.999,99. */
 export const MAX_POSITION_CENTS = 99_999_999_999_999;
 export const MAX_POSITIONS = 200;
+/** Maior quantidade de cotas aceita (inteiro). */
+export const MAX_QUANTITY = 1_000_000_000_000;
 export const POSITION_ORIGINS = ["manual", "csv", "open_finance"] as const;
 export type PositionOrigin = (typeof POSITION_ORIGINS)[number];
 
@@ -24,6 +26,7 @@ export const POSITION_MESSAGES = {
   descriptionTooLong: "Descrição com mais de 120 caracteres.",
   valueInvalid: "Valor inválido. Use números, com vírgula para os centavos.",
   averagePriceInvalid: "Preço médio inválido. Use números maiores que zero.",
+  quantityInvalid: "Quantidade inválida. Use um número inteiro maior que zero.",
   duplicateCode: "Código repetido na lista.",
 } as const;
 
@@ -39,6 +42,13 @@ const averagePriceCentsSchema = centsSchema(
   POSITION_MESSAGES.averagePriceInvalid,
   1,
 ).nullable();
+
+const quantitySchema = z
+  .number({ error: POSITION_MESSAGES.quantityInvalid })
+  .int({ error: POSITION_MESSAGES.quantityInvalid })
+  .min(1, { error: POSITION_MESSAGES.quantityInvalid })
+  .max(MAX_QUANTITY, { error: POSITION_MESSAGES.quantityInvalid })
+  .nullable();
 
 const assetClassSchema = z.enum(ASSET_CLASSES as unknown as [AssetClass]);
 
@@ -56,6 +66,7 @@ const basePositionSchema = z.object({
     .optional(),
   valueCents: valueCentsSchema,
   averagePriceCents: averagePriceCentsSchema.optional(),
+  quantity: quantitySchema.optional(),
 });
 
 /** Uma posição no `PUT`: os dados e a escolha de classe (RN-13). */
@@ -74,11 +85,12 @@ export const putPositionsSchema = z.object({
   positions: z.array(positionInputSchema).max(MAX_POSITIONS),
 });
 
-/** `PATCH`: ao menos um entre valor, preço médio e escolha de classe. */
+/** `PATCH`: ao menos um entre valor, preço médio, quantidade e escolha de classe. */
 export const positionPatchSchema = z
   .object({
     valueCents: valueCentsSchema.optional(),
     averagePriceCents: averagePriceCentsSchema.optional(),
+    quantity: quantitySchema.optional(),
     mapping: z.enum(["automatic", "manual"]).optional(),
     assetClass: assetClassSchema.nullable().optional(),
   })
@@ -86,6 +98,7 @@ export const positionPatchSchema = z
     if (
       patch.valueCents === undefined &&
       patch.averagePriceCents === undefined &&
+      patch.quantity === undefined &&
       patch.mapping === undefined
     ) {
       context.addIssue({
@@ -114,6 +127,7 @@ export const positionPatchSchema = z
     ...(patch.averagePriceCents !== undefined && {
       averagePriceCents: patch.averagePriceCents,
     }),
+    ...(patch.quantity !== undefined && { quantity: patch.quantity }),
     ...(patch.mapping !== undefined && {
       choice:
         patch.mapping === "manual"
@@ -125,6 +139,7 @@ export const positionPatchSchema = z
 export type PositionPatch = {
   valueCents?: number;
   averagePriceCents?: number | null;
+  quantity?: number | null;
   choice?: MappingChoice;
 };
 
@@ -137,6 +152,7 @@ export type PositionDto = {
   mapping: PositionMapping;
   valueCents: number;
   averagePriceCents: number | null;
+  quantity: number | null;
   origin: PositionOrigin;
   updatedAt: string;
 };

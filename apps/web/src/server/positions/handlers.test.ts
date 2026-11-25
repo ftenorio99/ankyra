@@ -28,6 +28,7 @@ function row(overrides: Partial<PositionRow> & { userId?: string }) {
     mapping: "automatic" as const,
     valueCents: 100_000,
     averagePriceCents: null,
+    quantity: null,
     origin: "manual" as const,
     updatedAt: BEFORE,
     ...overrides,
@@ -105,6 +106,7 @@ describe("GET /api/posicoes (CA5)", () => {
       mapping: "automatic",
       valueCents: 100_000,
       averagePriceCents: null,
+      quantity: null,
       origin: "manual",
       updatedAt: BEFORE.toISOString(),
     });
@@ -492,6 +494,7 @@ describe("PATCH /api/posicoes/:id (CA11)", () => {
       ((await response.json()) as { position: unknown }).position,
     ).toMatchObject({
       averagePriceCents: null,
+      quantity: null,
       valueCents: 7_000,
     });
   });
@@ -734,4 +737,86 @@ describe("erros comuns (CA13)", () => {
     }
     expect(lines).toEqual([]);
   });
+});
+
+describe("quantidade nas posições (CA12)", () => {
+  type PositionBody = { position: { quantity: unknown } };
+  type ErrorBody = {
+    erro: { codigo: string; campos: Array<{ campo: string }> };
+  };
+  const item = { code: "BOVA11", valueCents: 1, mapping: "automatic" };
+  const INVALID = [0, 1.5, -1, "10", 1_000_000_000_001];
+
+  it("PUT grava e devolve quantity, inclusive no limite da faixa", async () => {
+    const { deps, rows } = setup([]);
+    const response = await handleReplacePositions(
+      put({ positions: [{ ...item, quantity: 1_000_000_000_000 }] }),
+      deps,
+    );
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as Body).positions[0]?.quantity).toBe(
+      1_000_000_000_000,
+    );
+    expect(rows()[0]?.quantity).toBe(1_000_000_000_000);
+  });
+
+  it("PUT sem quantity grava null", async () => {
+    const { deps, rows } = setup([row({ quantity: 10 })]);
+    await handleReplacePositions(
+      put({ positions: [{ ...item, id: ID_BOVA }] }),
+      deps,
+    );
+    expect(rows()[0]?.quantity).toBeNull();
+  });
+
+  it("PATCH só com quantity é aceito, inclusive null", async () => {
+    const { deps } = setup([row({})]);
+    for (const quantity of [25, null]) {
+      const response = await handlePatchPosition(
+        patch({ quantity }),
+        ID_BOVA,
+        deps,
+      );
+      expect(response.status).toBe(200);
+      expect(((await response.json()) as PositionBody).position.quantity).toBe(
+        quantity,
+      );
+    }
+  });
+
+  it.each(INVALID)(
+    "PUT com quantity %s responde 422 no campo, sem gravar nem repetir o valor",
+    async (quantity) => {
+      const { deps, calls } = setup();
+      const response = await handleReplacePositions(
+        put({ positions: [{ ...item, quantity }] }),
+        deps,
+      );
+      expect(response.status).toBe(422);
+      const body = (await response.json()) as ErrorBody;
+      expect(body.erro.campos).toEqual([{ indice: 0, campo: "quantity" }]);
+      expect(Object.keys(body.erro.campos[0]!)).toEqual(["indice", "campo"]);
+      expect(JSON.stringify(body)).not.toContain("1000000000001");
+      expect(calls).not.toContain("replace");
+    },
+  );
+
+  it.each(INVALID)(
+    "PATCH com quantity %s responde 422 no campo, sem gravar",
+    async (quantity) => {
+      const { deps, calls } = setup();
+      const response = await handlePatchPosition(
+        patch({ quantity }),
+        ID_BOVA,
+        deps,
+      );
+      expect(response.status).toBe(422);
+      const text = await response.text();
+      expect((JSON.parse(text) as ErrorBody).erro.campos).toEqual([
+        { indice: 0, campo: "quantity" },
+      ]);
+      expect(text).not.toContain("1000000000001");
+      expect(calls).not.toContain("update");
+    },
+  );
 });

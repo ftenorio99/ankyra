@@ -13,6 +13,7 @@ export type PositionRow = {
   mapping: PositionMapping;
   valueCents: number;
   averagePriceCents: number | null;
+  quantity: number | null;
   origin: PositionOrigin;
   updatedAt: Date;
 };
@@ -25,6 +26,7 @@ export type PositionValues = {
   mapping: PositionMapping;
   valueCents: number;
   averagePriceCents: number | null;
+  quantity: number | null;
 };
 
 export type ReplaceItem = PositionValues & { id?: string };
@@ -32,7 +34,7 @@ export type ReplaceItem = PositionValues & { id?: string };
 export type PositionUpdate = Partial<
   Pick<
     PositionValues,
-    "assetClass" | "mapping" | "valueCents" | "averagePriceCents"
+    "assetClass" | "mapping" | "valueCents" | "averagePriceCents" | "quantity"
   >
 >;
 
@@ -71,15 +73,30 @@ const columns = {
   mapping: positions.mapping,
   valueCents: positions.valueCents,
   averagePriceCents: positions.averagePriceCents,
+  quantity: positions.quantity,
   origin: positions.origin,
   updatedAt: positions.updatedAt,
 };
 
 // As listas de classe, mapeamento e origem são garantidas pelos CHECKs e pelo
-// contrato na gravação; a leitura só ajusta o tipo.
-const toRow = (row: {
-  [K in keyof typeof columns]: unknown;
-}): PositionRow => row as PositionRow;
+// contrato na gravação; a leitura só ajusta o tipo. A quantidade é `numeric`,
+// que o driver devolve como texto; a faixa (inteiro) é garantida pelo contrato.
+const toRow = (row: { [K in keyof typeof columns]: unknown }): PositionRow =>
+  ({
+    ...row,
+    quantity: row.quantity === null ? null : Number(row.quantity),
+  }) as PositionRow;
+
+/** Quantidade como a coluna `numeric` a recebe; ausente continua ausente. */
+function toColumns<T extends { quantity?: number | null }>(values: T) {
+  const { quantity, ...rest } = values;
+  return {
+    ...rest,
+    ...(quantity !== undefined && {
+      quantity: quantity === null ? null : String(quantity),
+    }),
+  };
+}
 
 type Executor = Pick<Database, "select">;
 
@@ -147,12 +164,17 @@ export async function replacePositions(
       if (id === undefined) continue;
       await tx
         .update(positions)
-        .set({ ...values, updatedAt: now })
+        .set({ ...toColumns(values), updatedAt: now })
         .where(and(eq(positions.userId, userId), eq(positions.id, id)));
     }
     const inserts = items
       .filter((item) => item.id === undefined)
-      .map((item) => ({ ...item, userId, origin: "manual", updatedAt: now }));
+      .map((item) => ({
+        ...toColumns(item),
+        userId,
+        origin: "manual",
+        updatedAt: now,
+      }));
     if (inserts.length > 0) await tx.insert(positions).values(inserts);
     return selectPositions(tx, userId);
   });
@@ -168,7 +190,7 @@ export async function updatePosition(
 ): Promise<PositionRow | null> {
   const [row] = await db
     .update(positions)
-    .set({ ...values, updatedAt: now })
+    .set({ ...toColumns(values), updatedAt: now })
     .where(and(eq(positions.userId, userId), eq(positions.id, id)))
     .returning(columns);
   return row ? toRow(row) : null;

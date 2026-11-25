@@ -77,6 +77,7 @@ async function seed(series: keyof typeof SERIES) {
       mapping: "automatic" as const,
       valueCents,
       averagePriceCents: null,
+      quantity: null,
     })),
     NOW,
   );
