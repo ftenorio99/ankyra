@@ -113,7 +113,7 @@ test("risco: com retornos gravados, a divisão usa os pesos atuais (CA14, RN-19)
             "Com os pesos atuais da sua carteira, de onde vem a oscilação.",
           ),
         ).toBeVisible();
-        await expectRisk(page, ["2,2%", "97,8%", "0%"], "5,3% a.a.");
+        await expectRisk(page, ["2,24%", "97,76%", "0%"], "5,35% a.a.");
         await expect(page.getByText(/mais de 70% do risco/)).toBeVisible();
       });
     }

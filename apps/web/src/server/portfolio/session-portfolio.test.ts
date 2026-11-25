@@ -98,6 +98,7 @@ function position(
     assetClass,
     mapping: "manual",
     valueCents,
+    quantity: null,
     averagePriceCents: null,
     origin: "manual",
     updatedAt: "2026-11-10T15:00:00.000Z",

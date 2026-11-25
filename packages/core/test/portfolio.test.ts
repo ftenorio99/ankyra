@@ -327,16 +327,12 @@ describe("riskCovariance: janela (RN-19)", () => {
 });
 
 describe("riskBreakdown (RN-19)", () => {
-  it("RN-19: reproduz a referência com os pesos-alvo da v1", () => {
+  it("RN-19: o cálculo com os pesos-alvo da v1 bate com a conta independente (CA1)", () => {
     const { shares, volatility } = referenceBreakdown(INSIDE);
-    expect(Math.abs(shares.anchorInflation - 0.0562)).toBeLessThan(0.0005);
-    expect(Math.abs(shares.brazil - 0.4246)).toBeLessThan(0.0005);
-    expect(Math.abs(shares.world - 0.5192)).toBeLessThan(0.0005);
-    expect(Math.abs(volatility - 0.0369)).toBeLessThan(0.0005);
-    expect(Math.round(shares.anchorInflation * 100)).toBe(6);
-    expect(Math.round(shares.brazil * 100)).toBe(43);
-    expect(Math.round(shares.world * 100)).toBe(52);
-    expect(Math.round(volatility * 1000)).toBe(37);
+    expect(Math.abs(shares.anchorInflation - 0.05619)).toBeLessThan(0.00005);
+    expect(Math.abs(shares.brazil - 0.42456)).toBeLessThan(0.00005);
+    expect(Math.abs(shares.world - 0.51925)).toBeLessThan(0.00005);
+    expect(Math.abs(volatility - 0.03695)).toBeLessThan(0.00005);
   });
 
   it.each([
