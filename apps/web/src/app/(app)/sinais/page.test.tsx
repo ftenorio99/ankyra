@@ -25,6 +25,10 @@ const READY = {
     next: { meeting: "R8/2026", median: "13.7500" },
     eighthAhead: { meeting: "R7/2027", median: "11.1250" },
   },
+  thermometer: {
+    usdBrl: { competence: "2026-10", value: "5.4350" },
+    ipca12m: { competence: "2026-09", value: "4.5800" },
+  },
   state: {
     state: "inside",
     lastChange: "2026-09-17",
@@ -161,5 +165,79 @@ describe("Sinais: Focus (SPEC-55)", () => {
   it("CA5: com a série da Selic desatualizada, a seção continua com os números", async () => {
     await renderWith(STALE);
     expect(row("Selic na próxima reunião")).toHaveTextContent("13,75%");
+  });
+});
+
+describe("Sinais: câmbio e inflação (SPEC-58)", () => {
+  const NO_THERMOMETER = { usdBrl: null, ipca12m: null };
+
+  it("CA10: a seção vem depois de 'O que o mercado espera', com os valores, o mês de cada um e a frase de contexto", async () => {
+    await renderWith(READY);
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    const focusAt = headings.indexOf("O que o mercado espera");
+    expect(focusAt).toBeGreaterThanOrEqual(0);
+    expect(headings[focusAt + 1]).toBe("Câmbio e inflação");
+
+    const usd = row("Dólar, PTAX de fim de mês");
+    expect(usd).toHaveTextContent("R$ 5,44");
+    expect(usd).toHaveTextContent("Dado de outubro de 2026.");
+    const ipca = row("IPCA em 12 meses");
+    expect(ipca).toHaveTextContent("4,58%");
+    expect(ipca).toHaveTextContent("Dado de setembro de 2026.");
+    expect(
+      screen.getByText(
+        "Câmbio e inflação são só contexto. Não mudam a carteira.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("CA11: sem nenhum indicador, as duas linhas dizem 'sem dado gravado' e o resto da tela não muda", async () => {
+    await renderWith({ ...READY, thermometer: NO_THERMOMETER });
+    expect(row("Dólar, PTAX de fim de mês")).toHaveTextContent(
+      /^Dólar, PTAX de fim de mêssem dado gravado$/,
+    );
+    expect(row("IPCA em 12 meses")).toHaveTextContent(
+      /^IPCA em 12 mesessem dado gravado$/,
+    );
+    expect(screen.queryByText(/^Dado de /)).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Nada a fazer. O bloco Brasil fica.",
+    );
+    expect(
+      screen.getByText(
+        "Câmbio e inflação são só contexto. Não mudam a carteira.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("CA11: com só o IPCA gravado, só a linha do dólar diz 'sem dado gravado'", async () => {
+    await renderWith({
+      ...READY,
+      thermometer: {
+        usdBrl: null,
+        ipca12m: { competence: "2026-09", value: "-0.2500" },
+      },
+    });
+    expect(row("Dólar, PTAX de fim de mês")).toHaveTextContent(
+      "sem dado gravado",
+    );
+    const ipca = row("IPCA em 12 meses");
+    expect(ipca).toHaveTextContent("−0,25%");
+    expect(ipca).not.toHaveTextContent("sem dado gravado");
+  });
+
+  it("CA12: dado antigo continua visível com o mês dele", async () => {
+    await renderWith({
+      ...READY,
+      thermometer: {
+        usdBrl: { competence: "2026-10", value: "5.4350" },
+        ipca12m: { competence: "2025-03", value: "5.4800" },
+      },
+    });
+    const ipca = row("IPCA em 12 meses");
+    expect(ipca).toHaveTextContent("5,48%");
+    expect(ipca).toHaveTextContent("Dado de março de 2025.");
   });
 });
