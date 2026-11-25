@@ -1,7 +1,7 @@
 # SPEC-53: adiciona o valor mensal da carteira e a cota real
 
 **Issue:** #53 · **PRD:** F7 (RF-41 parcial, a parte da cota real; item 26 do fatiamento, M5) · **Fonte do escopo:** `docs/stories/5.2.valor-mensal-da-carteira-e-cota-real.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-25
 
 ## Contexto
 A F7 mostra, em base 100, a cota teórica, a cota real do usuário, o CDI e a LCI 92% (RF-41, RN-16, RN-17). A #52 (SPEC-52) entregou `GET /api/evolucao` com a janela e as três séries que não dependem do usuário. Esta issue acrescenta a cota real (RN-17), calculada a partir dos fechamentos mensais ativos do usuário (`month_closes`, RN-24), sem tabela nova nem migração (opção A, respondida na issue). A tela é da #54.
@@ -183,3 +183,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-25: aprovada (label `spec-aprovada`).
