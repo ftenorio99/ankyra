@@ -491,6 +491,19 @@ Arquivos: em `apps/web/src`, `server/contracts/preferences.ts`, `server/preferen
 
 Arquivos: em `apps/web/src`, `server/evolution/` (`evolution.ts`, `handlers.ts`, `deps.ts`), `server/contracts/evolution.ts`, `server/market-data/monthly-returns.ts` e `app/api/evolucao/route.ts`.
 
+### Focus na tela Sinais (SPEC-55)
+
+| Português                                    | Inglês                  |
+| -------------------------------------------- | ----------------------- |
+| reuniões da pesquisa mais recente gravada    | `readLatestFocusSurvey` |
+| expectativa sem as reuniões já encerradas    | `upcomingFocusOutlook`  |
+| expectativa do Focus na vista de Sinais      | `focus` (`SignalView`)  |
+| reuniões da pesquisa que entram na vista     | `focusSurvey`           |
+| mediana em percentual                        | `focusRateText`         |
+| frase do Focus (pesquisa e data, ou a falta) | `focusNoteText`         |
+
+Arquivos: em `apps/web/src`, `server/signal/focus-outlook.ts`, `server/market-data/focus-selic.ts` e `app/(app)/sinais/`. No e2e, `tests/e2e/helpers/focus.ts` (`seedFocusSurvey`, `removeFocusSurvey`).
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

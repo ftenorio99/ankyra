@@ -20,6 +20,11 @@ const READY = {
   ],
   next: { start: "2026-12-08", end: "2026-12-09" },
   nextInProgress: false,
+  focus: {
+    surveyDate: "2026-11-20",
+    next: { meeting: "R8/2026", median: "13.7500" },
+    eighthAhead: { meeting: "R7/2027", median: "11.1250" },
+  },
   state: {
     state: "inside",
     lastChange: "2026-09-17",
@@ -42,6 +47,20 @@ const READY = {
 async function renderWith(view: unknown) {
   session.view = view;
   render(await SignalsPage());
+}
+
+const STALE = {
+  ...READY,
+  status: "stale",
+  state: undefined,
+  previousState: undefined,
+  changeAfterClose: undefined,
+  simulation: undefined,
+};
+
+/** Valor da linha com o rótulo dado, no texto da própria linha. */
+function row(label: string) {
+  return screen.getByText(label).parentElement;
 }
 
 describe("Sinais (SPEC-49, CA4, CA14)", () => {
@@ -68,14 +87,7 @@ describe("Sinais (SPEC-49, CA4, CA14)", () => {
   });
 
   it("CA4: série desatualizada troca a abertura pela frase de juros, sem simulação, e mantém as outras seções", async () => {
-    await renderWith({
-      ...READY,
-      status: "stale",
-      state: undefined,
-      previousState: undefined,
-      changeAfterClose: undefined,
-      simulation: undefined,
-    });
+    await renderWith(STALE);
     expect(
       screen.getByText(
         "Os juros estão desatualizados. O sinal volta quando a série da Selic cobrir outubro de 2026.",
@@ -106,5 +118,48 @@ describe("Sinais (SPEC-49, CA4, CA14)", () => {
     expect(
       screen.getByText("Nenhuma reunião anterior no calendário."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Sinais: Focus (SPEC-55)", () => {
+  it("CA1: mostra a Selic na próxima reunião e em cerca de 12 meses, no lugar das linhas antigas", async () => {
+    await renderWith(READY);
+    expect(row("Selic na próxima reunião")).toHaveTextContent("13,75%");
+    expect(row("Selic em cerca de 12 meses")).toHaveTextContent("11,125%");
+    expect(screen.queryByText("Selic no fim do ano")).toBeNull();
+    expect(screen.queryByText("Inflação em 12 meses")).toBeNull();
+  });
+
+  it("CA2: a data da pesquisa aparece com o nome do Focus, sem a frase antiga", async () => {
+    await renderWith(READY);
+    expect(
+      screen.getByText("Pesquisa Focus de 20 de nov 2026. É só um termômetro."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Os números chegam/)).toBeNull();
+  });
+
+  it("CA4: sem expectativa, a seção diz isso, sem números", async () => {
+    await renderWith({ ...READY, focus: null });
+    expect(
+      screen.getByText("Não há expectativa do Focus. É só um termômetro."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Selic na próxima reunião")).toBeNull();
+    expect(screen.queryByText("Selic em cerca de 12 meses")).toBeNull();
+  });
+
+  it("CA4: sem a oitava reunião, só a linha de 12 meses fica sem expectativa", async () => {
+    await renderWith({
+      ...READY,
+      focus: { ...READY.focus, eighthAhead: null },
+    });
+    expect(row("Selic na próxima reunião")).toHaveTextContent("13,75%");
+    expect(row("Selic em cerca de 12 meses")).toHaveTextContent(
+      "sem expectativa do Focus",
+    );
+  });
+
+  it("CA5: com a série da Selic desatualizada, a seção continua com os números", async () => {
+    await renderWith(STALE);
+    expect(row("Selic na próxima reunião")).toHaveTextContent("13,75%");
   });
 });

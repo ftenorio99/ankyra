@@ -84,6 +84,26 @@ export function decisionText(decision: MeetingDecision): string {
   }
 }
 
+/**
+ * Mediana do Focus em texto com ponto ("13.7500") → percentual com vírgula e ao
+ * menos duas casas, sem arredondar a terceira ou a quarta: "13,75%", "11,125%".
+ * Opera no texto, sem passar por ponto flutuante.
+ */
+export function focusRateText(median: string): string {
+  const [integer, fraction = ""] = median.split(".");
+  const decimals = fraction.replace(/0+$/, "").padEnd(2, "0");
+  return `${integer},${decimals}%`;
+}
+
+/** Frase de rodapé do Focus: a pesquisa e a data dela, ou a falta de expectativa. */
+export function focusNoteText(surveyDate: string | null): string {
+  const source =
+    surveyDate === null
+      ? "Não há expectativa do Focus."
+      : `Pesquisa Focus de ${formatCivilDate(surveyDate)}.`;
+  return `${source} É só um termômetro.`;
+}
+
 /** Texto do estado desatualizado: a série não cobre `fim` (RN-23). */
 export function staleText(end: string): string {
   return `Os juros estão desatualizados. O sinal volta quando a série da Selic cobrir ${competenceInFull(end)}.`;
