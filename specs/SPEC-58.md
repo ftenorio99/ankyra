@@ -1,7 +1,7 @@
 # SPEC-58: adiciona o termômetro de câmbio e inflação
 
 **Issue:** #58 · **PRD:** F8 (RF-36, RN-20; item 31 do fatiamento, M5) · **Fonte do escopo:** `docs/stories/5.7.termometro-de-cambio-e-inflacao.story.md` · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-25
+**Status:** aprovada · **Atualizada em:** 2026-11-25
 
 ## Contexto
 A RF-36 pede um termômetro de câmbio e inflação, e a RN-20 diz que termômetros nunca operam: são contexto e não alteram pesos, estado nem ordens. A story 5.7 coloca esse termômetro na tela Sinais, que já mostra o Focus (#55). Hoje o dado não está no banco: o job `series-mensais` busca a PTAX de fim de mês (SGS 3696), mas grava só o retorno mensal do dólar em `monthly_returns`, e o IPCA em 12 meses (SGS 13522) não é coletado. `docs/arquitetura/fontes-de-dados.md` já lista as duas séries como as do termômetro.
@@ -139,3 +139,4 @@ Upsert por (`competence`, `indicator`). Migração só aditiva; nenhuma tabela e
 
 ## Histórico
 - 2026-11-25: criação.
+- 2026-11-25: aprovada.
