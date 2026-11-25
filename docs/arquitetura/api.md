@@ -8,9 +8,9 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/carteira`                                              | Blocos, ativos, desvios, fora da estratégia, risco                                                                                                                                                                                                                                         | RN-02, RN-11, RN-19  |
 | `GET /api/posicoes`                                              | Lista de posições                                                                                                                                                                                                                                                                          |                      |
 | `PUT /api/posicoes`                                              | Substitui o conjunto de posições (entrada manual ou CSV já lido)                                                                                                                                                                                                                           | RN-13                |
-| `PATCH /api/posicoes/:id`                                        | Altera valor, classe ou preço médio                                                                                                                                                                                                                                                        | RN-13                |
+| `PATCH /api/posicoes/:id`                                        | Altera valor, classe, preço médio ou quantidade                                                                                                                                                                                                                                    | RN-13                |
 | `DELETE /api/posicoes/:id`                                       | Remove                                                                                                                                                                                                                                                                                     |                      |
-| `POST /api/plano/simular`                                        | Corpo: `{ contributionCents, mode? }` (`mode`: `contribution` ou `rebalance`; ausente = o da regra). Devolve tipo do plano, ordens calculadas, ordens executáveis, explicação, avisos, estimativa de imposto (`null` até a #56). 409 `plano-bloqueado` com `bloqueios` (RN-23), inclusive `month-closed` quando o mês já está concluído. Não grava. | RN-06 a RN-12, RN-15, RN-23 |
+| `POST /api/plano/simular`                                        | Corpo: `{ contributionCents, mode? }` (`mode`: `contribution` ou `rebalance`; ausente = o da regra). Devolve tipo do plano, ordens calculadas, ordens executáveis, explicação, avisos, estimativa de imposto das vendas (`tax` por ordem e `estimatedTaxCents`, RN-15). 409 `plano-bloqueado` com `bloqueios` (RN-23), inclusive `month-closed` quando o mês já está concluído. Não grava. | RN-06 a RN-12, RN-15, RN-23 |
 | `POST /api/plano/concluir`                                       | Corpo: `{ competence, contributionCents, mode }` (`competence` `AAAA-MM` do mês corrente; `mode`: `contribution` ou `rebalance`). Recalcula o plano no servidor e grava o fechamento: 201 com o fechamento, ou 200 com o ativo se o mês já estava concluído (idempotente por competência). 409 `competencia-diferente` ou `plano-bloqueado` com `bloqueios`. | RN-23, RN-24 |
 | `GET /api/plano/fechamentos`                                     | `{ "closes": [...] }`: ativos e reabertos, do mais novo para o mais antigo. | RN-24 |
 | `GET /api/plano/fechamentos/:competence`                        | O fechamento ativo da competência (200), ou 404 `fechamento-inexistente`, inclusive quando só há reaberto. 422 para formato inválido. | RN-24 |
@@ -69,19 +69,22 @@ Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contracts/` e 
       "assetClass": "CDI",
       "block": "anchor",
       "computedCents": 260241,
-      "executableCents": 269000
+      "executableCents": 269000,
+      "tax": null
     },
     {
       "assetClass": "IBOV",
       "block": "brazil",
       "computedCents": 185542,
-      "executableCents": 186000
+      "executableCents": 186000,
+      "tax": null
     },
     {
       "assetClass": "IRFM",
       "block": "brazil",
       "computedCents": 44578,
-      "executableCents": 45000
+      "executableCents": 45000,
+      "tax": null
     }
   ],
   "explanation": {
@@ -92,6 +95,20 @@ Os esquemas Zod de entrada e saída ficam em `apps/web/src/server/contracts/` e 
   "preferences": { "minOrderCents": 10000, "roundLotCents": 1000 },
   "warnings": [],
   "estimatedTaxCents": null
+}
+```
+
+- `tax` (RN-15, SPEC-56): `null` nas compras e nas ordens zeradas; nas vendas (`executableCents < 0`), `{ estimatedCents, exemptCents, notCalculatedCents, missingData }`. A venda é dividida entre as posições da classe na proporção do valor. `estimatedCents` é o imposto das partes em ETF com quantidade e preço médio (15% do ganho; 0 em perda; `null` quando nenhuma parte pôde ser estimada). `exemptCents` é o valor vendido em LCI e LCA; `notCalculatedCents`, o valor em títulos que o app não calcula; `missingData` lista os ETF sem quantidade ou preço médio.
+- `estimatedTaxCents`: soma dos `estimatedCents` não nulos das vendas, ou `null` sem nenhum. A estimativa não muda as ordens nem entra no fechamento.
+
+Exemplo do `tax` de uma venda:
+
+```json
+{
+  "estimatedCents": null,
+  "exemptCents": 30000,
+  "notCalculatedCents": 0,
+  "missingData": [{ "code": "BOVA11", "missing": ["quantity", "averagePrice"] }]
 }
 ```
 
@@ -146,9 +163,10 @@ Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os 
 | `PATCH /api/posicoes/:id`  | `PositionPatch`                                    | 200 `{ position: PositionDto }`                                                                                                                | 400 `json-invalido`; 404 `posicao-inexistente`; 422 `dados-invalidos`; 503                                     |
 | `DELETE /api/posicoes/:id` | —                                                  | 204                                                                                                                                            | 404 `posicao-inexistente`; 503                                                                                 |
 
-- `PositionInput`: `{ id?, code, description?, valueCents, averagePriceCents?, mapping: "automatic" }` ou `{ …, mapping: "manual", assetClass: <classe> | null }`. O cliente manda a escolha; o servidor grava o par `assetClass`/`mapping` com `resolveMapping` (RN-13).
-- `PositionPatch`: ao menos um entre `valueCents`, `averagePriceCents` (`null` apaga) e a escolha de classe. Não troca código nem descrição.
-- `PositionDto`: `{ id, code, description, assetClass, mapping, valueCents, averagePriceCents, origin, updatedAt }`.
+- `PositionInput`: `{ id?, code, description?, valueCents, averagePriceCents?, quantity?, mapping: "automatic" }` ou `{ …, mapping: "manual", assetClass: <classe> | null }`. O cliente manda a escolha; o servidor grava o par `assetClass`/`mapping` com `resolveMapping` (RN-13).
+- `PositionPatch`: ao menos um entre `valueCents`, `averagePriceCents` (`null` apaga), `quantity` (`null` apaga) e a escolha de classe. Não troca código nem descrição.
+- `PositionDto`: `{ id, code, description, assetClass, mapping, valueCents, averagePriceCents, quantity, origin, updatedAt }`.
+- `quantity` (SPEC-56): inteiro de 1 a 1.000.000.000.000, ou `null`; ausente no `PUT` grava `null`. Fora da faixa, 422 `dados-invalidos` com o campo `quantity` em `campos`; no `PATCH`, com `indice` 0.
 - O `PUT` substitui o conjunto numa transação: atualiza os itens com `id` (mantém `origin`), insere os sem `id` (`origin = "manual"`), apaga os ausentes e grava `updatedAt = agora` em todos (RN-14). Código repetido (sem caixa e sem espaços extras) dá 422 `codigo-duplicado`.
 - `campos`: `[{ "indice": <posição na lista>, "campo": "code" | "valueCents" | … }]`, sem os valores.
 - `id` fora do formato UUID em `PATCH` e `DELETE` dá 404 `posicao-inexistente`.
