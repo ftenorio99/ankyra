@@ -30,6 +30,8 @@ function position(
     assetClass,
     mapping: assetClass === null ? "pending" : "automatic",
     valueCents,
+    quantity: null,
+    averagePriceCents: null,
     updatedAt,
   };
 }
@@ -79,18 +81,21 @@ describe("simulação do plano", () => {
         block: "anchor",
         computedCents: 260_241,
         executableCents: 269_000,
+        tax: null,
       },
       {
         assetClass: "IBOV",
         block: "brazil",
         computedCents: 185_542,
         executableCents: 186_000,
+        tax: null,
       },
       {
         assetClass: "IRFM",
         block: "brazil",
         computedCents: 44_578,
         executableCents: 45_000,
+        tax: null,
       },
     ]);
     expect(
@@ -271,5 +276,80 @@ describe("simulação do plano", () => {
         input({ contributionCents: Number.MAX_SAFE_INTEGER }),
       ),
     ).toThrow(RangeError);
+  });
+});
+
+/** A carteira de exemplo com quantidade e preço médio em algumas posições. */
+function withCostData(
+  data: Record<string, [quantity: number, averagePriceCents: number]>,
+): PlanPosition[] {
+  return EXAMPLE.map((p) => {
+    const found = data[p.code];
+    return found === undefined
+      ? p
+      : { ...p, quantity: found[0], averagePriceCents: found[1] };
+  });
+}
+
+// Ganho de 20% sobre o preço atual nas duas classes que o vetor V3 vende.
+const WITH_GAIN = withCostData({
+  WRLD11: [1_000, 8_800],
+  IB5M11: [100, 20_000],
+});
+
+describe("imposto estimado na simulação (CA10, CA11)", () => {
+  it("RN-15: cada venda traz tax, as compras trazem null e o total soma as vendas", () => {
+    const simulation = simulate({ positions: WITH_GAIN, mode: "rebalance" });
+    for (const order of simulation.orders) {
+      if (order.executableCents >= 0) expect(order.tax).toBeNull();
+    }
+    const taxOf = (assetClass: AssetClass) =>
+      simulation.orders.find((o) => o.assetClass === assetClass)?.tax;
+    expect(taxOf("GLOBAL")).toEqual({
+      estimatedCents: 43_800,
+      exemptCents: 0,
+      notCalculatedCents: 0,
+      missingData: [],
+    });
+    expect(taxOf("IMAB5P")?.estimatedCents).toBe(3_450);
+    expect(simulation.estimatedTaxCents).toBe(47_250);
+  });
+
+  it("RN-15: o total ignora as vendas sem estimativa", () => {
+    const simulation = simulate({
+      positions: withCostData({ WRLD11: [1_000, 8_800] }),
+      mode: "rebalance",
+    });
+    expect(
+      simulation.orders.find((o) => o.assetClass === "IMAB5P")?.tax,
+    ).toMatchObject({
+      estimatedCents: null,
+      missingData: [{ code: "IB5M11", missing: ["quantity", "averagePrice"] }],
+    });
+    expect(simulation.estimatedTaxCents).toBe(43_800);
+  });
+
+  it("RN-15: sem nenhuma venda estimada, o total é null", () => {
+    expect(simulate({ mode: "rebalance" }).estimatedTaxCents).toBeNull();
+  });
+
+  it("RN-15: no modo aporte não há venda nem imposto", () => {
+    const simulation = simulate({
+      positions: WITH_GAIN,
+      mode: "contribution",
+    });
+    expect(simulation.orders.every((o) => o.tax === null)).toBe(true);
+    expect(simulation.estimatedTaxCents).toBeNull();
+  });
+
+  it("RN-15: quantidade e preço médio não mudam ordens nem explicação", () => {
+    for (const mode of ["rebalance", "contribution"] as const) {
+      const plain = simulate({ mode });
+      const withData = simulate({ positions: WITH_GAIN, mode });
+      const values = (s: typeof plain) =>
+        s.orders.map((o) => [o.assetClass, o.computedCents, o.executableCents]);
+      expect(values(withData)).toEqual(values(plain));
+      expect(withData.explanation).toEqual(plain.explanation);
+    }
   });
 });

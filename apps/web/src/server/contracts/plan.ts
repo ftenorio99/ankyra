@@ -5,6 +5,7 @@ import type {
   PlanKind,
   PlanReason,
   PlanWarning,
+  SaleTaxEstimate,
   SignalState,
 } from "@ankyra/core";
 import { z } from "zod";
@@ -27,12 +28,17 @@ export const simulatePlanSchema = z.object({
 
 export type SimulatePlanInput = z.infer<typeof simulatePlanSchema>;
 
+/** Estimativa de imposto de uma venda (RN-15), já serializável. */
+export type OrderTaxDto = SaleTaxEstimate;
+
 /** Ordem de uma classe: o valor calculado (RN-07, RN-08) e o executável (RN-09). */
 export type PlanOrderDto = {
   assetClass: AssetClass;
   block: BlockId;
   computedCents: number;
   executableCents: number;
+  /** Só nas vendas (`executableCents < 0`); `null` nas demais. */
+  tax: OrderTaxDto | null;
 };
 
 export type PlanSimulation = {
@@ -55,8 +61,8 @@ export type PlanSimulation = {
   };
   preferences: { minOrderCents: number; roundLotCents: number };
   warnings: PlanWarning[];
-  /** Estimativa de imposto das vendas: da #56; por ora sempre `null`. */
-  estimatedTaxCents: null;
+  /** Soma do imposto estimado das vendas (RN-15); `null` sem nenhum. */
+  estimatedTaxCents: number | null;
 };
 
 /** Corpo do 409 `plano-bloqueado`. */

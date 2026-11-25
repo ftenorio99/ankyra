@@ -18,6 +18,8 @@ const POSITIONS: PlanPosition[] = [
     assetClass: "CDI",
     mapping: "automatic",
     valueCents: 12_000_000,
+    quantity: null,
+    averagePriceCents: null,
     updatedAt: new Date("2026-11-20T15:00:00Z"),
   },
 ];

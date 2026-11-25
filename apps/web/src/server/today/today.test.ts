@@ -40,6 +40,8 @@ function position(
     assetClass,
     mapping: assetClass === null ? "pending" : "automatic",
     valueCents,
+    quantity: null,
+    averagePriceCents: null,
     updatedAt,
   };
 }
