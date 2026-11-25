@@ -14,11 +14,13 @@ import {
   computePlan,
   cycleState,
   effectiveWeights,
+  estimateSaleTax,
   getBlocks,
   groupByClass,
   loadMethodology,
   planBlockers,
   planType,
+  sumCents,
 } from "@ankyra/core";
 import methodologyJson from "../../../../../config/metodologia-v1.json";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
@@ -47,6 +49,9 @@ export type PlanPosition = {
   assetClass: AssetClass | null;
   mapping: Position["mapping"];
   valueCents: number;
+  /** Quantidade e preço médio só servem à estimativa de imposto (RN-15). */
+  quantity: number | null;
+  averagePriceCents: number | null;
   updatedAt: Date;
 };
 
@@ -147,7 +152,19 @@ export function buildPlanSimulation(
     block: BLOCK_OF[assetClass],
     computedCents: plan.computed[assetClass],
     executableCents: plan.executable[assetClass],
+    // RN-15: só informa; não muda a ordem.
+    tax:
+      plan.executable[assetClass] < 0
+        ? estimateSaleTax(
+            -plan.executable[assetClass],
+            positions.filter((p) => p.assetClass === assetClass),
+          )
+        : null,
   }));
+  const estimates = orders.flatMap((order) => {
+    const cents = order.tax?.estimatedCents ?? null;
+    return cents === null ? [] : [cents];
+  });
 
   return {
     end,
@@ -177,7 +194,7 @@ export function buildPlanSimulation(
         roundLotCents: preferences.roundLotCents,
       },
       warnings: [...warnings],
-      estimatedTaxCents: null,
+      estimatedTaxCents: estimates.length > 0 ? sumCents(estimates) : null,
     },
   };
 }

@@ -12,8 +12,10 @@ import {
   DESTINATIONS,
   MODE_OPTIONS,
   PLAN_MESSAGES,
+  TAX_NOTE,
   explanationNote,
   modeSentence,
+  taxSentences,
 } from "./plan-text";
 
 /** Tempo sem tecla antes de pedir o recálculo. */
@@ -120,6 +122,9 @@ export function PlanSimulator({
   );
   const rows = simulation.orders.filter((order) => order.executableCents !== 0);
   const note = explanationNote(simulation, mode);
+  const hasTaxEstimate = rows.some(
+    (order) => order.tax !== null && order.tax.estimatedCents !== null,
+  );
 
   return (
     <>
@@ -172,11 +177,23 @@ export function PlanSimulator({
                   ? "—"
                   : formatBRL(Math.abs(order.executableCents))
               }
+              footnote={
+                status === "loading" || order.tax === null
+                  ? undefined
+                  : taxSentences(order.tax).map((text) => (
+                      <span key={text} className={styles.detail}>
+                        {text}
+                      </span>
+                    ))
+              }
             />
           ))
         )}
         {status === "ready" && cents !== null && note !== null && (
           <p className={styles.note}>{note}</p>
+        )}
+        {status === "ready" && cents !== null && hasTaxEstimate && (
+          <p className={styles.note}>{TAX_NOTE}</p>
         )}
         <p className={styles.note}>{PLAN_MESSAGES.notice}</p>
       </Section>

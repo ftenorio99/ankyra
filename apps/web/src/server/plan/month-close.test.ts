@@ -33,6 +33,8 @@ function position(
     assetClass,
     mapping: assetClass === null ? "pending" : "automatic",
     valueCents,
+    quantity: null,
+    averagePriceCents: null,
     updatedAt: FRESH,
   };
 }
@@ -145,5 +147,26 @@ describe("fechamento do mês (núcleo do servidor)", () => {
   it("RN-23: sem posições, devolve o bloqueio e não monta fechamento", () => {
     const result = buildMonthClose(input({ positions: [] }));
     expect(result).toEqual({ blocked: ["no-positions"] });
+  });
+
+  it("RN-15 e RN-24: quantidade e preço médio não mudam o que o fechamento grava, sem campo de imposto", () => {
+    const plain = buildMonthClose(input({ mode: "rebalance" }));
+    const withData = buildMonthClose(
+      input({
+        mode: "rebalance",
+        positions: EXAMPLE.map((p) => ({
+          ...p,
+          quantity: 100,
+          averagePriceCents: 1,
+        })),
+      }),
+    );
+    if (!("values" in plain) || !("values" in withData)) {
+      throw new Error("bloqueado");
+    }
+    expect(withData.values).toEqual(plain.values);
+    expect(JSON.stringify(withData.values)).not.toMatch(
+      /tax|quantity|averagePrice/i,
+    );
   });
 });

@@ -1,7 +1,10 @@
 import type { AssetClass, PlanKind, PlanReason } from "@ankyra/core";
 import { civilDateInSaoPaulo } from "../../../lib/civil-date";
 import { formatBRL } from "../../../lib/format";
-import type { PlanSimulation } from "../../../server/contracts/plan";
+import type {
+  OrderTaxDto,
+  PlanSimulation,
+} from "../../../server/contracts/plan";
 
 /** Destino de cada classe, em uma linha de ordem (texto de interface). */
 export const DESTINATIONS: Readonly<Record<AssetClass, string>> = {
@@ -103,6 +106,28 @@ export function modeSentence(
 function joinList(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} e ${items.at(-1)}`;
+}
+
+/** Aviso mostrado uma vez quando alguma venda tem imposto estimado (RN-15). */
+export const TAX_NOTE = "Estimativa. Confira com o seu preço médio.";
+
+/** Frases de imposto de uma venda (RN-15), na ordem da tela; só as que valem. */
+export function taxSentences(tax: OrderTaxDto): string[] {
+  const sentences: string[] = [];
+  if (tax.estimatedCents !== null) {
+    sentences.push(`Imposto estimado: ${formatBRL(tax.estimatedCents)}`);
+  }
+  if (tax.exemptCents > 0) sentences.push("LCI/LCA: isenta.");
+  if (tax.notCalculatedCents > 0) {
+    sentences.push("Outros títulos: o app não calcula.");
+  }
+  if (tax.missingData.length > 0) {
+    const codes = joinList(tax.missingData.map((item) => item.code));
+    sentences.push(
+      `Sem dados para estimar ${codes}: informe quantidade e preço médio em Posições.`,
+    );
+  }
+  return sentences;
 }
 
 /** Nota de RN-12 abaixo das ordens; cada parte só quando vale. `null` se vazia. */

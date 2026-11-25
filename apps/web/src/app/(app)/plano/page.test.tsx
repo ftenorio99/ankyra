@@ -26,6 +26,7 @@ const SIMULATION: PlanSimulation = {
       block: "anchor",
       computedCents: 500_000,
       executableCents: 500_000,
+      tax: null,
     },
   ],
   explanation: { aboveTarget: [], zeroedByMinimum: [], addedToAnchorCents: 0 },

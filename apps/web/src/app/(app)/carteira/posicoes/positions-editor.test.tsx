@@ -23,6 +23,7 @@ function position(overrides: Partial<PositionDto>): PositionDto {
     mapping: "automatic",
     valueCents: 100_000,
     averagePriceCents: null,
+    quantity: null,
     origin: "manual",
     updatedAt: UPDATED,
     ...overrides,
@@ -175,12 +176,14 @@ describe("PositionsEditor: salvar (CA16)", () => {
           code: "BOVA11",
           valueCents: 100_000,
           averagePriceCents: null,
+          quantity: null,
           mapping: "automatic",
         },
         {
           code: "CDB Banco Y",
           valueCents: 50_000,
           averagePriceCents: null,
+          quantity: null,
           mapping: "manual",
           assetClass: null,
         },
@@ -329,5 +332,57 @@ describe("PositionsEditor: Fora da estratégia (CA18, RF-12)", () => {
     );
     await user.click(screen.getByRole("link", { name: /CDB Banco Y: Mapear/ }));
     expect(within(rows()[1]!).getByLabelText("Classe")).toHaveFocus();
+  });
+});
+
+describe("PositionsEditor: quantidade (CA14)", () => {
+  async function saveWithQuantity(text: string) {
+    const user = userEvent.setup();
+    render(<PositionsEditor initialPositions={[]} />);
+    await user.type(screen.getByLabelText("Código"), "BOVA11");
+    await user.type(screen.getByLabelText("Valor"), "10");
+    if (text !== "") {
+      await user.type(screen.getByLabelText("Quantidade"), text);
+    }
+    await user.click(screen.getByRole("button", { name: "Salvar posições" }));
+  }
+
+  it.each([
+    ["1.500", 1_500],
+    ["1500", 1_500],
+    ["1.000.000.000.000", 1_000_000_000_000],
+    ["", null],
+  ])("com %j envia quantity %s", async (text, quantity) => {
+    fetchMock.mockResolvedValue(
+      Response.json({
+        positions: [position({ quantity })],
+        updatedAt: UPDATED,
+      }),
+    );
+    await saveWithQuantity(text);
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String(init?.body)).positions[0].quantity).toBe(quantity);
+    expect(await screen.findByText("Posições salvas.")).toBeInTheDocument();
+  });
+
+  it.each(["1,5", "0", "-1", "abc", "15.00", "1.000.000.000.001"])(
+    "com %j mostra a frase do campo sem chamar a API",
+    async (text) => {
+      await saveWithQuantity(text);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(
+          "Quantidade inválida. Use um número inteiro maior que zero.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("Quantidade")).toHaveFocus();
+    },
+  );
+
+  it("abre a quantidade gravada com ponto de milhar", () => {
+    render(
+      <PositionsEditor initialPositions={[position({ quantity: 1_500 })]} />,
+    );
+    expect(screen.getByLabelText("Quantidade")).toHaveValue("1.500");
   });
 });

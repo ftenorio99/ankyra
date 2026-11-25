@@ -39,6 +39,7 @@ describe("conclusão do mês com banco real (CA4)", () => {
           mapping: "automatic",
           valueCents: 100_000,
           averagePriceCents: null,
+          quantity: null,
           origin: "manual",
           updatedAt: new Date("2026-11-20T15:00:00Z"),
         },

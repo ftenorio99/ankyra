@@ -14,6 +14,7 @@ function position(overrides: Partial<PositionDto>): PositionDto {
     mapping: "automatic",
     valueCents: 100_000,
     averagePriceCents: null,
+    quantity: null,
     origin: "manual",
     updatedAt: "2026-11-22T15:00:00.000Z",
     ...overrides,

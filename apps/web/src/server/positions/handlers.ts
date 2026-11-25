@@ -194,6 +194,7 @@ export function handleReplacePositions(
         description: item.description ?? "",
         valueCents: item.valueCents,
         averagePriceCents: item.averagePriceCents ?? null,
+        quantity: item.quantity ?? null,
         ...resolveMapping(item.code, choice),
       };
     });
@@ -214,7 +215,7 @@ export function handleReplacePositions(
   });
 }
 
-/** `PATCH /api/posicoes/:id`: altera valor, preço médio ou a escolha de classe. */
+/** `PATCH /api/posicoes/:id`: altera valor, preço médio, quantidade ou classe. */
 export function handlePatchPosition(
   request: Request,
   id: string,
@@ -224,7 +225,14 @@ export function handlePatchPosition(
   return run(deps, async (userId) => {
     assertUuid(id);
     const parsed = positionPatchSchema.safeParse(await readJson(request));
-    if (!parsed.success) return errorResponse("dados-invalidos");
+    if (!parsed.success) {
+      const quantity = parsed.error.issues.some(
+        (issue) => issue.path[0] === "quantity",
+      );
+      return errorResponse("dados-invalidos", {
+        ...(quantity && { campos: [{ indice: 0, campo: "quantity" }] }),
+      });
+    }
     const { choice, ...values } = parsed.data;
     const current = await deps.repository.find(userId, id);
     if (current === null) return errorResponse("posicao-inexistente");

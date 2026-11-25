@@ -517,6 +517,23 @@ Arquivos: `packages/core/src/tracking.ts`; em `apps/web/src`, `server/plan/month
 
 Arquivos: em `apps/web/src`, `server/signal/focus-outlook.ts`, `server/market-data/focus-selic.ts` e `app/(app)/sinais/`. No e2e, `tests/e2e/helpers/focus.ts` (`seedFocusSurvey`, `removeFocusSurvey`).
 
+### Imposto estimado (SPEC-56)
+
+| Português                          | Inglês                                  |
+| ---------------------------------- | --------------------------------------- |
+| tratamento de imposto da posição   | `TaxTreatment` / `taxTreatment`         |
+| isenta                             | `exempt` / `exemptCents`                |
+| o app não calcula                  | `not-calculated` / `notCalculatedCents` |
+| estimativa de imposto de uma venda | `SaleTaxEstimate` / `estimateSaleTax`   |
+| imposto estimado                   | `estimatedCents` / `estimatedTaxCents`  |
+| posição para o imposto             | `TaxPosition`                           |
+| imposto de uma ordem               | `OrderTaxDto` / `tax`                   |
+| quantidade                         | `quantity`                              |
+| dados que faltam                   | `missingData`                           |
+| frases de imposto                  | `taxSentences`                          |
+
+Arquivos: `packages/core/src/tax.ts`; em `apps/web/src`, `server/plan/simulation.ts`, `server/contracts/` (`plan.ts`, `positions.ts`) e `app/(app)/plano/plan-text.ts`.
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.

@@ -20,6 +20,7 @@ const bova: ReplaceItem = {
   mapping: "automatic",
   valueCents: 100_000,
   averagePriceCents: null,
+  quantity: null,
 };
 const lci: ReplaceItem = {
   code: "LCI Banco X",
@@ -28,6 +29,7 @@ const lci: ReplaceItem = {
   mapping: "automatic",
   valueCents: 300_000,
   averagePriceCents: 1_000,
+  quantity: null,
 };
 const cdb: ReplaceItem = {
   code: "CDB Banco Y",
@@ -36,6 +38,7 @@ const cdb: ReplaceItem = {
   mapping: "pending",
   valueCents: 50_000,
   averagePriceCents: null,
+  quantity: null,
 };
 
 beforeEach(async () => {
@@ -71,6 +74,7 @@ describe("repositório de posições no banco", () => {
       valueCents: 350_000,
       origin: "csv",
       averagePriceCents: 1_000,
+      quantity: null,
       description: "Vence em 2028",
     });
     const inserted = second.find((row) => row.code === "CDB Banco Y");
@@ -147,5 +151,35 @@ describe("repositório de posições no banco", () => {
   it("CA9: conjunto vazio apaga todas as posições do usuário", async () => {
     await repository.replace(USER, [bova, lci], NOW);
     expect(await repository.replace(USER, [], LATER)).toEqual([]);
+  });
+
+  it("CA12: a quantidade volta do numeric como número, ao inserir, atualizar e apagar", async () => {
+    const [inserted] = await repository.replace(
+      USER,
+      [{ ...bova, quantity: 1_000_000_000_000 }],
+      NOW,
+    );
+    expect(inserted?.quantity).toBe(1_000_000_000_000);
+    const id = inserted!.id;
+
+    const [replaced] = await repository.replace(
+      USER,
+      [{ ...bova, id, quantity: 100 }],
+      LATER,
+    );
+    expect(replaced?.quantity).toBe(100);
+
+    // Um PATCH sem quantidade não a apaga.
+    expect(
+      (await repository.update(USER, id, { valueCents: 1 }, LATER))?.quantity,
+    ).toBe(100);
+    expect(
+      (await repository.update(USER, id, { quantity: 7 }, LATER))?.quantity,
+    ).toBe(7);
+    expect((await repository.find(USER, id))?.quantity).toBe(7);
+    expect(
+      (await repository.update(USER, id, { quantity: null }, LATER))?.quantity,
+    ).toBeNull();
+    expect((await repository.list(USER))[0]?.quantity).toBeNull();
   });
 });

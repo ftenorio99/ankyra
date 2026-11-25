@@ -19,6 +19,7 @@ function row(overrides = {}) {
     mapping: "automatic" as const,
     valueCents: 100_000,
     averagePriceCents: null,
+    quantity: null,
     origin: "manual" as const,
     updatedAt: new Date("2026-11-20T15:00:00Z"),
     ...overrides,

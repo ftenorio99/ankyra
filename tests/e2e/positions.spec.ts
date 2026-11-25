@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
+import { clearSignInRateLimit } from "./helpers/rate-limit";
 
 // --bg dos dois temas (DESIGN.md).
 const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
@@ -141,7 +142,13 @@ test("posições nos temas claro e escuro, com rótulos e foco visível (CA21)",
         ),
       ).toBe(BACKGROUND[theme]);
       const first = page.getByRole("group").first();
-      for (const label of ["Código", "Descrição", "Classe", "Preço médio"]) {
+      for (const label of [
+        "Código",
+        "Descrição",
+        "Classe",
+        "Preço médio",
+        "Quantidade",
+      ]) {
         await expect(first.getByLabel(label)).toBeVisible();
       }
       await expect(first.getByLabel("Valor", { exact: true })).toBeVisible();
@@ -163,4 +170,124 @@ test("posições nos temas claro e escuro, com rótulos e foco visível (CA21)",
       }
     });
   }
+});
+
+const INVALID_QUANTITY =
+  "Quantidade inválida. Use um número inteiro maior que zero.";
+
+type SavedPosition = { code: string; quantity: number | null };
+
+async function savedPositions(page: Page): Promise<SavedPosition[]> {
+  const response = await page.request.get("/api/posicoes");
+  expect(response.ok()).toBe(true);
+  return ((await response.json()) as { positions: SavedPosition[] }).positions;
+}
+
+test.describe("quantidade nas posições", () => {
+  // Cada caso parte de uma única posição sem quantidade.
+  test.beforeEach(async ({ page }) => {
+    await clearSignInRateLimit();
+    await signIn(page);
+    const response = await page.request.put("/api/posicoes", {
+      data: {
+        positions: [
+          { code: "BOVA11", valueCents: 1_000_000, mapping: "automatic" },
+        ],
+      },
+    });
+    expect(response.ok()).toBe(true);
+    await page.goto("/carteira/posicoes");
+  });
+
+  test.afterEach(async ({ page }) => {
+    await page.request.put("/api/posicoes", { data: { positions: [] } });
+    await clearSignInRateLimit();
+  });
+
+  const quantity = (page: Page) => row(page, "BOVA11").getByLabel("Quantidade");
+  const save = (page: Page) =>
+    page.getByRole("button", { name: "Salvar posições" });
+
+  test("entrada inválida e texto malicioso não gravam nem rodam script (CA16)", async ({
+    page,
+  }) => {
+    const dialogs: string[] = [];
+    page.on("dialog", (dialog) => {
+      dialogs.push(dialog.message());
+      void dialog.dismiss();
+    });
+    for (const text of ["<script>alert(1)</script>", "0", "1,5"]) {
+      await test.step(`quantidade ${text}`, async () => {
+        await page.reload();
+        await quantity(page).fill(text);
+        await save(page).click();
+        await expect(
+          row(page, "BOVA11").getByText(INVALID_QUANTITY),
+        ).toBeVisible();
+        await page.reload();
+        await expect(quantity(page)).toHaveValue("");
+      });
+    }
+    expect(dialogs).toEqual([]);
+    expect((await savedPositions(page))[0]?.quantity).toBeNull();
+  });
+
+  test("o limite da faixa é gravado e um acima dele é recusado (CA17)", async ({
+    page,
+  }) => {
+    await quantity(page).fill("1.000.000.000.000");
+    await save(page).click();
+    await expect(page.getByText("Posições salvas.")).toBeVisible();
+    await page.reload();
+    await expect(quantity(page)).toHaveValue("1.000.000.000.000");
+
+    await quantity(page).fill("1.000.000.000.001");
+    await save(page).click();
+    await expect(row(page, "BOVA11").getByText(INVALID_QUANTITY)).toBeVisible();
+    await page.reload();
+    await expect(quantity(page)).toHaveValue("1.000.000.000.000");
+  });
+
+  test("sem sessão, gravar posições e simular o plano respondem 401 (CA18)", async ({
+    page,
+    request,
+  }) => {
+    const before = await savedPositions(page);
+    // `request` é um contexto próprio, sem os cookies da página.
+    const put = await request.put("/api/posicoes", {
+      data: {
+        positions: [
+          {
+            code: "BOVA11",
+            valueCents: 1,
+            quantity: 5,
+            mapping: "automatic",
+          },
+        ],
+      },
+    });
+    expect(put.status()).toBe(401);
+    const simulation = await request.post("/api/plano/simular", {
+      data: { contributionCents: 0, mode: "rebalance" },
+    });
+    expect(simulation.status()).toBe(401);
+    expect(await savedPositions(page)).toEqual(before);
+  });
+
+  test("duplo envio grava uma vez (CA19)", async ({ page }) => {
+    const puts: string[] = [];
+    page.on("request", (sent) => {
+      if (sent.method() === "PUT") puts.push(sent.url());
+    });
+    await quantity(page).fill("100");
+    await save(page).dblclick();
+    await expect(page.getByText("Posições salvas.")).toBeVisible();
+    await page.reload();
+    await expect(quantity(page)).toHaveValue("100");
+    await expect(page.getByRole("group")).toHaveCount(1);
+    expect(puts).toHaveLength(1);
+    expect(await savedPositions(page)).toMatchObject([
+      { code: "BOVA11", quantity: 100 },
+    ]);
+  });
 });
