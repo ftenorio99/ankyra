@@ -169,7 +169,8 @@ test("sinais: sem indicador gravado, as duas linhas dizem que não há dado (SPE
     );
   }
   await expect(page.getByText(/^Dado de /)).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  // O resto da tela continua: a seção da regra aparece com ou sem a Selic em dia.
+  await expect(page.getByRole("heading", { name: "A regra" })).toBeVisible();
 });
 
 test("sinais: sem sessão, redireciona para /entrar sem mostrar o termômetro (SPEC-58 CA16)", async ({
