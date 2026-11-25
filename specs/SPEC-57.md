@@ -1,7 +1,7 @@
 # SPEC-57: adiciona a divisão do risco com os pesos atuais
 
 **Issue:** #57 · **PRD:** F2 (RF-13, RN-19; item 30 do fatiamento, M5) · **Fonte do escopo:** `docs/stories/5.6.divisao-do-risco-com-pesos-atuais.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-24
+**Status:** aprovada · **Atualizada em:** 2026-11-25
 
 ## Contexto
 A RF-13 pede mostrar de onde vem a oscilação da carteira (RN-19). A #45 (SPEC-45) entregou a primeira versão da RN-19: a seção "De onde vem o risco" da tela `/carteira` mostra os valores de referência da v1 (6%, 43%, 52%; 3,7% a.a.), marcados "com os pesos-alvo" (`REFERENCE_RISK_V1` em `packages/core/src/portfolio.ts`). A RN-19 deixa o cálculo com os pesos atuais do usuário para uma story posterior: a story 5.6, que esta issue entrega. Os retornos mensais por classe já estão em `monthly_returns` (#25, SPEC-52) e as posições, em `positions` (#44).
@@ -138,3 +138,4 @@ nenhum. A divisão com os pesos atuais aparece em produção quando `monthly_ret
 
 ## Histórico
 - 2026-11-24: criação.
+- 2026-11-25: aprovada.
