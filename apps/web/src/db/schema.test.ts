@@ -176,6 +176,42 @@ describe("tabela monthly_returns (CA1)", () => {
   });
 });
 
+describe("tabela market_indicators (SPEC-58 CA2)", () => {
+  it("tem colunas NOT NULL, value numeric(10,4) e chave composta", async () => {
+    const rows = await columns("market_indicators");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual(
+      ["competence", "indicator", "source", "value"].sort(),
+    );
+    expect(byName.competence?.data_type).toBe("text");
+    expect(byName.indicator?.data_type).toBe("text");
+    expect(byName.value?.data_type).toBe("numeric");
+    expect(byName.value?.numeric_precision).toBe(10);
+    expect(byName.value?.numeric_scale).toBe(4);
+    expect(byName.source?.data_type).toBe("text");
+    for (const column of ["competence", "indicator", "value", "source"]) {
+      expect(byName[column]?.is_nullable).toBe("NO");
+    }
+    const primaryKey = await getDb().execute<{ column_name: string }>(
+      sql`SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.table_schema = 'public' AND tc.table_name = 'market_indicators' AND tc.constraint_type = 'PRIMARY KEY' ORDER BY kcu.ordinal_position`,
+    );
+    expect(primaryKey.rows.map((row) => row.column_name)).toEqual([
+      "competence",
+      "indicator",
+    ]);
+  });
+
+  it("recusa competência com mês 13 pelo CHECK do formato", async () => {
+    await expect(
+      getDb().execute(
+        sql`INSERT INTO market_indicators (competence, indicator, value, source) VALUES ('2026-13', 'USD_BRL', 5.4, 'ptax')`,
+      ),
+    ).rejects.toThrow();
+  });
+});
+
 describe("tabela positions (CA1, CA2)", () => {
   const userId = "schema-test-positions-user";
 
