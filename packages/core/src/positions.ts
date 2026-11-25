@@ -51,10 +51,27 @@ const TICKERS: Readonly<Record<string, AssetClass>> = {
  * Tesouro IPCA+ até 5 anos ficam pendentes: o modelo de dados não guarda a
  * liquidez nem o vencimento (SPEC-19).
  */
-const CDI_PREFIXES: readonly string[] = ["LCI", "LCA", "TESOURO SELIC"];
+const EXEMPT_PREFIXES: readonly string[] = ["LCI", "LCA"];
+const CDI_PREFIXES: readonly string[] = [...EXEMPT_PREFIXES, "TESOURO SELIC"];
 
 function normalize(code: string): string {
   return code.trim().replace(/\s+/g, " ").toUpperCase();
+}
+
+/** RN-13: o código é um dos tickers reconhecidos (todos são ETF). */
+export function isTickerCode(code: string): boolean {
+  return Object.hasOwn(TICKERS, normalize(code));
+}
+
+function startsWithWord(normalized: string, prefixes: readonly string[]) {
+  return prefixes.some(
+    (prefix) => normalized === prefix || normalized.startsWith(`${prefix} `),
+  );
+}
+
+/** RN-15: o código começa pela palavra `LCI` ou `LCA` (isentas). */
+export function isExemptCode(code: string): boolean {
+  return startsWithWord(normalize(code), EXEMPT_PREFIXES);
 }
 
 /** RN-13: sugere a classe pelo código; o que não reconhece fica pendente. */
@@ -63,12 +80,12 @@ export function classifyPosition(code: string): PositionClassification {
     throw new RangeError(`código de posição inválido: ${String(code)}`);
   }
   const normalized = normalize(code);
-  const ticker = TICKERS[normalized];
+  const ticker = Object.hasOwn(TICKERS, normalized)
+    ? TICKERS[normalized]
+    : undefined;
   if (ticker !== undefined) return { assetClass: ticker, mapping: "automatic" };
-  const isCdiType = CDI_PREFIXES.some(
-    (prefix) => normalized === prefix || normalized.startsWith(`${prefix} `),
-  );
-  if (isCdiType) return { assetClass: "CDI", mapping: "automatic" };
+  if (startsWithWord(normalized, CDI_PREFIXES))
+    return { assetClass: "CDI", mapping: "automatic" };
   return { assetClass: null, mapping: "pending" };
 }
 

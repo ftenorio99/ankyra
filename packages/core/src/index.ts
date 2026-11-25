@@ -113,3 +113,10 @@ export {
   riskConcentration,
   summarizePortfolio,
 } from "./portfolio";
+export {
+  type SaleTaxEstimate,
+  type TaxPosition,
+  type TaxTreatment,
+  estimateSaleTax,
+  taxTreatment,
+} from "./tax";
