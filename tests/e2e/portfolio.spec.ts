@@ -1,4 +1,16 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import {
+  addMonths,
+  type Competence,
+  currentClassWeights,
+  loadMethodology,
+  type Position,
+  riskBreakdown,
+  riskCovariance,
+} from "@ankyra/core";
+import { loadReturns } from "../../packages/core/test/fixtures/reference";
 import { signIn } from "./helpers/auth";
 import {
   removeMonthlyReturns,
@@ -43,6 +55,69 @@ async function clearPositions(page: Page) {
     data: { positions: [] },
   });
   expect(response.ok()).toBe(true);
+}
+
+/** Fração em percentual com duas casas, como a seção de risco mostra. */
+function twoDecimals(fraction: number): string {
+  const percent = Math.round(fraction * 10000) / 100;
+  if (percent === 0) return "0%";
+  return Number.isInteger(percent)
+    ? `${percent}%`
+    : `${percent.toFixed(2).replace(".", ",")}%`;
+}
+
+/** Mês anterior ao de hoje em São Paulo: o `fim` da Carteira (RN-03). */
+function previousCompetence(now: Date): Competence {
+  const current = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+  }).format(now);
+  return addMonths(current as Competence, -1);
+}
+
+/** Esperado do CA14, calculado pelo núcleo a partir de `dados_v1.csv` (sem valor digitado). */
+function expectedCurrentRisk() {
+  const methodology = loadMethodology(
+    JSON.parse(
+      readFileSync(
+        resolve(__dirname, "../../config/metodologia-v1.json"),
+        "utf-8",
+      ),
+    ),
+  );
+  const positions: Position[] = [
+    {
+      code: "BOVA11",
+      assetClass: "IBOV",
+      mapping: "automatic",
+      valueCents: 100_000,
+      updatedAt: "2026-11-10",
+    },
+    {
+      code: "LFTS11",
+      assetClass: "CDI",
+      mapping: "automatic",
+      valueCents: 300_000,
+      updatedAt: "2026-11-10",
+    },
+  ];
+  const weights = currentClassWeights(positions)!;
+  const covariance = riskCovariance(
+    loadReturns(),
+    previousCompetence(new Date()),
+  )!;
+  const { shares, volatility } = riskBreakdown(
+    weights,
+    covariance,
+    methodology,
+  )!;
+  return {
+    shares: [shares.anchorInflation, shares.brazil, shares.world].map(
+      twoDecimals,
+    ) as [string, string, string],
+    volatility: `${twoDecimals(volatility)} a.a.`,
+  };
 }
 
 /** Partes de Âncora e Inflação, Brasil e Mundo, e a volatilidade. */
@@ -113,7 +188,8 @@ test("risco: com retornos gravados, a divisão usa os pesos atuais (CA14, RN-19)
             "Com os pesos atuais da sua carteira, de onde vem a oscilação.",
           ),
         ).toBeVisible();
-        await expectRisk(page, ["2,24%", "97,76%", "0%"], "5,35% a.a.");
+        const expected = expectedCurrentRisk();
+        await expectRisk(page, expected.shares, expected.volatility);
         await expect(page.getByText(/mais de 70% do risco/)).toBeVisible();
       });
     }
