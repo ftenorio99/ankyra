@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlanSimulation } from "../../../server/contracts/plan";
+import type {
+  OrderTaxDto,
+  PlanSimulation,
+} from "../../../server/contracts/plan";
 import { PlanSimulator } from "./plan-simulator";
 
 const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -23,24 +26,28 @@ const V2: PlanSimulation = {
       block: "anchor",
       computedCents: 260_241,
       executableCents: 269_000,
+      tax: null,
     },
     {
       assetClass: "IMAB5",
       block: "inflation",
       computedCents: 9_639,
       executableCents: 0,
+      tax: null,
     },
     {
       assetClass: "IBOV",
       block: "brazil",
       computedCents: 185_542,
       executableCents: 186_000,
+      tax: null,
     },
     {
       assetClass: "IRFM",
       block: "brazil",
       computedCents: 44_578,
       executableCents: 45_000,
+      tax: null,
     },
   ],
   explanation: {
@@ -63,6 +70,7 @@ function simulationOf(contributionCents: number): PlanSimulation {
         block: "anchor",
         computedCents: contributionCents,
         executableCents: contributionCents,
+        tax: null,
       },
     ],
     explanation: {
@@ -270,6 +278,7 @@ describe("PlanSimulator", () => {
           block: "world",
           computedCents: -1_460_000,
           executableCents: -1_460_000,
+          tax: null,
         },
       ],
     });
@@ -280,5 +289,105 @@ describe("PlanSimulator", () => {
         "Rebalancear tudo: compra e vende para voltar aos pesos-alvo. É o modo da regra neste mês, por fechamento de trimestre e mudança no sinal dos juros.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("PlanSimulator: imposto estimado (CA13, RN-15)", () => {
+  const TAX_NOTE = "Estimativa. Confira com o seu preço médio.";
+  const NO_TAX = {
+    estimatedCents: null,
+    exemptCents: 0,
+    notCalculatedCents: 0,
+    missingData: [],
+  };
+  const TAX_TEXT =
+    /Imposto estimado|isenta|o app não calcula\.|Sem dados para estimar/;
+
+  function withSale(tax: Partial<OrderTaxDto>): PlanSimulation {
+    return {
+      ...V2,
+      planType: "rebalance",
+      ruleIndicatedType: "rebalance",
+      orders: [
+        {
+          assetClass: "IBOV",
+          block: "brazil",
+          computedCents: -200_000,
+          executableCents: -200_000,
+          tax: { ...NO_TAX, ...tax },
+        },
+      ],
+    };
+  }
+  const sentences = () =>
+    screen.queryAllByText(TAX_TEXT).map((element) => element.textContent);
+
+  it("RN-15: venda com estimativa mostra o valor e a nota", () => {
+    renderSimulator(withSale({ estimatedCents: 6_000 }));
+    expect(sentences()).toEqual(["Imposto estimado: R$ 60,00"]);
+    expect(screen.getByText(TAX_NOTE)).toBeInTheDocument();
+  });
+
+  it("RN-15: estimativa zero aparece como R$ 0,00", () => {
+    renderSimulator(withSale({ estimatedCents: 0 }));
+    expect(sentences()).toEqual(["Imposto estimado: R$ 0,00"]);
+    expect(screen.getByText(TAX_NOTE)).toBeInTheDocument();
+  });
+
+  it("RN-15: venda só isenta mostra a frase, sem a nota", () => {
+    renderSimulator(withSale({ exemptCents: 200_000 }));
+    expect(sentences()).toEqual(["LCI/LCA: isenta."]);
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument();
+  });
+
+  it("RN-15: venda mista mostra as frases na ordem", () => {
+    renderSimulator(
+      withSale({
+        estimatedCents: 600,
+        exemptCents: 100,
+        notCalculatedCents: 100,
+        missingData: [{ code: "BOVA11", missing: ["quantity"] }],
+      }),
+    );
+    expect(sentences()).toEqual([
+      "Imposto estimado: R$ 6,00",
+      "LCI/LCA: isenta.",
+      "Outros títulos: o app não calcula.",
+      "Sem dados para estimar BOVA11: informe quantidade e preço médio em Posições.",
+    ]);
+  });
+
+  it.each([
+    [["BOVA11", "IBOB11"], "BOVA11 e IBOB11"],
+    [["BOVA11", "IBOB11", "WRLD11"], "BOVA11, IBOB11 e WRLD11"],
+  ])("RN-15: sem dados, une os códigos %s", (codes, joined) => {
+    renderSimulator(
+      withSale({
+        missingData: codes.map((code) => ({
+          code,
+          missing: ["averagePrice" as const],
+        })),
+      }),
+    );
+    expect(sentences()).toEqual([
+      `Sem dados para estimar ${joined}: informe quantidade e preço médio em Posições.`,
+    ]);
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument();
+  });
+
+  it("RN-15: durante o recálculo nenhuma frase de imposto aparece", async () => {
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
+    renderSimulator(withSale({ estimatedCents: 6_000, exemptCents: 100 }));
+    type("1.000,00");
+    expect(sentences()).toEqual([]);
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument();
+    await advance(250);
+    expect(sentences()).toEqual([]);
+  });
+
+  it("RN-15: compras não têm texto de imposto", () => {
+    renderSimulator();
+    expect(sentences()).toEqual([]);
+    expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument();
   });
 });

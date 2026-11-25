@@ -32,9 +32,11 @@ type Row = {
   classOption: ClassOption;
   value: string;
   averagePrice: string;
+  quantity: string;
 };
 
-type Field = "code" | "description" | "valueCents" | "averagePriceCents";
+type Field =
+  "code" | "description" | "valueCents" | "averagePriceCents" | "quantity";
 type RowErrors = Partial<Record<Field | "remove", string>>;
 
 const FIELDS: readonly Field[] = [
@@ -42,9 +44,23 @@ const FIELDS: readonly Field[] = [
   "description",
   "valueCents",
   "averagePriceCents",
+  "quantity",
 ];
 
 const centsToText = (cents: number) => formatBRL(cents).replace("R$ ", "");
+
+const quantityFormat = new Intl.NumberFormat("pt-BR");
+// Só dígitos, com pontos de milhar opcionais: "1500" ou "1.500".
+const QUANTITY_INPUT = /^(\d{1,3}(\.\d{3})+|\d+)$/;
+
+/** Vazio é `null`; texto que não é inteiro vira NaN, que o esquema recusa. */
+function parseQuantity(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  return QUANTITY_INPUT.test(trimmed)
+    ? Number(trimmed.replace(/\./g, ""))
+    : Number.NaN;
+}
 
 function toRow(position: PositionDto): Row {
   return {
@@ -61,6 +77,10 @@ function toRow(position: PositionDto): Row {
       position.averagePriceCents === null
         ? ""
         : centsToText(position.averagePriceCents),
+    quantity:
+      position.quantity === null
+        ? ""
+        : quantityFormat.format(position.quantity),
   };
 }
 
@@ -74,6 +94,7 @@ function toInput(row: Row): PositionInput {
     valueCents: parseBRL(row.value) ?? Number.NaN,
     averagePriceCents:
       averagePrice === "" ? null : (parseBRL(averagePrice) ?? Number.NaN),
+    quantity: parseQuantity(row.quantity),
   };
   if (row.classOption === "rule") return { ...base, mapping: "automatic" };
   return {
@@ -120,6 +141,7 @@ function newRow(): Row {
     classOption: "rule",
     value: "",
     averagePrice: "",
+    quantity: "",
   };
 }
 
@@ -411,6 +433,12 @@ function PositionRowEditor({
         value={row.averagePrice}
         onChange={(averagePrice) => onChange({ averagePrice })}
         error={errors.averagePriceCents}
+      />
+      <ValueField
+        label="Quantidade"
+        value={row.quantity}
+        onChange={(quantity) => onChange({ quantity })}
+        error={errors.quantity}
       />
       <div>
         <SecondaryButton onClick={onRemove}>Remover</SecondaryButton>
