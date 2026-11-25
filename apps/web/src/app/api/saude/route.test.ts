@@ -25,13 +25,13 @@ afterAll(async () => {
 });
 
 describe("GET /api/saude", () => {
-  it("com a tabela vazia lista as seis fontes como nunca atualizadas (CA15)", async () => {
+  it("com a tabela vazia lista as sete fontes como nunca atualizadas (CA15; SPEC-58 CA7)", async () => {
     const response = await handleHealth({ read });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       ok: true,
-      fontes: ["selic", "cdi", "ptax", "focus", "anbima", "yahoo"].map(
+      fontes: ["selic", "cdi", "ptax", "focus", "anbima", "yahoo", "ipca"].map(
         (fonte) => ({
           fonte,
           ultimoSucessoEm: null,
@@ -48,6 +48,7 @@ describe("GET /api/saude", () => {
       "focus",
       "anbima",
       "yahoo",
+      "ipca",
     ]);
   });
 

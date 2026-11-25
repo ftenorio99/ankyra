@@ -10,6 +10,7 @@ export const DATA_SOURCES = [
   "focus",
   "anbima",
   "yahoo",
+  "ipca",
 ] as const;
 
 export type DataSource = (typeof DATA_SOURCES)[number];
