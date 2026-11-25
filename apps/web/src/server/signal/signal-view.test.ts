@@ -51,6 +51,7 @@ function view(overrides: Partial<SignalViewInput> = {}) {
     positions: EXAMPLE,
     series: S6,
     calendar: copomCalendar,
+    focusSurvey: [],
     now: NOW,
     ...overrides,
   });
@@ -261,5 +262,22 @@ describe("buildSignalView: valor para a Âncora (RN-22)", () => {
     expect(
       result.status === "ready" && result.simulation?.amountToAnchorCents,
     ).toBeNull();
+  });
+});
+
+describe("buildSignalView: Focus (SPEC-55)", () => {
+  const focusSurvey = [
+    { surveyDate: "2026-11-20", meeting: "R8/2026", median: "15.0000" },
+  ];
+
+  it("CA5: a vista desatualizada também traz a expectativa", () => {
+    const result = view({ series: [], focusSurvey });
+    expect(result.status).toBe("stale");
+    expect(result.focus?.next.median).toBe("15.0000");
+  });
+
+  it("RN-20 (CA6): uma mediana de alta não muda o estado nem a simulação", () => {
+    const result = view({ focusSurvey });
+    expect({ ...result, focus: null }).toEqual(view());
   });
 });

@@ -24,9 +24,11 @@ import {
   nextMeeting,
   simulateChange,
 } from "@ankyra/core";
+import type { FocusOutlook, FocusSelicRow } from "@ankyra/market-data";
 import methodologyJson from "../../../../../config/metodologia-v1.json";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import { type PlanPosition, planEnd } from "../plan/simulation";
+import { upcomingFocusOutlook } from "./focus-outlook";
 
 const methodology = loadMethodology(methodologyJson);
 
@@ -57,6 +59,8 @@ type SignalViewBase = {
   recent: Array<{ meeting: CopomMeeting; decision: MeetingDecision }>;
   next: CopomMeeting | null;
   nextInProgress: boolean;
+  /** Expectativas do Focus, só como contexto (RN-20); `null` sem expectativa. */
+  focus: FocusOutlook | null;
 };
 
 /** Vista da tela Sinais (SPEC-49). Sem dados de exemplo e sem escrita. */
@@ -77,6 +81,8 @@ export type SignalViewInput = {
   positions: readonly PlanPosition[];
   series: SelicSeries;
   calendar: CopomCalendar;
+  /** Reuniões da pesquisa mais recente do Focus; vazia sem pesquisa gravada. */
+  focusSurvey: readonly FocusSelicRow[];
   now: Date;
 };
 
@@ -165,11 +171,11 @@ function simulate(
 
 /**
  * Vista da tela Sinais (SPEC-49) para o mês de `now`: estado do sinal, as três
- * últimas decisões do Copom, a próxima reunião, o aviso de RN-21 e a
- * simulação. Sem I/O e sem relógio: `now` entra por parâmetro.
+ * últimas decisões do Copom, a próxima reunião, o aviso de RN-21, a simulação e
+ * as expectativas do Focus, que não entram em nenhum outro campo (RN-20). Sem I/O e sem relógio: `now` entra por parâmetro.
  */
 export function buildSignalView(input: SignalViewInput): SignalView {
-  const { positions, series, calendar, now } = input;
+  const { positions, series, calendar, focusSurvey, now } = input;
   const end = planEnd(now);
   const today = civilDateInSaoPaulo(now);
 
@@ -192,6 +198,7 @@ export function buildSignalView(input: SignalViewInput): SignalView {
     recent,
     next,
     nextInProgress: next !== null && next.start <= today && today <= next.end,
+    focus: upcomingFocusOutlook(focusSurvey, calendar, today),
   };
 
   // A série cobre `fim` quando o último ponto é do último dia de `fim` ou depois (RN-23).

@@ -3,6 +3,7 @@ import {
   fetchFocusSelic,
   pickFocusOutlook,
   type FocusOutlook,
+  type FocusSelicRow,
   type FocusSurvey,
   type SgsFetchOptions,
 } from "@ankyra/market-data";
@@ -58,15 +59,16 @@ export async function readLatestFocusSurveyDate(
 }
 
 /**
- * Próxima reunião e oitava à frente da pesquisa mais recente gravada. Tabela
- * vazia: `null`. A mediana sai com quatro casas, como o banco devolve.
+ * Todas as reuniões da pesquisa mais recente gravada, sem ordem garantida.
+ * Tabela vazia: lista vazia. A mediana sai com quatro casas, como o banco
+ * devolve.
  */
-export async function readFocusSelicOutlook(
+export async function readLatestFocusSurvey(
   db: Database,
-): Promise<FocusOutlook | null> {
+): Promise<FocusSelicRow[]> {
   const latest = await readLatestFocusSurveyDate(db);
-  if (latest === null) return null;
-  const rows = await db
+  if (latest === null) return [];
+  return db
     .select({
       surveyDate: focusSelic.surveyDate,
       meeting: focusSelic.meeting,
@@ -74,5 +76,14 @@ export async function readFocusSelicOutlook(
     })
     .from(focusSelic)
     .where(eq(focusSelic.surveyDate, latest));
-  return pickFocusOutlook(rows);
+}
+
+/**
+ * Próxima reunião e oitava à frente da pesquisa mais recente gravada, sem cruzar
+ * com o calendário do Copom. Tabela vazia: `null`.
+ */
+export async function readFocusSelicOutlook(
+  db: Database,
+): Promise<FocusOutlook | null> {
+  return pickFocusOutlook(await readLatestFocusSurvey(db));
 }

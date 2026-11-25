@@ -95,6 +95,7 @@ vi.mock("../../server/signal/session-signal", () => ({
     previousState: "inside",
     changeAfterClose: null,
     simulation: null,
+    focus: null,
   }),
 }));
 

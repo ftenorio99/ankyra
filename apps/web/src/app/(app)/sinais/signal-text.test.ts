@@ -5,6 +5,8 @@ import {
   changeAfterCloseText,
   conclusionText,
   decisionText,
+  focusNoteText,
+  focusRateText,
   justificationText,
   simulationLinkText,
   simulationTexts,
@@ -27,6 +29,7 @@ function ready(overrides: Partial<ReadySignalView> = {}): ReadySignalView {
     previousState: "inside",
     changeAfterClose: null,
     simulation: null,
+    focus: null,
     ...overrides,
   } as ReadySignalView;
 }
@@ -200,5 +203,28 @@ describe("simulação (RN-22, CA9, CA10)", () => {
     );
     expect(amountText(0)).toBe("Hoje não há valor no bloco Brasil para mover.");
     expect(amountText(null)).toBeNull();
+  });
+});
+
+describe("Focus (SPEC-55)", () => {
+  it("CA1: percentual com vírgula e ao menos duas casas, sem arredondar", () => {
+    expect(focusRateText("13.7500")).toBe("13,75%");
+    expect(focusRateText("13.0000")).toBe("13,00%");
+    expect(focusRateText("13.5000")).toBe("13,50%");
+    expect(focusRateText("11.1250")).toBe("11,125%");
+    expect(focusRateText("11.0625")).toBe("11,0625%");
+    expect(focusRateText("10.0000")).toBe("10,00%");
+  });
+
+  it("CA2: com pesquisa, a frase traz o Focus, a data e o aviso de termômetro", () => {
+    expect(focusNoteText("2026-11-20")).toBe(
+      "Pesquisa Focus de 20 de nov 2026. É só um termômetro.",
+    );
+  });
+
+  it("CA4: sem pesquisa, a frase diz que não há expectativa", () => {
+    expect(focusNoteText(null)).toBe(
+      "Não há expectativa do Focus. É só um termômetro.",
+    );
   });
 });
