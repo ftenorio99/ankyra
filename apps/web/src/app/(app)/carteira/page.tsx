@@ -1,9 +1,4 @@
-import {
-  REFERENCE_RISK_V1,
-  type RiskGroup,
-  riskConcentration,
-} from "@ankyra/core";
-import { ActionLink, BigNumber, ListRow, Section } from "../../../components";
+import { ActionLink, BigNumber, Section } from "../../../components";
 import {
   formatBRL,
   formatInstantDate,
@@ -14,18 +9,13 @@ import styles from "../screen.module.css";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./block-roles";
 import { OutsideStrategyList } from "./posicoes/outside-strategy-list";
 import { PortfolioBlocks, type PortfolioBlockView } from "./portfolio-blocks";
+import { RiskSection } from "./risk-breakdown";
 
 export const metadata = { title: "Carteira · Ankyra" };
 
-const RISK_ROWS: readonly { group: RiskGroup; label: string }[] = [
-  { group: "anchorInflation", label: "Âncora e Inflação" },
-  { group: "brazil", label: "Brasil" },
-  { group: "world", label: "Mundo" },
-];
-
 /** Carteira (`/carteira`): os quatro blocos, de onde vem o risco e as posições. */
 export default async function PortfolioPage() {
-  const { positions, updatedAt, summary, blocks, signal } =
+  const { positions, updatedAt, summary, blocks, signal, risk } =
     await loadSessionPortfolio();
 
   const blockViews: PortfolioBlockView[] = BLOCK_ORDER.map((id) => {
@@ -70,7 +60,6 @@ export default async function PortfolioPage() {
     };
   });
 
-  const concentrated = riskConcentration(REFERENCE_RISK_V1.shares);
   const empty = summary.totalCents === 0;
 
   return (
@@ -100,39 +89,7 @@ export default async function PortfolioPage() {
         <PortfolioBlocks blocks={blockViews} />
       </Section>
 
-      <Section label="De onde vem o risco">
-        <p className={styles.plain}>
-          Com os pesos-alvo, de onde vem a oscilação da carteira.
-        </p>
-        {RISK_ROWS.map(({ group, label }) => {
-          const share = REFERENCE_RISK_V1.shares[group] * 100;
-          return (
-            <div key={group}>
-              <ListRow label={label} value={formatPercent(share)} />
-              <div
-                className={styles.riskBar}
-                role="img"
-                aria-label={`${label}: ${formatPercent(share)} do risco`}
-              >
-                <div style={{ width: `${share}%` }} />
-              </div>
-            </div>
-          );
-        })}
-        <ListRow
-          label="Volatilidade estimada"
-          value={`${formatPercent(REFERENCE_RISK_V1.volatility * 100)} a.a.`}
-        />
-        <p className={styles.note}>
-          Valores de referência da v1, com os pesos-alvo.
-        </p>
-        {concentrated.length > 0 && (
-          <p className={styles.statement}>
-            Brasil ou Mundo responde por mais de 70% do risco. É sinal de
-            revisão.
-          </p>
-        )}
-      </Section>
+      <RiskSection risk={risk} />
 
       <Section label="Posições">
         <p className={styles.plain}>

@@ -7,6 +7,8 @@ import type {
   PositionDto,
   PositionsResponse,
 } from "../../../server/contracts/positions";
+import type * as SessionPortfolioModule from "../../../server/portfolio/session-portfolio";
+import type { PortfolioRisk } from "../../../server/portfolio/session-portfolio";
 import PortfolioPage from "./page";
 import { deviationText } from "./portfolio-blocks";
 
@@ -18,7 +20,25 @@ const readSelicSeries = vi.fn<() => Promise<SelicSeries>>();
 vi.mock("../../../server/market-data/selic-target", () => ({
   readSelicSeries: () => readSelicSeries(),
 }));
+vi.mock("../../../server/market-data/monthly-returns", () => ({
+  readMonthlyReturns: async () => [],
+}));
 vi.mock("../../../db/client", () => ({ getDb: () => ({}) }));
+// `fakeRisk` troca só a divisão do risco, montada à mão pelo teste.
+let fakeRisk: PortfolioRisk | null = null;
+vi.mock(
+  "../../../server/portfolio/session-portfolio",
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof SessionPortfolioModule>();
+    return {
+      ...actual,
+      loadSessionPortfolio: async () => {
+        const portfolio = await actual.loadSessionPortfolio();
+        return { ...portfolio, risk: fakeRisk ?? portfolio.risk };
+      },
+    };
+  },
+);
 
 // Hoje: 22/11/2026 → fim = 2026-10 (último dia 2026-10-31).
 const INSIDE_SERIES: SelicSeries = [{ date: "2026-10-31", value: 14.5 }];
@@ -68,6 +88,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-22T15:00:00Z"));
   setPositions([]);
+  fakeRisk = null;
   readSelicSeries.mockResolvedValue(INSIDE_SERIES);
 });
 
@@ -192,26 +213,153 @@ describe("Carteira sem posições em classe (CA8)", () => {
   });
 });
 
-describe("Carteira: risco (CA9, RN-19)", () => {
-  it("mostra os valores de referência da v1, sem o aviso de 70%", async () => {
+function currentRisk(
+  shares: { anchorInflation: number; brazil: number; world: number },
+  volatility = 0.053,
+): PortfolioRisk {
+  return {
+    kind: "current",
+    from: "2012-01",
+    to: "2026-10",
+    breakdown: {
+      classShares: {
+        CDI: shares.anchorInflation,
+        IMAB5: 0,
+        IBOV: shares.brazil,
+        IMAB5P: 0,
+        IRFM: 0,
+        GLOBAL: shares.world,
+      },
+      shares,
+      contributions: {
+        anchorInflation: shares.anchorInflation * volatility,
+        brazil: shares.brazil * volatility,
+        world: shares.world * volatility,
+      },
+      volatility,
+    },
+  };
+}
+
+const NO_POSITIONS_TEXT =
+  "Informe suas posições para ver a divisão com os pesos da sua carteira.";
+const NO_RETURNS_TEXT =
+  "Faltam retornos mensais desde jan 2012 para calcular com os pesos da sua carteira.";
+const REFERENCE_NOTE = "Valores de referência da v1, com os pesos-alvo.";
+const CONCENTRATION = /mais de 70% do risco/;
+
+const bar = (label: string, value: string) =>
+  screen.getByRole("img", { name: `${label}: ${value} do risco` });
+
+describe("Carteira: risco com os pesos atuais (CA9, RN-19)", () => {
+  it("RN-19: mostra a frase, as partes, a volatilidade e a nota da janela", async () => {
+    setPositions([dto({ code: "BOVA11" })]);
+    fakeRisk = currentRisk({
+      anchorInflation: 0.022,
+      brazil: 0.6,
+      world: 0.378,
+    });
     render(await PortfolioPage());
     expect(
-      screen.getByRole("heading", { name: "De onde vem o risco" }),
+      screen.getByText(
+        "Com os pesos atuais da sua carteira, de onde vem a oscilação.",
+      ),
     ).toBeInTheDocument();
-    for (const [label, value] of [
-      ["Âncora e Inflação", "6%"],
-      ["Brasil", "43%"],
-      ["Mundo", "52%"],
-    ]) {
-      expect(
-        screen.getByRole("img", { name: `${label}: ${value} do risco` }),
-      ).toBeInTheDocument();
-    }
-    expect(screen.getByText("3,7% a.a.")).toBeInTheDocument();
+    expect(bar("Âncora e Inflação", "2,2%")).toBeInTheDocument();
+    expect(bar("Brasil", "60%")).toBeInTheDocument();
+    expect(bar("Mundo", "37,8%")).toBeInTheDocument();
+    expect(screen.getByText("5,3% a.a.")).toBeInTheDocument();
     expect(
-      screen.getByText("Valores de referência da v1, com os pesos-alvo."),
+      screen.getByText(
+        "Calculado com os pesos atuais e os retornos mensais de jan 2012 a out 2026.",
+      ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/mais de 70% do risco/)).toBeNull();
+    expect(screen.queryByText(/Valores de referência da v1/)).toBeNull();
+    expect(screen.queryByText(/^Com os pesos-alvo/)).toBeNull();
+  });
+});
+
+describe("Carteira: risco de referência (CA10, RN-19)", () => {
+  it.each([
+    ["sem posição", [] as PositionDto[], NO_POSITIONS_TEXT],
+    [
+      "só fora da estratégia",
+      [dto({ code: "Cripto", assetClass: null, mapping: "manual" })],
+      NO_POSITIONS_TEXT,
+    ],
+    ["com posição e sem retornos", [dto({ code: "BOVA11" })], NO_RETURNS_TEXT],
+  ])(
+    "RN-19: %s mostra os valores da v1 e o motivo",
+    async (_name, positions, reason) => {
+      setPositions(positions);
+      render(await PortfolioPage());
+      expect(
+        screen.getByRole("heading", { name: "De onde vem o risco" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          "Com os pesos-alvo, de onde vem a oscilação da carteira.",
+        ),
+      ).toBeInTheDocument();
+      expect(bar("Âncora e Inflação", "6%")).toBeInTheDocument();
+      expect(bar("Brasil", "43%")).toBeInTheDocument();
+      expect(bar("Mundo", "52%")).toBeInTheDocument();
+      expect(screen.getByText("3,7% a.a.")).toBeInTheDocument();
+      const note = screen.getByText(REFERENCE_NOTE);
+      expect(note.nextElementSibling).toHaveTextContent(reason);
+      expect(screen.queryByText(CONCENTRATION)).toBeNull();
+    },
+  );
+});
+
+describe("Carteira: formato das partes (CA11, RN-19)", () => {
+  const width = (element: HTMLElement) =>
+    (element.firstElementChild as HTMLElement).style.width;
+
+  it("RN-19: o que arredonda para zero mostra 0%, sem sinal", async () => {
+    fakeRisk = currentRisk({
+      anchorInflation: -0.0001,
+      brazil: 0.0004,
+      world: 0.9997,
+    });
+    render(await PortfolioPage());
+    expect(bar("Âncora e Inflação", "0%")).toBeInTheDocument();
+    expect(bar("Brasil", "0%")).toBeInTheDocument();
+    expect(screen.queryByText("−0%")).toBeNull();
+  });
+
+  it("RN-19: parte negativa tem barra vazia; acima de 100%, barra cheia", async () => {
+    fakeRisk = currentRisk({
+      anchorInflation: -0.013,
+      brazil: -0.007,
+      world: 1.02,
+    });
+    render(await PortfolioPage());
+    expect(width(bar("Âncora e Inflação", "−1,3%"))).toBe("0%");
+    expect(width(bar("Mundo", "102%"))).toBe("100%");
+    expect(screen.getByText("−1,3%")).toBeInTheDocument();
+  });
+});
+
+describe("Carteira: aviso de 70% com os pesos atuais (CA12, RN-19)", () => {
+  it("RN-19: Brasil com 70,04% avisa, mesmo mostrando 70%", async () => {
+    fakeRisk = currentRisk({
+      anchorInflation: 0.1,
+      brazil: 0.7004,
+      world: 0.1996,
+    });
+    render(await PortfolioPage());
+    expect(bar("Brasil", "70%")).toBeInTheDocument();
+    expect(screen.getByText(CONCENTRATION)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["Mundo com 70% exatos", { anchorInflation: 0.1, brazil: 0.2, world: 0.7 }],
+    ["Brasil com 69%", { anchorInflation: 0.1, brazil: 0.69, world: 0.21 }],
+  ])("RN-19: %s não avisa", async (_name, shares) => {
+    fakeRisk = currentRisk(shares);
+    render(await PortfolioPage());
+    expect(screen.queryByText(CONCENTRATION)).toBeNull();
   });
 });
 
