@@ -537,3 +537,18 @@ Arquivos: `packages/core/src/tax.ts`; em `apps/web/src`, `server/plan/simulation
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
+
+### Divisão do risco com os pesos atuais (SPEC-57)
+
+| Termo                                | Nome em inglês                           |
+| ------------------------------------ | ---------------------------------------- |
+| pesos atuais por classe              | `currentClassWeights`                    |
+| início da janela do risco            | `RISK_WINDOW_START`                      |
+| covariância dos retornos             | `Covariance` / `riskCovariance`          |
+| divisão do risco com os pesos atuais | `RiskBreakdown` / `riskBreakdown`        |
+| parte do risco (por grupo)           | `shares`                                 |
+| parte do risco (por classe)          | `classShares`                            |
+| contribuição absoluta                | `contributions`                          |
+| situação da seção de risco           | `risk.kind` (`"current"`, `"reference"`) |
+
+Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio/session-portfolio.ts` e `app/(app)/carteira/risk-breakdown.tsx`.
