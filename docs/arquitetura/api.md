@@ -195,7 +195,10 @@ CLI, servidor MCP e bot usam estas mesmas rotas com chave de API de escopo limit
 
 ### `POST /api/jobs/series-mensais`
 
-Atualiza as séries mensais de retorno (`monthly_returns`) das fontes `cdi`, `ptax`, `anbima` e `yahoo`, nessa ordem. Lê a janela de 12 competências fechadas e busca só o que falta. Cada fonte grava numa transação e registra o próprio frescor; a falha de uma não derruba as outras. O mês corrente nunca é gravado.
+Atualiza as séries mensais de retorno (`monthly_returns`) das fontes `cdi`, `ptax`, `anbima` e `yahoo` e os indicadores do termômetro (`market_indicators`) das fontes `ptax` e `ipca`, nessa ordem: `cdi`, `ptax`, `anbima`, `yahoo`, `ipca`. Lê a janela de 12 competências fechadas e busca só o que falta. Cada fonte grava numa transação e registra o próprio frescor; a falha de uma não derruba as outras. O mês corrente nunca é gravado.
+
+- `ptax` grava o retorno `USD` em `monthly_returns` e o nível da PTAX (`USD_BRL`) em `market_indicators`, na mesma transação. Busca as competências em que falta um ou outro e grava cada um só onde falta: um retorno já gravado (inclusive `seed`) não é regravado. O `cobreAte` continua medido pelos retornos `USD`.
+- `ipca` grava o IPCA em 12 meses (`IPCA_12M`, SGS 13522) em `market_indicators`, como vem, nas competências em que falta. O `cobreAte` é o último dia da maior competência gravada. O IPCA do mês anterior costuma sair depois do dia 6: até lá, a fonte responde com sucesso sem aquele mês, e a próxima execução tenta de novo.
 
 Resposta de 200 (todas as fontes bem): `fim` é a última competência fechada, e `fontes` traz, por fonte, `gravadas` (competências gravadas nesta execução) e `cobreAte`. Fonte com falha aparece só como `{ "fonte": "...", "ok": false }`. Falha de fonte (`MarketDataError`) responde 502 `fonte-indisponivel`; falha inesperada responde 500 `erro-interno`, e a inesperada vence a de fonte.
 
@@ -221,7 +224,8 @@ Resposta de 200 (todas as fontes bem): `fim` é a última competência fechada, 
       "ok": true,
       "gravadas": ["2026-10"],
       "cobreAte": "2026-10-31"
-    }
+    },
+    { "fonte": "ipca", "ok": true, "gravadas": [], "cobreAte": "2026-09-30" }
   ]
 }
 ```

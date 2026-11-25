@@ -552,3 +552,19 @@ Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido
 | situação da seção de risco           | `risk.kind` (`"current"`, `"reference"`) |
 
 Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio/session-portfolio.ts` e `app/(app)/carteira/risk-breakdown.tsx`.
+
+### Termômetro de câmbio e inflação (SPEC-58)
+
+| Português                                     | Inglês                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tabela de indicadores de mercado              | `market_indicators` / `marketIndicators` no Drizzle                                                     |
+| indicador do termômetro                       | `MarketIndicator` (`USD_BRL`, `IPCA_12M`); lista `MARKET_INDICATORS`                                    |
+| ponto de um indicador (competência e valor)   | `IndicatorPoint`                                                                                        |
+| termômetro na vista de Sinais                 | `thermometer` (`SignalView`); `indicators` (`SignalViewInput`)                                          |
+| dólar (PTAX de fim de mês) / IPCA em 12 meses | `usdBrl` / `ipca12m`                                                                                    |
+| série do IPCA em 12 meses (SGS 13522)         | `IPCA_12M_SERIES`                                                                                       |
+| fonte do IPCA no job das séries mensais       | `ipca`; fontes do job: `JobSource`                                                                      |
+| leitura, gravação, faltantes e cobertura      | `readLatestIndicators`, `upsertMarketIndicators`, `missingIndicatorCompetences`, `indicatorCoversUntil` |
+| textos do dólar, do IPCA e do mês do dado     | `usdBrlText`, `ipcaText`, `indicatorMonthText`                                                          |
+
+Arquivos: `packages/market-data/src/bcb-monthly.ts`; em `apps/web/src`, `db/schema.ts`, `server/market-data/market-indicators.ts`, `server/market-data/monthly-series-job.ts`, `server/market-data/freshness.ts`, `server/signal/` e `app/(app)/sinais/`; a migração `apps/web/drizzle/0008_market_indicators.sql`. No e2e, `tests/e2e/helpers/indicators.ts` (`seedIndicators`, `removeIndicators`).
