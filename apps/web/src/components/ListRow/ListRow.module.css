@@ -1,6 +1,5 @@
 .row {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
@@ -17,6 +16,16 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
+}
+
+/* Só a linha com nota quebra; o texto encolhe para o número ficar à direita. */
+.withFootnote {
+  flex-wrap: wrap;
+}
+
+.withFootnote .label {
+  flex: 1;
+  min-width: 0;
 }
 
 .footnote {

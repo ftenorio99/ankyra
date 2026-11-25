@@ -12,7 +12,9 @@ export function ListRow({
   footnote?: ReactNode;
 }) {
   return (
-    <div className={styles.row}>
+    <div
+      className={footnote ? `${styles.row} ${styles.withFootnote}` : styles.row}
+    >
       <span className={styles.label}>{label}</span>
       <span className={styles.value}>{value}</span>
       {footnote ? <span className={styles.footnote}>{footnote}</span> : null}
