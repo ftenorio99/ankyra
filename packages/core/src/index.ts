@@ -110,10 +110,16 @@ export {
   planBlockers,
 } from "./blockers";
 export {
+  type Covariance,
   type PortfolioSummary,
+  type RiskBreakdown,
   type RiskGroup,
   REFERENCE_RISK_V1,
+  RISK_WINDOW_START,
+  currentClassWeights,
+  riskBreakdown,
   riskConcentration,
+  riskCovariance,
   summarizePortfolio,
 } from "./portfolio";
 export {
