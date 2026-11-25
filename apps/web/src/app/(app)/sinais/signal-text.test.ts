@@ -7,10 +7,13 @@ import {
   decisionText,
   focusNoteText,
   focusRateText,
+  indicatorMonthText,
+  ipcaText,
   justificationText,
   simulationLinkText,
   simulationTexts,
   staleText,
+  usdBrlText,
 } from "./signal-text";
 
 function ready(overrides: Partial<ReadySignalView> = {}): ReadySignalView {
@@ -226,5 +229,25 @@ describe("Focus (SPEC-55)", () => {
     expect(focusNoteText(null)).toBe(
       "Não há expectativa do Focus. É só um termômetro.",
     );
+  });
+});
+
+describe("textos do termômetro (SPEC-58 CA9)", () => {
+  it("dólar com duas casas, arredondando a terceira meio para cima", () => {
+    expect(usdBrlText("5.4350")).toBe("R$ 5,44");
+    expect(usdBrlText("5.4349")).toBe("R$ 5,43");
+    expect(usdBrlText("5.9950")).toBe("R$ 6,00");
+  });
+
+  it("IPCA com vírgula, ao menos duas casas e o menos tipográfico", () => {
+    expect(ipcaText("4.6800")).toBe("4,68%");
+    expect(ipcaText("-0.2500")).toBe("−0,25%");
+    expect(ipcaText("0.0000")).toBe("0,00%");
+    expect(ipcaText("10.1250")).toBe("10,125%");
+  });
+
+  it("nota do mês do dado, por extenso", () => {
+    expect(indicatorMonthText("2026-10")).toBe("Dado de outubro de 2026.");
+    expect(indicatorMonthText("2025-03")).toBe("Dado de março de 2025.");
   });
 });

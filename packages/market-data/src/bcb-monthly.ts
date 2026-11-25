@@ -1,6 +1,6 @@
 import { type SgsFetchOptions, SgsError, fetchSgsSeries } from "./sgs";
 
-// Séries mensais do SGS usadas pelas séries de retorno. Os pontos vêm datados
+// Séries mensais do SGS usadas pelas séries de retorno e pelo termômetro. Os pontos vêm datados
 // no dia 1º da competência (`01/10/2026` é `2026-10`); outro dia é falha de
 // esquema.
 
@@ -9,6 +9,15 @@ export const CDI_MONTHLY_SERIES = 4391;
 
 /** PTAX venda de fim de mês (SGS 3696), no dia 1º da competência. */
 export const PTAX_MONTH_END_SERIES = 3696;
+
+/** IPCA acumulado em 12 meses, em percentual (SGS 13522), no dia 1º da competência. */
+export const IPCA_12M_SERIES = 13522;
+
+/** Séries percentuais: precisam ser maiores que −100 e podem ser negativas. */
+const PERCENT_SERIES: ReadonlySet<number> = new Set([
+  CDI_MONTHLY_SERIES,
+  IPCA_12M_SERIES,
+]);
 
 export interface MonthlySgsPoint {
   /** Competência `AAAA-MM`. */
@@ -37,9 +46,10 @@ export async function fetchSgsMonthly(
         detail,
       });
     if (!point.date.endsWith("-01")) throw schemaFailure("dia-diferente-de-01");
-    // CDI é percentual, que precisa ser maior que −100. PTAX é nível, que precisa ser maior que zero.
+    // CDI e IPCA são percentuais, que precisam ser maiores que −100. PTAX é
+    // nível, que precisa ser maior que zero.
     const value = Number(point.value);
-    const floor = series === CDI_MONTHLY_SERIES ? -100 : 0;
+    const floor = PERCENT_SERIES.has(series) ? -100 : 0;
     if (!Number.isFinite(value) || value <= floor) {
       throw schemaFailure("valor-fora-da-faixa");
     }

@@ -38,6 +38,7 @@ function deps(
 
 beforeEach(async () => {
   await db.execute(sql`DELETE FROM monthly_returns`);
+  await db.execute(sql`DELETE FROM market_indicators`);
   await db.execute(sql`DELETE FROM source_freshness`);
 });
 
@@ -129,11 +130,59 @@ describe("POST /api/jobs/series-mensais: mapeamento da resposta", () => {
     expect(body.fim).toBe("2026-10");
     expect(
       body.fontes.map((source: { fonte: string }) => source.fonte),
-    ).toEqual(["cdi", "ptax", "anbima", "yahoo"]);
+    ).toEqual(["cdi", "ptax", "anbima", "yahoo", "ipca"]);
     expect(body.fontes.every((source: { ok: boolean }) => source.ok)).toBe(
       true,
     );
     expect(body.erro).toBeUndefined();
+  });
+
+  it("SPEC-58 CA7: ipca é a quinta fonte, com gravadas e cobreAte", async () => {
+    const response = await handleMonthlySeriesJob(
+      request(`Bearer ${SECRET}`),
+      deps(monthlySourcesFetch()),
+    );
+    const body = await response.json();
+    expect(body.fontes[4]).toEqual({
+      fonte: "ipca",
+      ok: true,
+      gravadas: [
+        "2025-11",
+        "2025-12",
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08",
+        "2026-09",
+        "2026-10",
+      ],
+      cobreAte: "2026-10-31",
+    });
+  });
+
+  it("SPEC-58 CA6: falha da SGS no IPCA → 502 fonte-indisponivel, com as outras fontes bem", async () => {
+    const response = await handleMonthlySeriesJob(
+      request(`Bearer ${SECRET}`),
+      deps(
+        monthlySourcesFetch({
+          fail: (url) =>
+            url.includes("bcdata.sgs.13522")
+              ? new Response("", { status: 503 })
+              : null,
+        }),
+      ),
+    );
+    expect(response.status).toBe(502);
+    const body = await response.json();
+    expect(body.erro.codigo).toBe("fonte-indisponivel");
+    expect(body.fontes[4]).toEqual({ fonte: "ipca", ok: false });
+    expect(
+      body.fontes.slice(0, 4).every((source: { ok: boolean }) => source.ok),
+    ).toBe(true);
   });
 
   it("falha de fonte (PTAX 503) → 502 fonte-indisponivel, com a fonte sem código de erro", async () => {

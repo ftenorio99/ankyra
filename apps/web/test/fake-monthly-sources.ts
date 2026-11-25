@@ -48,9 +48,13 @@ export type SourceFakeOptions = {
   fail?: (url: string) => Response | Error | null;
   /** Remove da resposta do SGS 3696 os pontos com data a partir desta (`AAAA-MM-DD`). */
   ptaxCutoff?: string;
+  /** Remove da resposta do SGS 13522 os pontos com data a partir desta (`AAAA-MM-DD`). */
+  ipcaCutoff?: string;
+  /** Pontos a mais no fim da resposta do SGS 13522 (ex.: um do mês corrente), antes do filtro da janela. */
+  ipcaExtra?: { data: string; valor: string }[];
 };
 
-/** `fetch` falso com as respostas gravadas das quatro fontes. */
+/** `fetch` falso com as respostas gravadas das cinco fontes. */
 export function monthlySourcesFetch(
   options: SourceFakeOptions = {},
 ): typeof fetch {
@@ -78,6 +82,21 @@ export function monthlySourcesFetch(
       );
       if (options.ptaxCutoff) {
         const cutoff = options.ptaxCutoff;
+        points = points.filter((point) => brToIso(point.data) < cutoff);
+      }
+      return json(points);
+    }
+    if (url.includes("bcdata.sgs.13522")) {
+      calls.push(url);
+      let points = sgsWindow(url, [
+        ...(fixtureJson("sgs-13522-2025-10-2026-11-22.json") as {
+          data: string;
+          valor: string;
+        }[]),
+        ...(options.ipcaExtra ?? []),
+      ]);
+      if (options.ipcaCutoff) {
+        const cutoff = options.ipcaCutoff;
         points = points.filter((point) => brToIso(point.data) < cutoff);
       }
       return json(points);

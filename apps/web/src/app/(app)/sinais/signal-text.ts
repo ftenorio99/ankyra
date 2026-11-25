@@ -145,3 +145,29 @@ export function amountText(amountCents: number | null): string | null {
   if (amountCents === 0) return "Hoje não há valor no bloco Brasil para mover.";
   return `Iriam ${formatBRL(amountCents)} do bloco Brasil para a Âncora, pelos valores atuais das suas posições.`;
 }
+
+/**
+ * PTAX gravada com ponto ("5.4350") → reais com duas casas, arredondando a
+ * terceira casa meio para cima: "R$ 5,44". Opera no texto, sem ponto flutuante.
+ */
+export function usdBrlText(value: string): string {
+  const [integer = "0", fraction = ""] = value.split(".");
+  const digits = fraction.padEnd(3, "0");
+  const roundUp = Number(digits[2]) >= 5 ? 1 : 0;
+  const cents = Number(integer) * 100 + Number(digits.slice(0, 2)) + roundUp;
+  return formatBRL(cents);
+}
+
+/**
+ * IPCA em 12 meses gravado com ponto ("4.6800", "-0.2500") → percentual com
+ * vírgula, ao menos duas casas e o sinal de menos tipográfico: "4,68%",
+ * "−0,25%". Opera no texto, sem ponto flutuante.
+ */
+export function ipcaText(value: string): string {
+  return focusRateText(value).replace(/^-/, "−");
+}
+
+/** Nota do mês de um indicador do termômetro: "Dado de outubro de 2026." */
+export function indicatorMonthText(competence: string): string {
+  return `Dado de ${competenceInFull(competence)}.`;
+}

@@ -12,6 +12,7 @@ import {
 import {
   CDI_MONTHLY_SERIES,
   type FetchOptions,
+  IPCA_12M_SERIES,
   type ImaLevels,
   MarketDataError,
   PTAX_MONTH_END_SERIES,
@@ -23,6 +24,12 @@ import type { Database } from "../../db/client";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import { freshnessErrorCode, recordFailure, recordSuccess } from "./freshness";
 import {
+  type MarketIndicatorRow,
+  indicatorCoversUntil,
+  missingIndicatorCompetences,
+  upsertMarketIndicators,
+} from "./market-indicators";
+import {
   type MonthlyReturnRow,
   type MonthlySource,
   missingCompetences,
@@ -31,22 +38,29 @@ import {
   upsertMonthlyReturns,
 } from "./monthly-returns";
 
+/**
+ * Fonte do job: as que mantêm `monthly_returns` e a `ipca`, que grava só o
+ * IPCA em 12 meses em `market_indicators` (termômetro, RN-20).
+ */
+export type JobSource = MonthlySource | "ipca";
+
 /** Resultado de uma fonte: o que foi gravado nesta execução, ou a falha. */
 export type SourceOutcome =
   | {
-      source: MonthlySource;
+      source: JobSource;
       ok: true;
       written: string[];
       coversUntil: string | null;
     }
-  | { source: MonthlySource; ok: false; reason: "source" | "unexpected" };
+  | { source: JobSource; ok: false; reason: "source" | "unexpected" };
 
 /** Ordem de execução: `ptax` antes de `yahoo`, porque `GLOBAL` lê o dólar gravado. */
-const SOURCE_ORDER: readonly MonthlySource[] = [
+const SOURCE_ORDER: readonly JobSource[] = [
   "cdi",
   "ptax",
   "anbima",
   "yahoo",
+  "ipca",
 ];
 
 /** Classes que cada fonte grava em `monthly_returns`. */
@@ -62,6 +76,8 @@ type JobContext = {
   today: string;
   current: Competence;
   fim: Competence;
+  /** As 12 competências fechadas da janela. */
+  window: readonly Competence[];
   /** Competências da janela em que falta linha para a fonte. */
   missing: readonly Competence[];
   /** Primeira competência em falta: o início da gravação e da busca. */
@@ -102,25 +118,90 @@ async function cdiRows(ctx: JobContext): Promise<MonthlyReturnRow[]> {
   }));
 }
 
-/** PTAX de fim de mês: o retorno do dólar é a variação do nível entre competências. */
-async function ptaxRows(ctx: JobContext): Promise<MonthlyReturnRow[]> {
+/** O que uma fonte grava: retornos em `monthly_returns` e pontos em `market_indicators`. */
+type SourceRows = {
+  returns: MonthlyReturnRow[];
+  indicators: MarketIndicatorRow[];
+};
+
+const onlyReturns =
+  (rows: (ctx: JobContext) => Promise<MonthlyReturnRow[]>) =>
+  async (ctx: JobContext): Promise<SourceRows> => ({
+    returns: await rows(ctx),
+    indicators: [],
+  });
+
+/**
+ * PTAX de fim de mês: o retorno do dólar é a variação do nível entre
+ * competências, e o próprio nível vai para o termômetro (`USD_BRL`). Grava o
+ * retorno só onde ele falta (um `USD` já gravado, inclusive `seed`, fica como
+ * está) e o nível só onde ele falta.
+ */
+async function ptaxRows(ctx: JobContext): Promise<SourceRows> {
+  const [missingReturns, missingLevels] = await Promise.all([
+    missingCompetences(ctx.db, ctx.window, SOURCE_CLASSES.ptax),
+    missingIndicatorCompetences(ctx.db, ctx.window, "USD_BRL"),
+  ]);
+  const points = (
+    await fetchSgsMonthly(
+      PTAX_MONTH_END_SERIES,
+      { start: addMonths(ctx.first, -1), end: ctx.today },
+      ctx.options,
+    )
+  ).filter((point) => point.competence < ctx.current);
+  const levels: LevelPoint[] = points.map((point) => ({
+    competence: point.competence,
+    level: Number(point.value),
+  }));
+  const returnsWanted = new Set(missingReturns);
+  const levelsWanted = new Set(missingLevels);
+  return {
+    returns: inRange(returnsFromLevels(levels), ctx.first, ctx.fim)
+      .filter((row) => returnsWanted.has(row.competence))
+      .map((row) => ({
+        competence: row.competence,
+        assetClass: "USD",
+        value: row.value,
+        source: "ptax",
+      })),
+    indicators: points
+      .filter((point) => levelsWanted.has(point.competence as Competence))
+      .map((point) => ({
+        competence: point.competence as Competence,
+        indicator: "USD_BRL",
+        value: point.value,
+        source: "ptax",
+      })),
+  };
+}
+
+/**
+ * IPCA em 12 meses: grava cada ponto como veio, só nas competências da janela
+ * em que falta. O IPCA do mês anterior pode ainda não ter saído: a fonte grava
+ * o que veio e a próxima execução tenta de novo.
+ */
+async function ipcaRows(ctx: JobContext): Promise<SourceRows> {
   const points = await fetchSgsMonthly(
-    PTAX_MONTH_END_SERIES,
-    { start: addMonths(ctx.first, -1), end: ctx.today },
+    IPCA_12M_SERIES,
+    { start: ctx.first, end: ctx.today },
     ctx.options,
   );
-  const levels: LevelPoint[] = points
-    .filter((point) => point.competence < ctx.current)
-    .map((point) => ({
-      competence: point.competence,
-      level: Number(point.value),
-    }));
-  return inRange(returnsFromLevels(levels), ctx.first, ctx.fim).map((row) => ({
-    competence: row.competence,
-    assetClass: "USD",
-    value: row.value,
-    source: "ptax",
-  }));
+  const wanted = new Set(ctx.missing);
+  return {
+    returns: [],
+    indicators: points
+      .filter(
+        (point) =>
+          point.competence < ctx.current &&
+          wanted.has(point.competence as Competence),
+      )
+      .map((point) => ({
+        competence: point.competence as Competence,
+        indicator: "IPCA_12M",
+        value: point.value,
+        source: "ipca",
+      })),
+  };
 }
 
 /** IMA da Anbima: fechamento de cada competência necessária, e a anterior a ela. */
@@ -225,14 +306,53 @@ async function yahooRows(ctx: JobContext): Promise<MonthlyReturnRow[]> {
   return rows;
 }
 
-const ROWS_BY_SOURCE: Record<
-  MonthlySource,
-  (ctx: JobContext) => Promise<MonthlyReturnRow[]>
-> = {
-  cdi: cdiRows,
-  ptax: ptaxRows,
-  anbima: anbimaRows,
-  yahoo: yahooRows,
+type SourceSpec = {
+  /** Competências da janela em que falta algo que a fonte grava. */
+  missing: (
+    db: Database,
+    window: readonly Competence[],
+  ) => Promise<Competence[]>;
+  rows: (ctx: JobContext) => Promise<SourceRows>;
+  coversUntil: (db: Database) => Promise<string | null>;
+};
+
+/** Fonte que só mantém classes de `monthly_returns`. */
+function returnsSource(
+  source: MonthlySource,
+  rows: (ctx: JobContext) => Promise<MonthlyReturnRow[]>,
+): SourceSpec {
+  return {
+    missing: (db, window) =>
+      missingCompetences(db, window, SOURCE_CLASSES[source]),
+    rows: onlyReturns(rows),
+    coversUntil: (db) => sourceCoversUntil(db, SOURCE_CLASSES[source]),
+  };
+}
+
+const SOURCES: Record<JobSource, SourceSpec> = {
+  cdi: returnsSource("cdi", cdiRows),
+  ptax: {
+    // Falta o retorno `USD` ou o nível `USD_BRL`. A cobertura continua medida
+    // pelos retornos `USD`.
+    missing: async (db, window) => {
+      const [returns, levels] = await Promise.all([
+        missingCompetences(db, window, SOURCE_CLASSES.ptax),
+        missingIndicatorCompetences(db, window, "USD_BRL"),
+      ]);
+      const union = new Set([...returns, ...levels]);
+      return window.filter((competence) => union.has(competence));
+    },
+    rows: ptaxRows,
+    coversUntil: (db) => sourceCoversUntil(db, SOURCE_CLASSES.ptax),
+  },
+  anbima: returnsSource("anbima", anbimaRows),
+  yahoo: returnsSource("yahoo", yahooRows),
+  ipca: {
+    missing: (db, window) =>
+      missingIndicatorCompetences(db, window, "IPCA_12M"),
+    rows: ipcaRows,
+    coversUntil: (db) => indicatorCoversUntil(db, "IPCA_12M"),
+  },
 };
 
 function errorClass(error: unknown): string {
@@ -241,7 +361,7 @@ function errorClass(error: unknown): string {
 }
 
 /**
- * Job das séries mensais. Para cada fonte, em ordem: busca o que falta na janela
+ * Job das séries mensais e dos indicadores do termômetro. Para cada fonte, em ordem: busca o que falta na janela
  * de 12 competências fechadas, calcula, grava numa transação e registra o
  * frescor. Falha de uma fonte não derruba as outras. O mês corrente nunca é
  * gravado. O log leva só códigos e o nome da classe do erro.
@@ -252,6 +372,7 @@ export async function runMonthlySeriesJob(
     now: Date;
     log?: (line: string) => void;
     upsert?: typeof upsertMonthlyReturns;
+    upsertIndicators?: typeof upsertMarketIndicators;
   } & FetchOptions,
 ): Promise<{ end: Competence; sources: SourceOutcome[] }> {
   const {
@@ -259,6 +380,7 @@ export async function runMonthlySeriesJob(
     now,
     log = (line: string) => console.warn(line),
     upsert = upsertMonthlyReturns,
+    upsertIndicators = upsertMarketIndicators,
     ...fetchOptions
   } = input;
   // O `log` injetado também vai aos clientes, para que as tentativas saiam por ele.
@@ -271,11 +393,8 @@ export async function runMonthlySeriesJob(
 
   for (const source of SOURCE_ORDER) {
     try {
-      const missing = await missingCompetences(
-        db,
-        windowMonths,
-        SOURCE_CLASSES[source],
-      );
+      const spec = SOURCES[source];
+      const missing = await spec.missing(db, windowMonths);
       let written: string[] = [];
       if (missing.length > 0) {
         const ctx: JobContext = {
@@ -283,17 +402,24 @@ export async function runMonthlySeriesJob(
           today,
           current,
           fim,
+          window: windowMonths,
           missing,
           first: missing[0] ?? fim,
           options,
         };
-        const rows = await ROWS_BY_SOURCE[source](ctx);
-        if (rows.length > 0) {
-          await db.transaction(async (tx) => upsert(tx, rows));
+        const { returns, indicators } = await spec.rows(ctx);
+        // Retornos e indicadores da fonte numa transação só: ou tudo, ou nada.
+        if (returns.length > 0 || indicators.length > 0) {
+          await db.transaction(async (tx) => {
+            await upsertIndicators(tx, indicators);
+            if (returns.length > 0) await upsert(tx, returns);
+          });
         }
-        written = [...new Set(rows.map((row) => row.competence))].sort();
+        written = [
+          ...new Set([...returns, ...indicators].map((row) => row.competence)),
+        ].sort();
       }
-      const coversUntil = await sourceCoversUntil(db, SOURCE_CLASSES[source]);
+      const coversUntil = await spec.coversUntil(db);
       await recordSuccess(db, { source, at: now, coversUntil });
       sources.push({ source, ok: true, written, coversUntil });
     } catch (error) {
