@@ -8,9 +8,11 @@ import {
   type MonthlyReturns,
   type SelicSeries,
   type SimulationInput,
+  type RealQuotaClose,
   base100,
   irr,
   loadMethodology,
+  realQuota,
   simulate,
 } from "../src";
 import {
@@ -274,5 +276,148 @@ describe("entradas recusadas", () => {
     expect(() => base100(values as number[], multiplier as number)).toThrow(
       RangeError,
     );
+  });
+});
+
+/** Fechamento com `vb` e `c` em centavos. */
+const close = (
+  competence: string,
+  valueBeforeCents: number,
+  contributionCents = 0,
+): RealQuotaClose => ({ competence, valueBeforeCents, contributionCents });
+
+describe("cota real (RN-17)", () => {
+  const closes = [
+    close("2026-11", 10_000_000, 500_000),
+    close("2026-12", 10_605_000, 500_000),
+    close("2027-01", 11_200_000, 0),
+  ];
+
+  it("RN-17: retornos e cota real em base 100 conferidos contra o exemplo numérico (CA1)", () => {
+    const months = realQuota({ closes, start: "2026-11", end: "2026-12" });
+    expect(months.map((m) => m.month)).toEqual(["2026-11", "2026-12"]);
+    expect(Math.abs(months[0]!.monthlyReturn - 0.0105)).toBeLessThan(1e-9);
+    expect(
+      Math.abs(months[1]!.monthlyReturn - 0.008958038661008957),
+    ).toBeLessThan(1e-9);
+    expect(Math.abs(months[0]!.value - 101.05)).toBeLessThan(1e-9);
+    expect(Math.abs(months[1]!.value - 101.95520980669495)).toBeLessThan(1e-9);
+  });
+
+  it("RN-17: a cota real não passa de end", () => {
+    expect(
+      realQuota({ closes, start: "2026-11", end: "2026-11" }).map(
+        (m) => m.month,
+      ),
+    ).toEqual(["2026-11"]);
+  });
+
+  it("RN-17: retorno do mês com o aporte no fim do mês (CA2)", () => {
+    const [month] = realQuota({
+      closes: [close("2026-11", 100, 50), close("2026-12", 150)],
+      start: "2026-11",
+      end: "2026-11",
+    });
+    expect(month!.monthlyReturn).toBe(0);
+    expect(month!.value).toBe(100);
+  });
+
+  it("RN-17: a cota real para no primeiro mês sem fechamento (CA3)", () => {
+    // Buraco em 2026-12: 2026-11 não tem F(M+1), mesmo com fechamentos depois.
+    expect(
+      realQuota({
+        closes: [
+          close("2026-11", 10_000_000, 500_000),
+          close("2027-01", 11_000_000),
+          close("2027-02", 11_500_000),
+        ],
+        start: "2026-11",
+        end: "2027-01",
+      }),
+    ).toEqual([]);
+    // Sem F(M + 1) no último mês: só os meses anteriores.
+    expect(
+      realQuota({
+        closes: closes.slice(0, 2),
+        start: "2026-11",
+        end: "2026-12",
+      }).map((m) => m.month),
+    ).toEqual(["2026-11"]);
+    // Buraco no meio, depois de um mês calculável.
+    expect(
+      realQuota({
+        closes: [...closes.slice(0, 2), close("2027-02", 12_000_000)],
+        start: "2026-11",
+        end: "2027-02",
+      }).map((m) => m.month),
+    ).toEqual(["2026-11"]);
+  });
+
+  it("RN-17: sem fechamento em start a cota real fica vazia (CA3)", () => {
+    expect(
+      realQuota({ closes: closes.slice(1), start: "2026-11", end: "2026-12" }),
+    ).toEqual([]);
+    expect(realQuota({ closes: [], start: "2026-11", end: "2026-12" })).toEqual(
+      [],
+    );
+  });
+
+  it("RN-17: a cota real para com valor inicial zero (CA4)", () => {
+    expect(
+      realQuota({
+        closes: [close("2026-11", 0, 500_000), close("2026-12", 500_000)],
+        start: "2026-11",
+        end: "2026-11",
+      }),
+    ).toEqual([]);
+  });
+
+  it("RN-17: a cota real para com fator negativo (CA4)", () => {
+    expect(
+      realQuota({
+        closes: [
+          close("2026-11", 10_000_000, 500_000),
+          close("2026-12", 300_000),
+        ],
+        start: "2026-11",
+        end: "2026-11",
+      }),
+    ).toEqual([]);
+  });
+
+  it("RN-17: fator zero dá cota 0 sem parar ali, e o mês seguinte para por vb = 0 (CA4)", () => {
+    const months = realQuota({
+      closes: [
+        close("2026-11", 10_000_000, 0),
+        close("2026-12", 0, 0),
+        close("2027-01", 100),
+      ],
+      start: "2026-11",
+      end: "2026-12",
+    });
+    expect(months).toEqual([{ month: "2026-11", monthlyReturn: -1, value: 0 }]);
+  });
+
+  it.each<[string, RealQuotaClose[]]>([
+    ["centavos não inteiros", [close("2026-11", 100.5)]],
+    ["valor negativo", [close("2026-11", -1)]],
+    ["aporte negativo", [close("2026-11", 100, -1)]],
+    ["valor não finito", [close("2026-11", Number.POSITIVE_INFINITY)]],
+    ["aporte não finito", [close("2026-11", 100, Number.NaN)]],
+    ["competência inválida", [close("2026-13", 100)]],
+    [
+      "duas entradas na mesma competência",
+      [close("2026-11", 100), close("2026-11", 200)],
+    ],
+  ])("RN-17: realQuota com %s lança RangeError (CA5)", (_, input) => {
+    expect(() =>
+      realQuota({ closes: input, start: "2026-11", end: "2026-12" }),
+    ).toThrow(RangeError);
+  });
+
+  it("RN-17: realQuota com início depois do fim lança RangeError (CA5)", () => {
+    expect(() =>
+      realQuota({ closes, start: "2026-12", end: "2026-11" }),
+    ).toThrow(RangeError);
   });
 });
