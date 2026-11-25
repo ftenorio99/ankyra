@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
+import { clearSignInRateLimit } from "./helpers/rate-limit";
 import { removeSelicToday, seedSelicToday } from "./helpers/selic";
 
 // --bg dos dois temas (DESIGN.md).
@@ -93,4 +94,66 @@ test("plano: ordens do aporte padrão, recálculo ao digitar e aviso ao trocar o
       await expect(orders.getByText(/Comprar · /).first()).toBeVisible();
     });
   }
+});
+
+test("plano: imposto estimado na venda de ETF, só no rebalanceamento (CA15, RN-15)", async ({
+  page,
+}) => {
+  await clearSignInRateLimit();
+  await signIn(page);
+  await seedSelicToday();
+
+  await test.step("grava as posições com preço médio e quantidade", async () => {
+    await page.goto("/carteira/posicoes");
+    const first = page.getByRole("group", { name: "Posição 1" });
+    await first.getByLabel("Código").fill("BOVA11");
+    const bova = page.getByRole("group", { name: "BOVA11" });
+    await bova.getByLabel("Valor", { exact: true }).fill("10.000,00");
+    await bova.getByLabel("Preço médio").fill("80,00");
+    await bova.getByLabel("Quantidade").fill("100");
+    await page.getByRole("button", { name: "Adicionar posição" }).click();
+    await page
+      .getByRole("group", { name: "Posição 2" })
+      .getByLabel("Código")
+      .fill("LCI Banco X");
+    await page
+      .getByRole("group", { name: "LCI Banco X" })
+      .getByLabel("Valor", { exact: true })
+      .fill("1.000,00");
+    await page.getByRole("button", { name: "Salvar posições" }).click();
+    await expect(page.getByText("Posições salvas.")).toBeVisible();
+  });
+
+  await page.goto("/plano");
+  const orders = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Ordens" }) });
+  const note = orders.getByText("Estimativa. Confira com o seu preço médio.");
+
+  await test.step("a venda mostra 3% do valor vendido e a nota", async () => {
+    await page.getByRole("radio", { name: "Rebalancear tudo" }).check();
+    // A linha é o pai do texto do rótulo: sobe até o bloco que tem o número.
+    const sale = orders
+      .getByText("Vender · Brasil")
+      .locator("xpath=ancestor::div[1]");
+    await expect(sale).toContainText("BOVA11");
+    await expect(sale).toContainText("Imposto estimado: R$ ");
+    const cents = (await sale.innerText())
+      .match(/R\$\s[\d.]+,\d{2}/g)!
+      .map((text) => Number(text.replace(/\D/g, "")));
+    // Primeiro o valor da venda, depois o imposto: 20% de ganho × 15%.
+    expect(cents).toHaveLength(2);
+    expect(cents[1]).toBe(Math.round(cents[0]! * 0.03));
+    await expect(note).toHaveCount(1);
+  });
+
+  await test.step("no modo aporte não há texto de imposto", async () => {
+    await page.getByRole("radio", { name: "Só aportar" }).check();
+    await expect(orders).not.toContainText("—");
+    await expect(orders.getByText(/Comprar · /).first()).toBeVisible();
+    await expect(orders).not.toContainText("Imposto estimado");
+    await expect(orders).not.toContainText("isenta");
+    await expect(note).toHaveCount(0);
+  });
+  await clearSignInRateLimit();
 });
