@@ -10,7 +10,10 @@ const LESSONS_DIR = path.resolve(
 
 describe("lições de content/aprender (SPEC-78 CA1)", () => {
   it("devolve as 8 lições em ordem, com o slug do nome do arquivo", () => {
-    const files = fs.readdirSync(LESSONS_DIR).sort();
+    const files = fs
+      .readdirSync(LESSONS_DIR)
+      .filter((file) => file.endsWith(".md"))
+      .sort();
     const lessons = listLessons();
     expect(lessons).toHaveLength(8);
     expect(lessons.map((lesson) => lesson.order)).toEqual([

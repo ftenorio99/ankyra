@@ -1,0 +1,292 @@
+{
+  "questions": [
+    {
+      "id": "01-o-desafio-do-investidor-brasileiro-01",
+      "lesson": "01-o-desafio-do-investidor-brasileiro",
+      "question": "Na Carteira Âncora, qual é a régua prática após o imposto de renda para avaliar o retorno da pessoa física?",
+      "options": [
+        "LCI ou LCA pós-fixada a 92% do CDI",
+        "100% do CDI bruto antes dos impostos",
+        "Poupança corrigida pela inflação do IPCA"
+      ],
+      "answer": 0,
+      "explanation": "LCI e LCA são isentas de imposto de renda para pessoa física. Nos testes de 2012 a 2026, uma LCI/LCA a 92% do CDI superou no líquido um CDB a 100% do CDI tributado."
+    },
+    {
+      "id": "01-o-desafio-do-investidor-brasileiro-02",
+      "lesson": "01-o-desafio-do-investidor-brasileiro",
+      "question": "Em 2024, o IMA-B 5 subiu 6,2% enquanto o CDI acumulou 10,9%. Como a metodologia avalia esse resultado?",
+      "options": [
+        "Como ano positivo, porque o retorno nominal foi maior que zero",
+        "Como ano abaixo da base, porque ficou abaixo do CDI no mesmo período",
+        "Como empate técnico, porque superou a inflação do período"
+      ],
+      "answer": 1,
+      "explanation": "Todo resultado é medido como excesso sobre o CDI. Um ativo só cumpre o papel de retorno quando entrega mais que o CDI no mesmo período."
+    },
+    {
+      "id": "01-o-desafio-do-investidor-brasileiro-03",
+      "lesson": "01-o-desafio-do-investidor-brasileiro",
+      "question": "Por que os ganhos extraordinários de títulos IPCA longos entre 2004 e 2022 não devem ser projetados como regra?",
+      "options": [
+        "Porque vieram de uma queda estrutural do juro real difícil de se repetir na mesma escala",
+        "Porque títulos IPCA longos deixaram de ser negociados no Tesouro Direto",
+        "Porque o imposto de renda sobre títulos públicos passou a ser de 30%"
+      ],
+      "answer": 0,
+      "explanation": "O juro real caiu de cerca de 12% para perto de 5% naquele ciclo. Partindo de um juro neutro mais alto, esse movimento dificilmente se repete com a mesma força."
+    },
+    {
+      "id": "02-como-testar-sem-se-enganar-01",
+      "lesson": "02-como-testar-sem-se-enganar",
+      "question": "O que caracteriza o viés de retrospectiva em uma simulação de carteira?",
+      "options": [
+        "Comparar o resultado líquido com uma LCI a 92% do CDI",
+        "Usar na data da decisão um dado que só ficou disponível depois",
+        "Medir a rentabilidade considerando a data e o valor de cada aporte"
+      ],
+      "answer": 1,
+      "explanation": "Usar informações do futuro — como datações de recessão publicadas anos depois — faz a estratégia parecer melhor do que seria em tempo real."
+    },
+    {
+      "id": "02-como-testar-sem-se-enganar-02",
+      "lesson": "02-como-testar-sem-se-enganar",
+      "question": "Qual a diferença entre cota teórica e TIR na tela Evolução?",
+      "options": [
+        "A cota teórica inclui imposto de renda e a TIR mostra apenas o retorno bruto",
+        "A cota teórica mede o retorno puro da metodologia; a TIR considera data e valor dos aportes",
+        "A cota teórica vale apenas para o bloco Mundo e a TIR vale para o bloco Brasil"
+      ],
+      "answer": 1,
+      "explanation": "A cota teórica isola o comportamento dos pesos da metodologia. A TIR mede quanto o dinheiro realmente rendeu levando em conta cada aporte."
+    },
+    {
+      "id": "02-como-testar-sem-se-enganar-03",
+      "lesson": "02-como-testar-sem-se-enganar",
+      "question": "Por que a metodologia v1 foi congelada em 04/11/2026 com acompanhamento oficial em janelas de 36 meses?",
+      "options": [
+        "Para validar a regra fora da amostra de 2012 a 2026 usada no desenho",
+        "Porque as séries do Banco Central deixam de ser atualizadas após essa data",
+        "Para impedir que novos ativos sejam listados na bolsa brasileira"
+      ],
+      "answer": 0,
+      "explanation": "Uma regra criada olhando o passado só é provada de verdade em um período posterior, sem ajustes oportunistas pelo caminho."
+    },
+    {
+      "id": "03-diversificar-so-no-brasil-nao-basta-01",
+      "lesson": "03-diversificar-so-no-brasil-nao-basta",
+      "question": "Por que misturar apenas bolsa brasileira, IMA-B 5+ e prefixados não reduz bem o risco em crises locais?",
+      "options": [
+        "Porque esses ativos têm liquidez mensal e não podem ser vendidos juntos",
+        "Porque respondem ao mesmo fator dominante de risco fiscal e de juros no Brasil",
+        "Porque todos eles são corrigidos exclusivamente pela variação do dólar"
+      ],
+      "answer": 1,
+      "explanation": "Quando há dúvida sobre contas públicas ou juros, bolsa, títulos IPCA longos e prefixados costumam cair juntos no mercado brasileiro."
+    },
+    {
+      "id": "03-diversificar-so-no-brasil-nao-basta-02",
+      "lesson": "03-diversificar-so-no-brasil-nao-basta",
+      "question": "Por que o bloco Mundo usa ações globais em reais (WRLD11) em vez de manter dólar parado em caixa?",
+      "options": [
+        "Porque ações globais em reais são isentas de imposto de renda na venda",
+        "Porque o dólar em caixa não paga prêmio produtivo e tende a perder do CDI na maior parte do tempo",
+        "Porque o dólar parado em caixa tem correlação positiva de +0,69 com a bolsa local"
+      ],
+      "answer": 1,
+      "explanation": "As ações globais em reais entregam proteção cambial no estresse doméstico e ainda capturam o retorno de longo prazo das empresas globais."
+    },
+    {
+      "id": "03-diversificar-so-no-brasil-nao-basta-03",
+      "lesson": "03-diversificar-so-no-brasil-nao-basta",
+      "question": "Nos testes de mai/2022 a out/2026, o que aconteceu com a carteira quando o bloco Mundo de 20% foi retirado?",
+      "options": [
+        "Ela ficou abaixo de 100% do CDI bruto, mesmo com a regra do sinal dos juros",
+        "Ela manteve exatamente o mesmo retorno anual com metade da volatilidade",
+        "Ela superou o CDI bruto com folga maior do que a versão com 20% no Mundo"
+      ],
+      "answer": 0,
+      "explanation": "Sem o bloco Mundo, a estrutura caiu para 12,4% ao ano no período, abaixo dos 13,2% do CDI bruto. Com 20% em Mundo, entregou 13,5%."
+    },
+    {
+      "id": "04-cenarios-macro-na-pratica-01",
+      "lesson": "04-cenarios-macro-na-pratica",
+      "question": "O que os dados brasileiros de 2012 a 2026 mostraram sobre a alocação por quatro quadrantes macroeconômicos?",
+      "options": [
+        "Prefixados e dólar protegeram de forma consistente em todos os meses de desaceleração",
+        "A carteira montada por cenários perdeu do CDI em 69 de 143 janelas de 36 meses",
+        "Títulos IPCA longos bateram o CDI em toda queda de inflação, mesmo sem queda de juro real"
+      ],
+      "answer": 1,
+      "explanation": "Recessões profundas são raras e o risco fiscal atravessa os quadrantes. A carteira por cenários teve custo alto de oportunidade frente ao CDI."
+    },
+    {
+      "id": "04-cenarios-macro-na-pratica-02",
+      "lesson": "04-cenarios-macro-na-pratica",
+      "question": "O que aconteceu nos testes quando a classificação dos cenários deixou de olhar o futuro e usou apenas dados em tempo real?",
+      "options": [
+        "Os retornos melhoraram porque o IBC-Br antecipa todas as recessões com precisão",
+        "As relações mudaram de sinal, como o dólar ficando muito abaixo do CDI entre 2022 e 2026",
+        "Todos os quatro quadrantes passaram a entregar exatamente o mesmo retorno do CDI"
+      ],
+      "answer": 1,
+      "explanation": "Sem informação do futuro, a classificação muda conforme o critério e o comportamento esperado dos ativos não se sustenta."
+    },
+    {
+      "id": "04-cenarios-macro-na-pratica-03",
+      "lesson": "04-cenarios-macro-na-pratica",
+      "question": "Como a Carteira Âncora organiza os recursos em vez de tentar prever quadrantes macro?",
+      "options": [
+        "Pela função de cada bloco: base, inflação curta, prêmio Brasil e equilíbrio Mundo",
+        "Concentrando 100% no ativo que mais subiu no trimestre anterior",
+        "Alternando entre prefixados e dólar todo mês conforme a mediana do Focus"
+      ],
+      "answer": 0,
+      "explanation": "Cada bloco cumpre um papel prático na carteira, evitando depender de previsões macroeconômicas frágeis."
+    },
+    {
+      "id": "05-regras-de-gestao-testadas-01",
+      "lesson": "05-regras-de-gestao-testadas",
+      "question": "Quando a regra do sinal dos juros tira o bloco Brasil da carteira e o envia para a Âncora?",
+      "options": [
+        "Sempre que a mediana do boletim Focus projeta alta da Selic em 12 meses",
+        "Quando no fechamento do mês a última mudança da Selic foi uma alta há no máximo 2 meses",
+        "No dia seguinte a qualquer reunião do Copom, mesmo quando a taxa é mantida"
+      ],
+      "answer": 1,
+      "explanation": "A regra olha apenas a decisão efetiva da Selic no fechamento do mês. O bloco Brasil vai para o CDI no mês seguinte durante o início do ciclo de alta."
+    },
+    {
+      "id": "05-regras-de-gestao-testadas-02",
+      "lesson": "05-regras-de-gestao-testadas",
+      "question": "Em que condição o bloco Brasil volta para a carteira após ter saído pelo sinal dos juros?",
+      "options": [
+        "Quando a Selic completa 3 meses sem alta ou quando ocorre um corte na taxa",
+        "Apenas quando o Ibovespa cai mais de 10% em um único mês",
+        "No primeiro dia útil de janeiro de cada ano, independentemente da Selic"
+      ],
+      "answer": 0,
+      "explanation": "A primeira pausa de 3 meses sem alta ou um corte na Selic encerra o sinal de saída e recoloca o bloco Brasil no alvo."
+    },
+    {
+      "id": "05-regras-de-gestao-testadas-03",
+      "lesson": "05-regras-de-gestao-testadas",
+      "question": "Por que antecipar o sinal dos juros pelo boletim Focus não entrou na regra tática da carteira?",
+      "options": [
+        "Porque o Banco Central proibiu o uso do Focus em metodologias pessoais",
+        "Porque a curva de juros já embute a expectativa e antecipar não melhorou o retorno líquido",
+        "Porque o boletim Focus é publicado apenas uma vez por trimestre"
+      ],
+      "answer": 1,
+      "explanation": "Nos testes de 2012 a 2026, usar o Focus reduziu levemente o retorno líquido. Por isso, o Focus fica só como termômetro informativo."
+    },
+    {
+      "id": "06-a-carteira-ancora-01",
+      "lesson": "06-a-carteira-ancora",
+      "question": "Quais são os pesos-alvo dos quatro blocos quando o sinal dos juros está dentro?",
+      "options": [
+        "25% Âncora, 25% Inflação, 25% Brasil e 25% Mundo",
+        "40% Âncora, 20% Inflação, 20% Brasil e 20% Mundo",
+        "50% Âncora, 10% Inflação, 30% Brasil e 10% Mundo"
+      ],
+      "answer": 1,
+      "explanation": "Os pesos oficiais da v1 são 40% em Âncora (CDI), 20% em Inflação (IMAB5), 20% em Brasil (10% IBOV, 5% IMAB5P, 5% IRFM) e 20% em Mundo (GLOBAL)."
+    },
+    {
+      "id": "06-a-carteira-ancora-02",
+      "lesson": "06-a-carteira-ancora",
+      "question": "Embora Âncora e Inflação somem 60% do dinheiro, de onde vem quase todo o risco (volatilidade) da carteira?",
+      "options": [
+        "Quase todo o risco vem dos blocos Brasil (~43%) e Mundo (~52%)",
+        "Cerca de 80% do risco vem das LCI e LCA do bloco Âncora",
+        "O risco fica dividido exatamente em 25% para cada um dos quatro blocos"
+      ],
+      "answer": 0,
+      "explanation": "A renda fixa curta responde por cerca de 6% do risco total, enquanto Brasil e Mundo concentram cerca de 95%, equilibrados quase meio a meio."
+    },
+    {
+      "id": "06-a-carteira-ancora-03",
+      "lesson": "06-a-carteira-ancora",
+      "question": "Quando ocorre o rebalanceamento integral com eventuais vendas de ETFs?",
+      "options": [
+        "Todo mês, logo após a entrada do aporte mensal",
+        "No fechamento de março, junho, setembro e dezembro, e quando o sinal dos juros mudar",
+        "Somente quando o bloco Mundo cai mais de 5% em um mês"
+      ],
+      "answer": 1,
+      "explanation": "Nos oito meses comuns, apenas o aporte vai para as classes abaixo do alvo, evitando giro e adiando o imposto de 15% sobre vendas de ETFs."
+    },
+    {
+      "id": "07-operando-a-carteira-01",
+      "lesson": "07-operando-a-carteira",
+      "question": "Na prática, como convém dividir os veículos do bloco Âncora (40%)?",
+      "options": [
+        "Tudo em ações globais para evitar imposto de renda na venda",
+        "Parcela estável em LCI/LCA isentas e parcela que gira com o sinal em liquidez diária",
+        "Tudo em títulos prefixados longos para travar a taxa da Selic"
+      ],
+      "answer": 1,
+      "explanation": "A LCI/LCA isenta melhora o retorno da parte estável, enquanto Tesouro Selic ou LFTS11 dão liquidez diária para a parte que entra e sai com o bloco Brasil."
+    },
+    {
+      "id": "07-operando-a-carteira-02",
+      "lesson": "07-operando-a-carteira",
+      "question": "O que fazer na rotina mensal quando um mês comum tem aporte e algumas classes estão acima do alvo?",
+      "options": [
+        "Vender as classes acima do alvo no mesmo dia para zerar a diferença",
+        "Direcionar o dinheiro novo apenas para as classes abaixo do alvo, sem vender nada",
+        "Suspender o aporte até que o rebalanceamento trimestral aconteça"
+      ],
+      "answer": 1,
+      "explanation": "Rebalancear pelos aportes nos meses comuns reduz vendas desnecessárias e evita antecipar imposto de renda de 15% sobre ETFs."
+    },
+    {
+      "id": "07-operando-a-carteira-03",
+      "lesson": "07-operando-a-carteira",
+      "question": "Qual situação justifica abrir uma versão v2 da metodologia?",
+      "options": [
+        "Um único mês negativo do bloco Brasil após notícia política",
+        "Ficar abaixo da LCI/LCA a 92% do CDI na janela completa de 36 meses ou mudança tributária relevante",
+        "O bloco Mundo ficar atrás do CDI em um mês de valorização do real"
+      ],
+      "answer": 1,
+      "explanation": "A v1 tem critérios objetivos definidos antes do teste. Um mês ruim ou oscilação cambial normal não justificam trocar de regra no meio do caminho."
+    },
+    {
+      "id": "08-exercicios-praticos-01",
+      "lesson": "08-exercicios-praticos",
+      "question": "Em uma carteira de R$ 100.000 com o sinal dos juros fora, qual passa a ser o valor-alvo do bloco Âncora?",
+      "options": [
+        "R$ 40.000, porque os pesos fixos nunca se alteram",
+        "R$ 60.000, somando os R$ 40.000 originais aos R$ 20.000 do bloco Brasil",
+        "R$ 80.000, porque Inflação e Brasil migram juntos para o CDI"
+      ],
+      "answer": 1,
+      "explanation": "Com o sinal fora, os 20% do bloco Brasil (R$ 20.000) somam-se aos 40% da Âncora (R$ 40.000), levando o alvo da Âncora para R$ 60.000."
+    },
+    {
+      "id": "08-exercicios-praticos-02",
+      "lesson": "08-exercicios-praticos",
+      "question": "Se uma classe abaixo do alvo precisa de R$ 60, mas a ordem mínima no Perfil é R$ 100, o que acontece no plano do mês?",
+      "options": [
+        "A ordem dessa classe não é gerada por ficar abaixo da ordem mínima configurada",
+        "O aplicativo envia automaticamente uma ordem de R$ 100 para a corretora",
+        "O plano divide R$ 60 em duas ordens de R$ 30 no mês seguinte"
+      ],
+      "answer": 0,
+      "explanation": "As ordens executáveis respeitam a ordem mínima e o múltiplo do Perfil, evitando micro-ordens na corretora."
+    },
+    {
+      "id": "08-exercicios-praticos-03",
+      "lesson": "08-exercicios-praticos",
+      "question": "Se o Copom corta a Selic no dia 10, por que o aplicativo espera o fechamento do mês para reavaliar o sinal dos juros?",
+      "options": [
+        "Porque o sistema só funciona aos domingos após o fechamento da bolsa",
+        "Para manter a consistência com a regra testada no fechamento do mês e evitar giro desnecessário",
+        "Porque a corretora leva 20 dias úteis para liquidar ordens de renda fixa"
+      ],
+      "answer": 1,
+      "explanation": "Os testes mostraram que reagir no dia da reunião do Copom não traz ganho e aumenta o giro. A regra olha sempre o fechamento do mês."
+    }
+  ]
+}

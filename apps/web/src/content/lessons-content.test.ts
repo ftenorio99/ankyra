@@ -53,7 +53,10 @@ const EXPECTED_LESSONS = [
 
 describe("content/aprender: contrato das oito lições em Markdown", () => {
   it("CA1: existem exatamente os 8 arquivos esperados em content/aprender/", () => {
-    const files = fs.readdirSync(LESSONS_DIR).sort();
+    const files = fs
+      .readdirSync(LESSONS_DIR)
+      .filter((file) => file.endsWith(".md"))
+      .sort();
     expect(files).toEqual(EXPECTED_LESSONS.map((lesson) => lesson.fileName));
   });
 
