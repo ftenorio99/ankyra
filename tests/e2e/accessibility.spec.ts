@@ -11,6 +11,7 @@ const PATHS = [
   "/sinais",
   "/evolucao",
   "/aprender",
+  "/aprender/quiz",
   FIRST_LESSON_PATH,
 ];
 const THEMES = ["light", "dark"] as const;
