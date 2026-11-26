@@ -11,7 +11,8 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 const root = resolve(here, "../..");
 const web = resolve(root, "apps/web");
 const compose = ["compose", "-f", resolve(here, "docker-compose.yml")];
-const MODES = ["smoke", "critical", "responsive"];
+// `telas` grava os screenshots, com configuração própria do Playwright: roda sozinho.
+const MODES = ["smoke", "critical", "responsive", "telas"];
 const E2E_DB = "ankyra_e2e";
 const PORT = process.env.E2E_PORT ?? "3200";
 
@@ -48,6 +49,12 @@ async function recreateDatabase(adminUrl) {
   return url.toString();
 }
 
+const screens = modes.includes("telas");
+if (screens && modes.length > 1) {
+  console.error("O modo telas não combina com outros modos.");
+  process.exit(2);
+}
+
 const ownDatabase = !process.env.E2E_DATABASE_URL;
 let exitCode = 0;
 try {
@@ -76,8 +83,11 @@ try {
       "playwright",
       "test",
       "--config",
-      resolve(here, "playwright.config.ts"),
-      ...modes.flatMap((mode) => ["--project", mode]),
+      resolve(
+        here,
+        screens ? "playwright.telas.config.ts" : "playwright.config.ts",
+      ),
+      ...(screens ? [] : modes.flatMap((mode) => ["--project", mode])),
     ],
     { cwd: root, env },
   );
