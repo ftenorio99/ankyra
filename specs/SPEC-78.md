@@ -1,7 +1,7 @@
 # SPEC-78: adiciona a lista de lições, a leitura e o progresso
 
 **Issue:** #78 · **PRD:** F10 (RF-50; item 33 do fatiamento, M6) · **Fonte do escopo:** `docs/stories/6.2.lista-leitura-e-progresso.story.md` · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-26
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 O RF-50 (`docs/produto/prd.md`) pede listar as lições, abrir uma lição, marcar como lida e mostrar o progresso. A #77 (SPEC-77) já pôs as oito lições em `content/aprender/`, com frontmatter `ordem`, `titulo` e `resumo`. Hoje a tela `/aprender` mostra só títulos de exemplo (`apps/web/src/example-data/lessons.ts`), com o aviso "valores de exemplo" e "0 de 8 lições lidas" fixo. Esta issue liga a tela ao conteúdo real, cria a página de leitura e guarda o progresso no banco. A API já estava prevista em `docs/arquitetura/api.md` (`GET /api/aprender` e `POST /api/aprender/:licao/lida`).
@@ -192,3 +192,4 @@ Migração só aditiva; nenhuma tabela existente muda.
 
 ## Histórico
 - 2026-11-26: criação.
+- 2026-11-26: aprovada.
