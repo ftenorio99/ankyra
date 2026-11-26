@@ -114,6 +114,3 @@ export const EXAMPLE_BLOCKS: ExampleBlock[] = [
     ],
   },
 ];
-
-/** Janela de acompanhamento (RN-18): novembro de 2026 é o mês 1. */
-export const EXAMPLE_WINDOW = { month: 1, of: 36, judgement: "nov 2029" };

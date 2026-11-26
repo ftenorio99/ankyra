@@ -1,58 +1,129 @@
+import { addMonths } from "@ankyra/core";
 import Link from "next/link";
 import { Conclusion, ListRow, Section } from "../../../components";
-import { EXAMPLE_WINDOW } from "../../../example-data";
-import { ExampleNotice } from "../example-notice";
+import { formatCompetence } from "../../../lib/format";
+import type { EvolutionView } from "../../../server/contracts/evolution";
+import { evolutionWindowEnd } from "../../../server/evolution/evolution";
+import {
+  type SessionEvolution,
+  loadSessionEvolution,
+} from "../../../server/evolution/session-evolution";
 import styles from "../screen.module.css";
-import { NO_DATA } from "../no-data";
+import { BacktestResultsSection } from "./backtest-results-section";
+import { WORST_MOMENTS } from "./backtest-results";
+import { EvolutionChart } from "./evolution-chart";
 
 export const metadata = { title: "Evolução · Ankyra" };
 
-/** Evolução (`/evolucao`), aberta a partir de Hoje. Só texto: o gráfico vem em issue própria. */
-export default function EvolutionPage() {
-  const progress = `${(EXAMPLE_WINDOW.month / EXAMPLE_WINDOW.of) * 100}%`;
+const oneDecimal = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+  signDisplay: "exceptZero",
+});
+
+// Sinal de menos tipográfico, como pede docs/produto/linguagem-e-avisos.md.
+const signedPercent = (value: number) =>
+  `${oneDecimal.format(value).replace("-", "−")}%`;
+
+/** RN-18: o julgamento é o mês seguinte ao fim da janela. */
+const judgementText = (window: EvolutionView["window"]) =>
+  formatCompetence(addMonths(window?.end ?? evolutionWindowEnd(), 1));
+
+function WindowOpening({ window }: { window: EvolutionView["window"] }) {
+  if (window === null) {
+    return <Conclusion lead="A janela começa em nov 2026." />;
+  }
+  const monthText = `Mês ${window.month} de ${window.of}`;
+  return (
+    <>
+      <Conclusion
+        lead={`${monthText}.`}
+        rest={`Julgamento em ${judgementText(window)}.`}
+      />
+      <div
+        className={styles.progress}
+        role="img"
+        aria-label={`${monthText} da janela`}
+      >
+        <div
+          className={styles.progressFill}
+          style={{ width: `${(window.month / window.of) * 100}%` }}
+        />
+      </div>
+    </>
+  );
+}
+
+function ChartArea({ evolution }: { evolution: SessionEvolution }) {
+  if (evolution.status === "incomplete") {
+    return (
+      <p className={styles.plain}>
+        Faltam retornos de um mês. O gráfico volta depois da próxima atualização
+        dos dados.
+      </p>
+    );
+  }
+  const { window, through, points } = evolution.view;
+  // Antes da janela não há gráfico; o ponto-base sozinho não forma linha.
+  if (window === null) return null;
+  if (through === null) {
+    return (
+      <p className={styles.plain}>
+        O gráfico aparece quando houver o primeiro mês fechado.
+      </p>
+    );
+  }
+  return <EvolutionChart points={points} />;
+}
+
+/**
+ * Evolução (`/evolucao`), aberta a partir de Hoje: janela, séries em base 100,
+ * testes históricos e o combinado da v1. Só lê (RN-20).
+ */
+export default async function EvolutionPage() {
+  const evolution = await loadSessionEvolution();
+  const window =
+    evolution.status === "ready" ? evolution.view.window : evolution.window;
   return (
     <>
       <Link href="/" className={styles.back}>
         <span aria-hidden="true">←&nbsp;</span>Hoje
       </Link>
-      <ExampleNotice />
       <section className={styles.opening}>
         <p className={styles.label}>Evolução</p>
-        <Conclusion
-          lead={`Mês ${EXAMPLE_WINDOW.month} de ${EXAMPLE_WINDOW.of}.`}
-          rest={`Julgamento em ${EXAMPLE_WINDOW.judgement}.`}
-        />
-        <div
-          className={styles.progress}
-          role="img"
-          aria-label={`Mês ${EXAMPLE_WINDOW.month} de ${EXAMPLE_WINDOW.of} da janela`}
-        >
-          <div className={styles.progressFill} style={{ width: progress }} />
-        </div>
-        <p className={styles.plain}>
-          O gráfico aparece quando houver o primeiro mês fechado.
-        </p>
+        <WindowOpening window={window} />
+        <ChartArea evolution={evolution} />
       </section>
 
-      <Section label="O que os testes mostraram">
-        <ListRow label="Carteira Âncora" value="12,7% a.a." />
-        <ListRow label="LCI/LCA" value={NO_DATA} />
-        <ListRow label="CDI" value={NO_DATA} />
-        <p className={styles.note}>
-          De jan 2012 a out 2026, com R$ 100 mil iniciais e R$ 5 mil por mês.
-          Resultados de testes históricos. O que vale é o acompanhamento a
-          partir de nov/2026.
-        </p>
-      </Section>
+      <BacktestResultsSection />
 
       <Section label="Nos piores momentos do teste">
-        <ListRow label="Pior mês" value={NO_DATA} />
-        <ListRow label="Pior janela de 12 meses" value={NO_DATA} />
+        <ListRow label="Pior mês" value={signedPercent(WORST_MOMENTS.month)} />
+        <ListRow
+          label="Pior janela de 12 meses"
+          value={signedPercent(WORST_MOMENTS.twelveMonths)}
+        />
       </Section>
 
       <Section label="Combinado da v1">
-        <ListRow label="Régua" value="CDI" />
-        <ListRow label="Janela" value="36 meses" />
+        <ListRow label="Régua" value="LCI/LCA líquida (92% do CDI) e CDI" />
+        <ListRow label="Janela" value="36 meses, de nov/2026 a out/2029" />
+        <ListRow label="Julgamento" value={judgementText(window)} />
+        <p className={styles.plain}>
+          Até o julgamento, o acompanhamento é informativo. Resultado de poucos
+          meses não muda a v1.
+        </p>
+        <p className={styles.plain}>
+          Sinais de que a hipótese falhou, para abrir uma v2:
+        </p>
+        <ul className={styles.numbered}>
+          <li>
+            A carteira fica abaixo da LCI/LCA líquida na janela de 36 meses.
+          </li>
+          <li>
+            Em estresse local, o bloco Mundo deixa de compensar o bloco Brasil.
+          </li>
+        </ul>
         <p className={styles.plain}>
           Não mexer nas regras durante a janela. Mudança de regra é uma nova
           versão.

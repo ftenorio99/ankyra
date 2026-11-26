@@ -101,6 +101,20 @@ vi.mock("../../server/signal/session-signal", () => ({
   }),
 }));
 
+// A Evolução monta a vista no servidor; sem mês fechado, só a frase.
+vi.mock("../../server/evolution/session-evolution", () => ({
+  loadSessionEvolution: async () => ({
+    status: "ready",
+    view: {
+      window: { month: 1, of: 36, start: "2026-11", end: "2029-10" },
+      through: null,
+      points: [
+        { month: "2026-10", theoretical: 100, cdi: 100, lci: 100, real: null },
+      ],
+    },
+  }),
+}));
+
 const PAGES = [
   ["Hoje", TodayPage],
   ["Carteira", PortfolioPage],

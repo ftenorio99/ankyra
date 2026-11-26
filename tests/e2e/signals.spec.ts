@@ -134,6 +134,10 @@ test("sinais: câmbio e inflação com o mês de cada dado, nos dois temas (SPEC
           () => getComputedStyle(document.body).backgroundColor,
         ),
       ).toBe(BACKGROUND[theme]);
+      // Depois de recarregar, a tela de carregando ainda pode estar no ar.
+      await expect(
+        page.getByRole("heading", { name: "Câmbio e inflação" }),
+      ).toBeVisible();
       const headings = await page
         .getByRole("heading", { level: 2 })
         .allTextContents();

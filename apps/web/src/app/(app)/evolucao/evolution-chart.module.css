@@ -1,0 +1,29 @@
+/* Gráfico em base 100: só linhas, sem preenchimento (DESIGN.md). */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.series {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: butt;
+}
+
+.reference {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.text {
+  fill: var(--mute);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  padding-top: 12px;
+  font-size: 13px;
+  color: var(--mute);
+}

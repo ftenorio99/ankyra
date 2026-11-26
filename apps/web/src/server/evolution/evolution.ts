@@ -49,6 +49,26 @@ export const evolutionStart = (): Competence => methodology.trackingStart;
 /** Último mês fechado de `now` (RN-03). */
 export const evolutionEnd = (now: Date): Competence => planEnd(now);
 
+/** RN-18: último mês da janela de avaliação. */
+export const evolutionWindowEnd = (): Competence => windowEnd(methodology);
+
+/**
+ * RN-18: mês da janela de 36 no último mês fechado de `now`; `null` antes do
+ * ponto-base. Não depende dos retornos.
+ */
+export function evolutionWindow(now: Date): EvolutionView["window"] {
+  const start = methodology.trackingStart;
+  const fim = planEnd(now);
+  return fim < addMonths(start, -1)
+    ? null
+    : {
+        month: windowMonth(methodology, fim),
+        of: WINDOW_LENGTH,
+        start,
+        end: evolutionWindowEnd(),
+      };
+}
+
 /**
  * RN-16, RN-17 e RN-18: janela e séries em base 100 desde o fechamento do mês
  * anterior ao `tracking_start`, com a cota real do usuário a partir dos
@@ -64,15 +84,7 @@ export function buildEvolution(input: {
   const base = addMonths(start, -1);
   const fim = planEnd(input.now);
 
-  const window =
-    fim < base
-      ? null
-      : {
-          month: windowMonth(methodology, fim),
-          of: WINDOW_LENGTH,
-          start,
-          end: windowEnd(methodology),
-        };
+  const window = evolutionWindow(input.now);
 
   const byMonth = new Map<Competence, Partial<Record<AssetClass, number>>>();
   for (const row of input.rows) {
