@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 
 // As lições moram em `content/aprender/`, fora de `apps/web` (SPEC-78).
 const LESSON_FILES = ["../../content/aprender/*.md"];
+const QUIZ_FILES = [
+  "../../content/aprender/*.md",
+  "../../content/aprender/quiz.json",
+];
 
 // As variáveis ficam no .env da raiz; os scripts `dev`, `build` e `start` o carregam por `scripts/next-with-env.mjs`.
 const nextConfig: NextConfig = {
@@ -11,6 +15,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, "../../"),
   outputFileTracingIncludes: {
     "/aprender": LESSON_FILES,
+    "/aprender/quiz": QUIZ_FILES,
     "/aprender/*": LESSON_FILES,
     "/api/aprender": LESSON_FILES,
     "/api/aprender/**": LESSON_FILES,

@@ -38,9 +38,10 @@ describe("Aprender (SPEC-78 CA7)", () => {
     expect(screen.getByText("2 de 8 lições lidas.")).toBeInTheDocument();
     expect(barWidth("2 de 8 lições lidas.")).toBe("25%");
     const links = screen.getAllByRole("link");
-    expect(links.map((link) => link.getAttribute("href"))).toEqual(
-      lessons.map((lesson) => `/aprender/${lesson.slug}`),
-    );
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      ...lessons.map((lesson) => `/aprender/${lesson.slug}`),
+      "/aprender/quiz",
+    ]);
     expect(links[0]).toHaveTextContent(
       "1 · O desafio do investidor brasileiro",
     );
@@ -50,7 +51,10 @@ describe("Aprender (SPEC-78 CA7)", () => {
       expect(screen.getByText(lesson.summary)).toBeInTheDocument();
     }
     expect(screen.getByText("Glossário").closest("a")).toBeNull();
-    expect(screen.getByText("Quiz").closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "Quiz" })).toHaveAttribute(
+      "href",
+      "/aprender/quiz",
+    );
     expect(screen.queryByText("valores de exemplo")).toBeNull();
   });
 
