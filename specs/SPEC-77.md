@@ -1,7 +1,7 @@
 # SPEC-77: adiciona as oito lições revisadas em Markdown
 
 **Issue:** #77 · **PRD:** F10 (RF-50; item 32 do fatiamento, M6) · **Fonte do escopo:** `docs/stories/6.1.conteudo-licoes-em-markdown.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-26
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 O princípio 6 do produto e o requisito RF-50 (`docs/produto/prd.md`) preveem uma área Aprender com oito lições em Markdown que explicam os fundamentos e o porquê de cada regra da Carteira Âncora. Esta issue (#77, derivada de `docs/stories/6.1.conteudo-licoes-em-markdown.story.md`) entrega o conteúdo textual dessas oito lições em `content/aprender/`, servindo de base para a tela de lista, leitura e progresso (#78), o quiz de revisão (#80) e os links "por quê?" (#81).
@@ -100,3 +100,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-26: criação.
+- 2026-11-26: aprovada.
