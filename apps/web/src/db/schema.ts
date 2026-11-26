@@ -188,6 +188,28 @@ export const monthlyReturns = pgTable(
   ],
 );
 
+// Indicadores de mercado do termômetro (RF-36): a PTAX de fim de mês e o IPCA
+// em 12 meses, por competência. Só informativos (RN-20): ficam fora de
+// `monthly_returns` para nenhum deles chegar ao cálculo. O valor é
+// `numeric(10,4)` e trafega como texto, sem passar por ponto flutuante. A lista
+// de indicadores vale no código (`MARKET_INDICATORS`), sem `CHECK`.
+export const marketIndicators = pgTable(
+  "market_indicators",
+  {
+    competence: text("competence").notNull(),
+    indicator: text("indicator").notNull(),
+    value: numeric("value", { precision: 10, scale: 4 }).notNull(),
+    source: text("source").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.competence, table.indicator] }),
+    check(
+      "market_indicators_competence_format",
+      sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+  ],
+);
+
 // Posições do usuário (posicoes do modelo de dados). Dinheiro em centavos
 // (ADR 0007). Nascem com `origin` e `mapping` para o CSV e o Open Finance
 // entrarem sem migração (ADR 0005). A lista de classes vale no código

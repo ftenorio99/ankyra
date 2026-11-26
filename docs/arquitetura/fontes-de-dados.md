@@ -15,6 +15,8 @@ Resposta: lista de `{ "data": "dd/mm/aaaa", "valor": "13.75" }`. Consultas de s�
 | Dólar PTAX, fim de mês | 3696 | Conversão da classe `GLOBAL`; termômetro |
 | IPCA em 12 meses | 13522 | Termômetro |
 
+O job `POST /api/jobs/series-mensais` grava o retorno mensal da PTAX (classe `USD`) em `monthly_returns` e o próprio nível dela (`USD_BRL`) em `market_indicators`; o IPCA em 12 meses (`IPCA_12M`) vai, como vem, só para `market_indicators`, pela fonte `ipca`. Os dois pontos vêm datados no dia 1º da competência. O IPCA é percentual e pode ser negativo: a validação aceita valores maiores que −100, como o CDI; a PTAX precisa ser maior que zero. O IPCA do mês anterior costuma sair depois do dia 6; até lá, o IPCA fica um mês atrás do câmbio, e a tela mostra o mês de cada número.
+
 ## Banco Central: Focus (Olinda)
 
 `GET https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoSelic?$filter=baseCalculo eq 0&$orderby=Data desc&$top=40&$format=json&$select=Data,Reuniao,Mediana`

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SgsError } from "../src/sgs";
 import {
   CDI_MONTHLY_SERIES,
+  IPCA_12M_SERIES,
   PTAX_MONTH_END_SERIES,
   fetchSgsMonthly,
 } from "../src/bcb-monthly";
@@ -77,4 +78,31 @@ describe("fetchSgsMonthly: faixa dos valores (SPEC-24)", () => {
       ),
     ).rejects.toMatchObject({ kind: "schema" });
   });
+});
+
+describe("fetchSgsMonthly: IPCA em 12 meses (SPEC-58)", () => {
+  const ipca = (valor: string) =>
+    fetchSgsMonthly(
+      IPCA_12M_SERIES,
+      { start: "2026-09", end: "2026-11-22" },
+      { fetch: sgsFetch([{ data: "01/09/2026", valor }]), sleep },
+    );
+
+  it("a série do IPCA em 12 meses é a 13522", () => {
+    expect(IPCA_12M_SERIES).toBe(13522);
+  });
+
+  it("aceita IPCA negativo e zero, com o valor em texto", async () => {
+    expect(await ipca("-0.25")).toEqual([
+      { competence: "2026-09", value: "-0.25" },
+    ]);
+    expect(await ipca("0")).toEqual([{ competence: "2026-09", value: "0" }]);
+  });
+
+  it.each(["-100", "-150", "abc"])(
+    "IPCA %s é falha de esquema",
+    async (valor) => {
+      await expect(ipca(valor)).rejects.toMatchObject({ kind: "schema" });
+    },
+  );
 });

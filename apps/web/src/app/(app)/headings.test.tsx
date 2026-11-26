@@ -97,6 +97,7 @@ vi.mock("../../server/signal/session-signal", () => ({
     changeAfterClose: null,
     simulation: null,
     focus: null,
+    thermometer: { usdBrl: null, ipca12m: null },
   }),
 }));
 

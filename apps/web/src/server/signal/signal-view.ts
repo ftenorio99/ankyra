@@ -27,6 +27,7 @@ import {
 import type { FocusOutlook, FocusSelicRow } from "@ankyra/market-data";
 import methodologyJson from "../../../../../config/metodologia-v1.json";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
+import type { IndicatorPoint } from "../market-data/market-indicators";
 import { type PlanPosition, planEnd } from "../plan/simulation";
 import { upcomingFocusOutlook } from "./focus-outlook";
 
@@ -61,6 +62,14 @@ type SignalViewBase = {
   nextInProgress: boolean;
   /** Expectativas do Focus, só como contexto (RN-20); `null` sem expectativa. */
   focus: FocusOutlook | null;
+  /** Termômetro de câmbio e inflação, só como contexto (RN-20): o último ponto de cada um, ou `null`. */
+  thermometer: SignalThermometer;
+};
+
+/** Último ponto gravado do dólar (PTAX de fim de mês) e do IPCA em 12 meses. */
+export type SignalThermometer = {
+  usdBrl: IndicatorPoint | null;
+  ipca12m: IndicatorPoint | null;
 };
 
 /** Vista da tela Sinais (SPEC-49). Sem dados de exemplo e sem escrita. */
@@ -83,6 +92,8 @@ export type SignalViewInput = {
   calendar: CopomCalendar;
   /** Reuniões da pesquisa mais recente do Focus; vazia sem pesquisa gravada. */
   focusSurvey: readonly FocusSelicRow[];
+  /** Últimos pontos do termômetro; só repassados à vista. */
+  indicators: SignalThermometer;
   now: Date;
 };
 
@@ -172,10 +183,11 @@ function simulate(
 /**
  * Vista da tela Sinais (SPEC-49) para o mês de `now`: estado do sinal, as três
  * últimas decisões do Copom, a próxima reunião, o aviso de RN-21, a simulação e
- * as expectativas do Focus, que não entram em nenhum outro campo (RN-20). Sem I/O e sem relógio: `now` entra por parâmetro.
+ * as expectativas do Focus e o termômetro de câmbio e inflação, que não
+ * entram em nenhum outro campo (RN-20). Sem I/O e sem relógio: `now` entra por parâmetro.
  */
 export function buildSignalView(input: SignalViewInput): SignalView {
-  const { positions, series, calendar, focusSurvey, now } = input;
+  const { positions, series, calendar, focusSurvey, indicators, now } = input;
   const end = planEnd(now);
   const today = civilDateInSaoPaulo(now);
 
@@ -199,6 +211,7 @@ export function buildSignalView(input: SignalViewInput): SignalView {
     next,
     nextInProgress: next !== null && next.start <= today && today <= next.end,
     focus: upcomingFocusOutlook(focusSurvey, calendar, today),
+    thermometer: { usdBrl: indicators.usdBrl, ipca12m: indicators.ipca12m },
   };
 
   // A série cobre `fim` quando o último ponto é do último dia de `fim` ou depois (RN-23).

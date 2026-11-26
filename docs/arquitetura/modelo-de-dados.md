@@ -96,6 +96,17 @@ Valor da carteira no fechamento de cada mês, para RN-17.
 
 Gravada pelo job `POST /api/jobs/series-mensais`, com upsert por (`competence`, `asset_class`) e uma transação por fonte. A carga histórica (`npm run dados:semente`) grava as linhas de 2012 em diante com `source = seed`, sem sobrescrever as que já existem.
 
+### `market_indicators`
+
+Indicadores do termômetro de câmbio e inflação (RF-36), por competência. Só informativos (RN-20): ficam fora de `monthly_returns` para nenhum deles chegar ao cálculo. Gravada pelo job `POST /api/jobs/series-mensais` (fontes `ptax` e `ipca`), com upsert por (`competence`, `indicator`), e lida pela tela Sinais, que mostra a maior competência gravada de cada indicador.
+
+| Coluna       | Tipo              | Observação                                                                                                                             |
+| ------------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `competence` | text; PK composta | formato `AAAA-MM` (CHECK)                                                                                                              |
+| `indicator`  | text; PK composta | `USD_BRL` (PTAX de venda de fim de mês, R$ por US$) ou `IPCA_12M` (IPCA acumulado em 12 meses, %); a lista vale no código, sem `CHECK` |
+| `value`      | numeric(10,4)     | trafega como texto, sem ponto flutuante                                                                                                |
+| `source`     | text              | `ptax` ou `ipca`                                                                                                                       |
+
 ### `focus_selic`
 
 Expectativas da Selic do Focus por reunião do Copom: todas as reuniões de cada pesquisa gravada, gravadas pelo job `POST /api/jobs/focus`. Só informativo (RN-20).
@@ -113,7 +124,7 @@ Frescor por fonte, para avisos e bloqueios (RN-23). Uma linha por fonte; a fonte
 
 | Coluna                                                                             | Tipo                                                                                                                |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `source` (`fonte`)                                                                 | text, PK (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`; a lista vale no código, sem `CHECK`)                  |
+| `source` (`fonte`)                                                                 | text, PK (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`, `ipca`; a lista vale no código, sem `CHECK`)          |
 | `last_success_at` (`ultimo_sucesso_em`), `last_attempt_at` (`ultima_tentativa_em`) | timestamptz, nulo                                                                                                   |
 | `covers_until` (`cobre_ate`)                                                       | date, nulo; maior data gravada da série                                                                             |
 | `error` (`erro`)                                                                   | text, nulo; só um código curto (`http 503`, `network`, `timeout`, `schema`, `unexpected`), nunca a mensagem do erro |

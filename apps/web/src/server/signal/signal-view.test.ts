@@ -54,6 +54,7 @@ function view(overrides: Partial<SignalViewInput> = {}) {
     series: S6,
     calendar: copomCalendar,
     focusSurvey: [],
+    indicators: { usdBrl: null, ipca12m: null },
     now: NOW,
     ...overrides,
   });

@@ -3,13 +3,24 @@ import { loadSessionSignal } from "../../../server/signal/session-signal";
 import { copomText } from "../today-text";
 import styles from "../screen.module.css";
 import { SignalOpening } from "./signal-opening";
-import { decisionText, focusNoteText, focusRateText } from "./signal-text";
+import {
+  decisionText,
+  focusNoteText,
+  focusRateText,
+  indicatorMonthText,
+  ipcaText,
+  usdBrlText,
+} from "./signal-text";
 
 export const metadata = { title: "Sinais · Ankyra" };
+
+/** Linha do termômetro sem dado gravado. */
+const NO_INDICATOR = "sem dado gravado";
 
 /** Sinais (`/sinais`): o sinal dos juros, a regra, a Selic recente e o que vem pela frente. */
 export default async function SignalsPage() {
   const view = await loadSessionSignal();
+  const { usdBrl, ipca12m } = view.thermometer;
   return (
     <>
       <SignalOpening view={view} />
@@ -68,6 +79,28 @@ export default async function SignalsPage() {
         )}
         <p className={styles.note}>
           {focusNoteText(view.focus?.surveyDate ?? null)}
+        </p>
+      </Section>
+
+      <Section label="Câmbio e inflação">
+        <ListRow
+          label="Dólar, PTAX de fim de mês"
+          value={usdBrl === null ? NO_INDICATOR : usdBrlText(usdBrl.value)}
+          footnote={
+            usdBrl === null ? undefined : indicatorMonthText(usdBrl.competence)
+          }
+        />
+        <ListRow
+          label="IPCA em 12 meses"
+          value={ipca12m === null ? NO_INDICATOR : ipcaText(ipca12m.value)}
+          footnote={
+            ipca12m === null
+              ? undefined
+              : indicatorMonthText(ipca12m.competence)
+          }
+        />
+        <p className={styles.note}>
+          Câmbio e inflação são só contexto. Não mudam a carteira.
         </p>
       </Section>
     </>

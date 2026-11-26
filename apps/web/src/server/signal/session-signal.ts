@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getDb } from "../../db/client";
 import { readSessionUserId } from "../auth/session";
 import { readLatestFocusSurvey } from "../market-data/focus-selic";
+import { readLatestIndicators } from "../market-data/market-indicators";
 import { readSelicSeries } from "../market-data/selic-target";
 import { listPositions } from "../positions/repository";
 import { copomCalendar } from "../today/copom-calendar";
@@ -22,16 +23,18 @@ export async function loadSessionSignal(
 ): Promise<SignalView> {
   const userId = await requireSessionUserId();
   const db = getDb();
-  const [positions, series, focusSurvey] = await Promise.all([
+  const [positions, series, focusSurvey, indicators] = await Promise.all([
     listPositions(db, userId),
     readSelicSeries(db),
     readLatestFocusSurvey(db),
+    readLatestIndicators(db),
   ]);
   return buildSignalView({
     positions,
     series,
     calendar: copomCalendar,
     focusSurvey,
+    indicators,
     now,
   });
 }

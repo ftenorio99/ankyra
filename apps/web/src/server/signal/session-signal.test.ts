@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDb, getPool } from "../../db/client";
-import { focusSelic, selicTarget } from "../../db/schema";
+import { focusSelic, marketIndicators, selicTarget } from "../../db/schema";
 import { loadSessionPlan } from "../plan/session-plan";
 import { createPositionsRepository } from "../positions/repository";
 import { loadSessionSignal } from "./session-signal";
@@ -16,6 +16,7 @@ const db = getDb();
 const NOW = new Date("2026-11-23T15:00:00Z");
 const TABLES = [
   "focus_selic",
+  "market_indicators",
   "selic_target",
   "source_freshness",
   "monthly_returns",
@@ -87,6 +88,7 @@ async function clear() {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
   await db.execute(sql`DELETE FROM selic_target`);
   await db.execute(sql`DELETE FROM focus_selic`);
+  await db.execute(sql`DELETE FROM market_indicators`);
 }
 
 beforeEach(async () => {
@@ -143,6 +145,74 @@ describe("loadSessionSignal: Focus (SPEC-55)", () => {
 
       expect(withSignal.focus).not.toBeNull();
       expect({ ...withSignal, focus: null }).toEqual(withoutSignal);
+      expect(withPlan).toEqual(withoutPlan);
+    });
+  }
+});
+
+const INDICATORS = [
+  {
+    competence: "2026-09",
+    indicator: "USD_BRL",
+    value: "5.1809",
+    source: "ptax",
+  },
+  {
+    competence: "2026-10",
+    indicator: "USD_BRL",
+    value: "5.4212",
+    source: "ptax",
+  },
+  {
+    competence: "2026-09",
+    indicator: "IPCA_12M",
+    value: "4.5800",
+    source: "ipca",
+  },
+];
+
+describe("loadSessionSignal: termômetro de câmbio e inflação (SPEC-58)", () => {
+  it("CA15: lê o último ponto de cada indicador do banco, sem chamada externa e sem gravar", async () => {
+    await seed("dentro");
+    await db.insert(marketIndicators).values(INDICATORS);
+    const before = await snapshot();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("chamada externa"));
+
+    const view = await loadSessionSignal(NOW);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+    expect(await snapshot()).toEqual(before);
+    expect(view.thermometer).toEqual({
+      usdBrl: { competence: "2026-10", value: "5.4212" },
+      ipca12m: { competence: "2026-09", value: "4.5800" },
+    });
+  });
+
+  for (const series of ["dentro", "fora"] as const) {
+    it(`RN-20 (CA13): com o sinal ${series}, o termômetro não muda a vista da Sinais além do próprio campo nem a do Plano`, async () => {
+      await seed(series);
+      const withoutSignal = await loadSessionSignal(NOW);
+      const withoutPlan = await loadSessionPlan(NOW);
+      expect(withoutSignal.thermometer).toEqual({
+        usdBrl: null,
+        ipca12m: null,
+      });
+      expect(withoutSignal.status).toBe("ready");
+      expect(withoutPlan.status).toBe("ready");
+
+      await db.insert(marketIndicators).values(INDICATORS);
+      const withSignal = await loadSessionSignal(NOW);
+      const withPlan = await loadSessionPlan(NOW);
+
+      expect(withSignal.thermometer.usdBrl).not.toBeNull();
+      expect(withSignal.thermometer.ipca12m).not.toBeNull();
+      expect({
+        ...withSignal,
+        thermometer: { usdBrl: null, ipca12m: null },
+      }).toEqual(withoutSignal);
       expect(withPlan).toEqual(withoutPlan);
     });
   }

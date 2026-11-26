@@ -11,6 +11,9 @@ sem rede e leem estes arquivos; nenhum teste chama a fonte de verdade.
   curl -s -A "<User-Agent de navegador>" "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4391/dados?formato=json&dataInicial=01/10/2025&dataFinal=22/11/2026"
   ```
   (o mesmo para `3696`).
+- `sgs-13522-2025-10-2026-11-22.json` (IPCA acumulado em 12 meses, %, no dia
+  1º; SPEC-58), gravado em 2026-11-25 com o mesmo comando para `13522` e a mesma
+  janela.
 
 ## Yahoo (candles mensais)
 
