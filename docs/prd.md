@@ -132,18 +132,18 @@ Cada marco corresponde a um épico de `docs/epics/` e cada item a uma story (M1 
 - **31.** feat: adiciona o termômetro de câmbio e inflação (F8) · depende de 15, 22 · #58
 
 ### M6 · Aprender (F10)
-- **32.** feat: adiciona as oito lições revisadas em Markdown (F10) · depende de 4
-- **33.** feat: adiciona a lista de lições, a leitura e o progresso (F10) · depende de 32
-- **34.** feat: adiciona o glossário pesquisável (F10) · depende de 4
-- **35.** feat: adiciona o quiz de revisão (F10) · depende de 32
-- **36.** feat: adiciona os links "por quê?" das telas para as lições (F10) · depende de 24, 33
+- **32.** feat: adiciona as oito lições revisadas em Markdown (F10) · depende de 4 · #77
+- **33.** feat: adiciona a lista de lições, a leitura e o progresso (F10) · depende de 32 · #78
+- **34.** feat: adiciona o glossário pesquisável (F10) · depende de 4 · #79
+- **35.** feat: adiciona o quiz de revisão (F10) · depende de 32 · #80
+- **36.** feat: adiciona os links "por quê?" das telas para as lições (F10) · depende de 24, 33 · #81
 
 ### M7 · Open Finance (F9, F11)
-- **37.** feat: porta o cliente, a conexão e a persistência do agregador para investimentos (F11) · depende de 24
-- **38.** feat: adiciona o mapeamento automático para as seis classes (F11) · depende de 37
-- **39.** feat: adiciona a tela de revisão de mapeamento (F11) · depende de 38
-- **40.** feat: adiciona a sincronização periódica, o webhook e o frescor (F11) · depende de 38
-- **41.** feat: traz preço médio e quantidade da instituição para a estimativa de imposto (F9, F11) · depende de 29, 40
+- **37.** feat: porta o cliente, a conexão e a persistência do agregador para investimentos (F11) · depende de 24 · #82
+- **38.** feat: adiciona o mapeamento automático para as seis classes (F11) · depende de 37 · #83
+- **39.** feat: adiciona a tela de revisão de mapeamento (F11) · depende de 38 · #84
+- **40.** feat: adiciona a sincronização periódica, o webhook e o frescor (F11) · depende de 38 · #85
+- **41.** feat: traz preço médio e quantidade da instituição para a estimativa de imposto (F9, F11) · depende de 29, 40 · #86
 
 ### M8 · Notificações, interfaces e publicação (F12, F13, F15)
 - **42.** feat: adiciona a publicação com imagem, Compose de produção, cópias de segurança e runbook (base) · depende de 24
