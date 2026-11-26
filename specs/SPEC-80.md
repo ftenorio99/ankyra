@@ -1,7 +1,7 @@
 # SPEC-80: adiciona o quiz de revisão
 
 **Issue:** #80 · **PRD:** F10 (RF-52; item 35 do fatiamento, M6) · **Fonte do escopo:** `docs/stories/6.4.quiz-de-revisao.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-26
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 O RF-52 (`docs/produto/prd.md`, Aprender) pede um quiz curto de revisão sobre as lições lidas. A #77 pôs as oito lições em `content/aprender/`, e a #78 (SPEC-78) cria a marcação de "lida" no banco (`lesson_reads`) e a tela `/aprender` com o progresso. A tela `/aprender` mostra "Quiz" sem link até esta issue. As decisões de triagem (comentário de 2026-11-26) fixam: o quiz usa a story 6.4 como escopo, só usa lições marcadas como lidas, mostra 3 perguntas por rodada e mostra a resposta certa e a explicação logo depois de cada pergunta.
@@ -157,3 +157,4 @@ nenhum
 
 ## Histórico
 - 2026-11-26: criação.
+- 2026-11-26: aprovada.
