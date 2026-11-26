@@ -99,3 +99,33 @@ describe("proxy: proteção das rotas", () => {
     expect(text).not.toContain("segredo");
   });
 });
+
+describe("proxy: lição inexistente (SPEC-78 CA12)", () => {
+  const rewrite = (response: Response) =>
+    response.headers.get("x-middleware-rewrite");
+
+  it.each([
+    "/aprender/09-nao-existe",
+    "/aprender/%3Cscript%3Ealert(1)%3C%2Fscript%3E",
+    "/aprender/01-o-desafio-do-investidor-brasileiro.md",
+  ])("com sessão, %s vai para a página de não encontrado", async (path) => {
+    const response = await withSession(request(path));
+    expect(new URL(rewrite(response) ?? "").pathname).toBe(
+      "/_licao-inexistente",
+    );
+  });
+
+  it.each(["/aprender", "/aprender/06-a-carteira-ancora"])(
+    "com sessão, %s passa",
+    async (path) => {
+      const response = await withSession(request(path));
+      expect(isPassThrough(response)).toBe(true);
+    },
+  );
+
+  it("sem sessão, uma lição inexistente também vai para /entrar", async () => {
+    const response = await withoutSession(request("/aprender/09-nao-existe"));
+    expect(response.status).toBe(307);
+    expect(rewrite(response)).toBeNull();
+  });
+});

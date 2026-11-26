@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getAuth } from "./server/auth/auth";
+import { findLesson } from "./server/lessons/lesson-files";
 
 export type SessionLookup = (headers: Headers) => Promise<unknown | null>;
 
@@ -26,6 +27,25 @@ function isPublic(pathname: string): boolean {
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     )
   );
+}
+
+// Toda página abaixo de `/aprender` é uma lição. Uma página fixa nova nesse
+// caminho precisa ser liberada aqui, senão responde 404.
+const lessonPagePattern = /^\/aprender\/([^/]+)\/?$/;
+
+/**
+ * O `loading.tsx` do grupo `(app)` começa a resposta antes de a página rodar, e
+ * um `notFound()` tardio sairia com status 200: a lição inexistente é barrada
+ * aqui (SPEC-78). Se os arquivos não puderem ser lidos, a página decide.
+ */
+function isUnknownLessonPage(pathname: string): boolean {
+  const slug = lessonPagePattern.exec(pathname)?.[1];
+  if (slug === undefined) return false;
+  try {
+    return findLesson(slug) === null;
+  } catch {
+    return false;
+  }
 }
 
 function errorResponse(status: number, code: string, message: string) {
@@ -66,7 +86,10 @@ export function createProxy(lookup: SessionLookup) {
         : NextResponse.next();
     }
     if (session) {
-      return NextResponse.next();
+      // Um caminho sem rota: o Next responde com a página de não encontrado e 404.
+      return isUnknownLessonPage(pathname)
+        ? NextResponse.rewrite(new URL("/_licao-inexistente", request.url))
+        : NextResponse.next();
     }
     if (pathname.startsWith("/api/")) {
       return errorResponse(401, "nao_autenticado", "Entre para continuar.");
