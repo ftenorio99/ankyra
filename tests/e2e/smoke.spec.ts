@@ -39,17 +39,18 @@ test("smoke: login, seis telas, navegação, tema, layout e PWA", async ({
     await signIn(page);
   });
 
-  await test.step("CA8: as seis telas abrem com título e, menos Hoje, Carteira, Plano e Sinais, rótulo de exemplo", async () => {
+  await test.step("CA8: as seis telas abrem com título e, menos Hoje, Carteira, Plano, Sinais e Evolução, rótulo de exemplo", async () => {
     for (const screen of SCREENS) {
       await page.goto(screen.path);
       await expect(page).toHaveTitle(screen.title);
-      // A Hoje (SPEC-48), a Carteira (#45), o Plano (#46) e os Sinais (SPEC-49) leem dados reais e não levam o rótulo de exemplo.
+      // A Hoje (SPEC-48), a Carteira (#45), o Plano (#46), os Sinais (SPEC-49) e a Evolução (SPEC-54) leem dados reais e não levam o rótulo de exemplo.
       const example = page.getByText("valores de exemplo");
       if (
         screen.path === "/" ||
         screen.path === "/carteira" ||
         screen.path === "/plano" ||
-        screen.path === "/sinais"
+        screen.path === "/sinais" ||
+        screen.path === "/evolucao"
       )
         await expect(example).toHaveCount(0);
       else await expect(example).toBeVisible();

@@ -26,7 +26,8 @@ export default defineConfig({
     {
       // Fluxos críticos (docs/qa/estrategia-de-testes.md) e acessibilidade.
       name: "critical",
-      testMatch: /(today|plan|month-close|signals|accessibility)\.spec\.ts$/,
+      testMatch:
+        /(today|plan|month-close|signals|evolution|accessibility)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
