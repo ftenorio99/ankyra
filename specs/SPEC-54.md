@@ -1,7 +1,7 @@
 # SPEC-54: adiciona a tela Evolução com gráfico e referências dos testes
 
 **Issue:** #54 · **PRD:** F7 (RF-40 a RF-43; item 27 do fatiamento, M5) · **Fonte do escopo:** `docs/stories/5.3.tela-evolucao-com-grafico-e-referencias.story.md` · **Classe:** implementacao-simples · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-11-25
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 A F7 compara a estratégia com a régua: mês da janela e data do julgamento (RF-40, RN-18), gráfico em base 100 com cota teórica, cota real, CDI e LCI 92% (RF-41, RN-16, RN-17), resultados de referência dos testes (RF-42) e o combinado da v1 (RF-43). A #52 (SPEC-52) e a #53 (SPEC-53) entregaram `buildEvolution` e `GET /api/evolucao` com a janela e as quatro séries. Hoje a tela `/evolucao` mostra só valores de exemplo (`EXAMPLE_WINDOW`) e "—" nas referências. Esta issue liga a tela aos dados reais, desenha o gráfico em SVG e preenche as referências com a tabela de `docs/metodologia/carteira-ancora-v1.md`.
@@ -192,3 +192,4 @@ nenhum.
 
 ## Histórico
 - 2026-11-25: criação.
+- 2026-11-26: aprovada.
