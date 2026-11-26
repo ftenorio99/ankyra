@@ -1,8 +1,20 @@
+import path from "node:path";
 import type { NextConfig } from "next";
+
+// As lições moram em `content/aprender/`, fora de `apps/web` (SPEC-78).
+const LESSON_FILES = ["../../content/aprender/*.md"];
 
 // As variáveis ficam no .env da raiz; os scripts `dev`, `build` e `start` o carregam por `scripts/next-with-env.mjs`.
 const nextConfig: NextConfig = {
   agentRules: false,
+  // O rastreamento parte da raiz do monorepo, para o build levar os `.md` das lições.
+  outputFileTracingRoot: path.join(__dirname, "../../"),
+  outputFileTracingIncludes: {
+    "/aprender": LESSON_FILES,
+    "/aprender/*": LESSON_FILES,
+    "/api/aprender": LESSON_FILES,
+    "/api/aprender/**": LESSON_FILES,
+  },
   async headers() {
     return [
       {

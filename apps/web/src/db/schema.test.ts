@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { getDb, getPool } from "./client";
@@ -324,6 +326,53 @@ describe("tabela positions (CA1, CA2)", () => {
     ["código com 61 caracteres", { code: "X".repeat(61) }],
   ])("CA2: recusa %s", async (_, values) => {
     await expect(insert(values)).rejects.toThrow();
+  });
+});
+
+describe("tabela lesson_reads (SPEC-78 CA2)", () => {
+  it("tem PK composta, FK em cascata e read_at não nulo", async () => {
+    const rows = await columns("lesson_reads");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(Object.keys(byName).sort()).toEqual([
+      "lesson_slug",
+      "read_at",
+      "user_id",
+    ]);
+    const expected: Record<string, string> = {
+      user_id: "text",
+      lesson_slug: "text",
+      read_at: "timestamp with time zone",
+    };
+    for (const [column, type] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe("NO");
+    }
+
+    const index = await getDb().execute<{ indexdef: string }>(
+      sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'lesson_reads_user_id_lesson_slug_pk'`,
+    );
+    expect(index.rows[0]?.indexdef).toContain("UNIQUE");
+    expect(index.rows[0]?.indexdef).toContain("(user_id, lesson_slug)");
+
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'lesson_reads' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual(["CASCADE"]);
+  });
+
+  it("a migração 0009 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0009_lesson_reads.sql"),
+      "utf8",
+    );
+    const statements = migration.split("--> statement-breakpoint");
+    expect(statements).toHaveLength(2);
+    expect(statements[0]?.trim()).toMatch(/^CREATE TABLE "lesson_reads"/);
+    expect(statements[1]?.trim()).toMatch(
+      /^ALTER TABLE "lesson_reads" ADD CONSTRAINT/,
+    );
   });
 });
 

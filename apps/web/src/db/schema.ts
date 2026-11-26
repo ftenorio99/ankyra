@@ -324,3 +324,18 @@ export const monthCloses = pgTable(
     ),
   ],
 );
+
+// Lições lidas (SPEC-78): a linha existe enquanto a lição está marcada como
+// lida. Sem `CHECK` nem FK no slug, porque as lições moram em arquivos
+// (`content/aprender/`).
+export const lessonReads = pgTable(
+  "lesson_reads",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    lessonSlug: text("lesson_slug").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.lessonSlug] })],
+);
