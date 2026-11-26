@@ -600,3 +600,18 @@ Arquivos: `packages/market-data/src/bcb-monthly.ts`; em `apps/web/src`, `db/sche
 | telas                           | `LearnPage` (`/aprender`), `LessonPage` (`/aprender/<slug>`)                                     |
 
 Arquivos: em `apps/web/src`, `server/lessons/`, `server/contracts/lessons.ts`, `app/api/aprender/`, `app/(app)/aprender/` e `proxy.ts`; a migração `apps/web/drizzle/0009_lesson_reads.sql`. No e2e, `tests/e2e/helpers/lesson-reads.ts` (`removeLessonReads`, `seedLessonReads`, `countLessonReads`) e `helpers/lessons.ts`.
+
+### Quiz de revisão (SPEC-80)
+
+| Português | Inglês |
+|---|---|
+| quiz de revisão | `quiz` (`QuizPage`, `QuizRound`, `quiz-round.tsx`) |
+| pergunta | `question` (`QuizQuestion`) |
+| banco de perguntas | `quiz bank` (`quiz.json`, `QuizBank`, `loadQuizBank`, `questionsForLessons`) |
+| rodada | `round` (`pickRound`) |
+| resposta certa | `answer` |
+| explicação | `explanation` |
+| acertos | `correctCount` |
+| nova rodada | `startNewRound` |
+
+Arquivos: `content/aprender/quiz.json`; em `apps/web/src`, `server/quiz/bank.ts` e `app/(app)/aprender/quiz/`.
