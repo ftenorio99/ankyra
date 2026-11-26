@@ -119,7 +119,7 @@ As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, 
 | Sinais                                | `SignalsPage`                                                                            |
 | Evolução                              | `EvolutionPage`                                                                          |
 | Aprender                              | `LearnPage`                                                                              |
-| Dados de exemplo                      | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`, `EXAMPLE_LESSONS`) |
+| Dados de exemplo                      | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`) |
 | Competência                           | `competence` (`formatCompetence`)                                                        |
 | Aporte                                | `contribution`                                                                           |
 | Ordem                                 | `order`                                                                                  |
@@ -584,3 +584,19 @@ Arquivos: `packages/core/src/portfolio.ts`; em `apps/web/src`, `server/portfolio
 | textos do dólar, do IPCA e do mês do dado     | `usdBrlText`, `ipcaText`, `indicatorMonthText`                                                          |
 
 Arquivos: `packages/market-data/src/bcb-monthly.ts`; em `apps/web/src`, `db/schema.ts`, `server/market-data/market-indicators.ts`, `server/market-data/monthly-series-job.ts`, `server/market-data/freshness.ts`, `server/signal/` e `app/(app)/sinais/`; a migração `apps/web/drizzle/0008_market_indicators.sql`. No e2e, `tests/e2e/helpers/indicators.ts` (`seedIndicators`, `removeIndicators`).
+
+### Lições e progresso de leitura (SPEC-78)
+
+| Português                       | Inglês                                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ |
+| lição lida (tabela)             | `lesson_reads` / `lessonReads` no Drizzle; `LessonRead`                                          |
+| lição (do arquivo)              | `Lesson`; leitura: `listLessons`, `findLesson`, `parseLessonMarkdown`                            |
+| slug da lição                   | `slug` (`lesson_slug` no banco)                                                                  |
+| ordem, título, resumo, corpo    | `order`, `title`, `summary`, `body`                                                              |
+| progresso de leitura            | `computeProgress` (`readCount`, `total`)                                                         |
+| lições com a leitura (contrato) | `LessonDto`, `LessonsDto`; `buildLessonsOverview`                                                |
+| marcar como lida / desmarcar    | `markRead` / `unmarkRead`; corpo `lessonReadBodySchema`; botão `ReadToggle`                      |
+| corpo renderizado               | `LessonBody`                                                                                     |
+| telas                           | `LearnPage` (`/aprender`), `LessonPage` (`/aprender/<slug>`)                                     |
+
+Arquivos: em `apps/web/src`, `server/lessons/`, `server/contracts/lessons.ts`, `app/api/aprender/`, `app/(app)/aprender/` e `proxy.ts`; a migração `apps/web/drizzle/0009_lesson_reads.sql`. No e2e, `tests/e2e/helpers/lesson-reads.ts` (`removeLessonReads`, `seedLessonReads`, `countLessonReads`) e `helpers/lessons.ts`.
