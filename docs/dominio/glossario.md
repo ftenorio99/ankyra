@@ -534,6 +534,22 @@ Arquivos: em `apps/web/src`, `server/signal/focus-outlook.ts`, `server/market-da
 
 Arquivos: `packages/core/src/tax.ts`; em `apps/web/src`, `server/plan/simulation.ts`, `server/contracts/` (`plan.ts`, `positions.ts`) e `app/(app)/plano/plan-text.ts`.
 
+### Tela Evolução (SPEC-54)
+
+| Português                                       | Inglês                                          |
+| ----------------------------------------------- | ----------------------------------------------- |
+| tela Evolução                                   | `EvolutionPage` (`app/(app)/evolucao/page.tsx`) |
+| dados da Evolução na sessão                     | `loadSessionEvolution` / `SessionEvolution`     |
+| janela de avaliação de um instante e o fim dela | `evolutionWindow` / `evolutionWindowEnd`        |
+| gráfico em base 100 e a geometria dele          | `EvolutionChart` / `chartGeometry`              |
+| resultados dos testes históricos                | `BACKTEST_RESULTS`                              |
+| período do teste (desde 2012, desde mai 2022)   | `BacktestPeriod` (`since2012`, `sinceMay2022`)  |
+| modo de imposto (após IR e taxas, bruto)        | `TaxMode` (`net`, `gross`)                      |
+| piores momentos do teste                        | `WORST_MOMENTS`                                 |
+| seção "O que os testes mostraram"               | `BacktestResultsSection`                        |
+
+Arquivos: em `apps/web/src`, `server/evolution/` (`session-evolution.ts`, `evolution.ts`) e `app/(app)/evolucao/` (`page.tsx`, `evolution-chart.tsx`, `evolution-chart-geometry.ts`, `backtest-results.ts`, `backtest-results-section.tsx`).
+
 ### Termos ainda sem nome em inglês
 
 Aparece nos corpos de `docs/arquitetura/api.md` e ainda não tinha nome definido: `modo`, que ganhou o nome `mode` na SPEC-46. Os valores `dentro` e `fora` ganharam nome na SPEC-15 (`inside` e `outside`). Os dados de exemplo da story 1.4 já usam `competence` (competência), `contribution` (aporte), `inside` (dentro) e os ids de bloco da seção "Telas e dados de exemplo"; a API ainda não os adota.
