@@ -6,6 +6,8 @@ const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
   testDir: ".",
+  // As telas só rodam pelo `make screenshots` (playwright.telas.config.ts).
+  testIgnore: "**/telas/**",
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
@@ -27,11 +29,11 @@ export default defineConfig({
       // Fluxos críticos (docs/qa/estrategia-de-testes.md) e acessibilidade.
       name: "critical",
       testMatch:
-        /(today|plan|month-close|signals|evolution|accessibility)\.spec\.ts$/,
+        /(today|plan|month-close|signals|evolution|learn|accessibility)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      // Sem rolagem horizontal nas seis telas (RNF-07).
+      // Sem rolagem horizontal nas telas (RNF-07).
       name: "responsive",
       testMatch: /responsive\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },

@@ -1,11 +1,20 @@
 import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers/auth";
+import { FIRST_LESSON_PATH } from "./helpers/lessons";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
-const PATHS = ["/", "/carteira", "/plano", "/sinais", "/evolucao", "/aprender"];
+const PATHS = [
+  "/",
+  "/carteira",
+  "/plano",
+  "/sinais",
+  "/evolucao",
+  "/aprender",
+  FIRST_LESSON_PATH,
+];
 const WIDTHS = [360, 390, 768, 1280];
 
-test("responsivo: as seis telas não rolam na horizontal em 360, 390, 768 e 1280 px (RNF-07)", async ({
+test("responsivo: as telas não rolam na horizontal em 360, 390, 768 e 1280 px (RNF-07)", async ({
   page,
 }) => {
   // Os arquivos anteriores já entraram: zera o limite de tentativas antes de entrar.
