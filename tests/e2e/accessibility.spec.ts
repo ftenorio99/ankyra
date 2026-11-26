@@ -1,9 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
+import { FIRST_LESSON_PATH } from "./helpers/lessons";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
-const PATHS = ["/", "/carteira", "/plano", "/sinais", "/evolucao", "/aprender"];
+const PATHS = [
+  "/",
+  "/carteira",
+  "/plano",
+  "/sinais",
+  "/evolucao",
+  "/aprender",
+  FIRST_LESSON_PATH,
+];
 const THEMES = ["light", "dark"] as const;
 // WCAG 2.x níveis A e AA (RNF-06). Nenhuma regra é desligada e nenhum seletor é excluído.
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
@@ -23,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const theme of THEMES) {
-  test(`acessibilidade: as seis telas sem violação WCAG A e AA no tema ${theme} (RNF-06)`, async ({
+  test(`acessibilidade: as telas sem violação WCAG A e AA no tema ${theme} (RNF-06)`, async ({
     page,
   }) => {
     await setTheme(page, theme);

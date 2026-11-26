@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parseLessonMarkdown } from "../server/lessons/lesson-files";
 
 const LESSONS_DIR = path.resolve(
   import.meta.dirname,
@@ -49,47 +50,6 @@ const EXPECTED_LESSONS = [
     title: "Exercícios práticos",
   },
 ] as const;
-
-interface ParsedLesson {
-  frontmatter: Record<string, string>;
-  body: string;
-}
-
-function unquoteYamlString(raw: string): string {
-  const trimmed = raw.trim();
-  if (
-    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
-    (trimmed.startsWith("'") && trimmed.endsWith("'"))
-  ) {
-    return trimmed.slice(1, -1);
-  }
-  return trimmed;
-}
-
-function parseLessonMarkdown(rawContent: string): ParsedLesson {
-  const normalized = rawContent.replace(/\r\n/g, "\n");
-  const match = normalized.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
-  if (!match) {
-    throw new Error("Frontmatter YAML ausente ou malformado.");
-  }
-
-  const rawFrontmatter = match[1] ?? "";
-  const body = match[2] ?? "";
-  const frontmatter: Record<string, string> = {};
-
-  for (const line of rawFrontmatter.split("\n")) {
-    if (!line.trim()) continue;
-    const colonIndex = line.indexOf(":");
-    if (colonIndex === -1) {
-      throw new Error(`Linha de frontmatter inválida: ${line}`);
-    }
-    const key = line.slice(0, colonIndex).trim();
-    const value = unquoteYamlString(line.slice(colonIndex + 1));
-    frontmatter[key] = value;
-  }
-
-  return { frontmatter, body };
-}
 
 describe("content/aprender: contrato das oito lições em Markdown", () => {
   it("CA1: existem exatamente os 8 arquivos esperados em content/aprender/", () => {

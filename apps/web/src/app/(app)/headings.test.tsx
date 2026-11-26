@@ -115,6 +115,11 @@ vi.mock("../../server/evolution/session-evolution", () => ({
   }),
 }));
 
+// Aprender lê as lições e as marcas de leitura no servidor.
+vi.mock("../../server/lessons/session-lessons", () => ({
+  loadSessionLessons: async () => ({ lessons: [], readCount: 0, total: 8 }),
+}));
+
 const PAGES = [
   ["Hoje", TodayPage],
   ["Carteira", PortfolioPage],

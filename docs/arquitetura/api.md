@@ -18,8 +18,8 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/sinais`                                                | Estado, justificativa, histórico recente, próxima reunião, Focus, aviso de mudança no mês                                                                                                                                                                                                  | RN-04, RN-20, RN-21  |
 | `POST /api/sinais/simular`                                       | Corpo: `{ changePp, data }`. Devolve estado e ordens hipotéticas.                                                                                                                                                                                                                          | RN-22                |
 | `GET /api/evolucao`                                              | Janela e séries em base 100 (cota teórica, CDI, LCI 92%) e a cota real, que a rota lê dos fechamentos do usuário da sessão; as referências dos testes são da #54                                                                                                                                                                                           | RN-16 a RN-18        |
-| `GET /api/aprender`                                              | Lições e progresso                                                                                                                                                                                                                                                                         |                      |
-| `POST /api/aprender/:licao/lida`                                 | Marca ou desmarca                                                                                                                                                                                                                                                                          |                      |
+| `GET /api/aprender`                                              | Lições com a leitura de cada uma e o progresso                                                                                                                                                                                                                                             | RF-50                |
+| `POST /api/aprender/:licao/lida`                                 | Corpo: `{ read }`. Marca ou desmarca; idempotente                                                                                                                                                                                                                                          | RF-50                |
 | `GET /api/preferencias` · `PUT /api/preferencias`                | Tema, aporte padrão, arredondamento                                                                                                                                                                                                                                                        | RN-09                |
 | `GET /api/exportar`                                              | CSV dos fechamentos                                                                                                                                                                                                                                                                        |                      |
 | `POST /api/jobs/selic` · `focus` · `series-mensais` · `lembrete` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
@@ -192,6 +192,35 @@ Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os 
 ## Interfaces futuras
 
 CLI, servidor MCP e bot usam estas mesmas rotas com chave de API de escopo limitado (Épico 8). Nenhuma delas calcula regra por conta própria.
+
+### Aprender (`/api/aprender`, SPEC-78)
+
+As lições vêm de `content/aprender/*.md`; o `slug` é o nome do arquivo sem `.md`. Toda resposta tem `Cache-Control: no-store`.
+
+`GET /api/aprender` (200): as lições em ordem de `order`. `readAt` é o instante da marcação (ISO 8601) ou `null`. `readCount` só conta lições que existem nos arquivos.
+
+```json
+{
+  "lessons": [
+    {
+      "slug": "01-o-desafio-do-investidor-brasileiro",
+      "order": 1,
+      "title": "O desafio do investidor brasileiro",
+      "summary": "…",
+      "read": true,
+      "readAt": "2026-11-26T14:00:00.000Z"
+    }
+  ],
+  "readCount": 1,
+  "total": 8
+}
+```
+
+`POST /api/aprender/:licao/lida`, com `{ "read": true }` ou `{ "read": false }` (200): `{ "slug", "read", "readAt" }`. Marcar uma lição já lida mantém o `readAt` original; desmarcar uma não lida responde 200 com `read: false`.
+
+Erros: 401 `nao-autenticado` (o `proxy.ts` barra antes, com `nao_autenticado`); 404 `licao-inexistente`, sem gravar; 400 `json-invalido`; 422 `dados-invalidos` para corpo sem `read` booleano ou com chave a mais; 503 `banco-indisponivel`. O log leva só a classe do erro.
+
+A página `/aprender/<slug>` de uma lição inexistente responde 404: o `proxy.ts` confere o slug antes de a resposta começar. Uma página fixa nova abaixo de `/aprender` precisa ser liberada lá.
 
 ### `POST /api/jobs/series-mensais`
 

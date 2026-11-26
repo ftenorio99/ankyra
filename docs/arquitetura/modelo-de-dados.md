@@ -131,9 +131,15 @@ Frescor por fonte, para avisos e bloqueios (RN-23). Uma linha por fonte; a fonte
 
 O sucesso grava as duas datas, `covers_until` e limpa `error`; a falha grava só `last_attempt_at` e `error`, mantendo o último sucesso.
 
-### `licoes_lidas`
+### `lesson_reads` (`licoes_lidas` no modelo original)
 
-`usuario_id`, `licao` (PK composta), `lida_em`.
+Uma linha por lição marcada como lida (RF-50). Desmarcar apaga a linha. Migração `0009`.
+
+| Coluna                      | Tipo              | Observação                                                                                       |
+| --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------ |
+| `user_id` (`usuario_id`)    | text; PK composta | FK `user.id`, `ON DELETE CASCADE`                                                                |
+| `lesson_slug` (`licao`)     | text; PK composta | nome do arquivo em `content/aprender/` sem `.md`; sem `CHECK` nem FK, porque as lições são arquivos |
+| `read_at` (`lida_em`)       | timestamptz       | instante da marcação; não muda ao marcar de novo                                                 |
 
 ## Regras de integridade
 

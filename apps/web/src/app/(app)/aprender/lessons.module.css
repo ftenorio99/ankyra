@@ -1,0 +1,12 @@
+/* Título da lição na lista: link com área de toque de 44 px (DESIGN.md). */
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--link);
+  text-decoration: none;
+}
+
+.link:hover {
+  text-decoration: underline;
+}

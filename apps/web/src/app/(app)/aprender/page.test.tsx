@@ -1,21 +1,64 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { listLessons } from "../../../server/lessons/lesson-files";
+import { buildLessonsOverview } from "../../../server/lessons/progress";
+import { loadSessionLessons } from "../../../server/lessons/session-lessons";
 import LearnPage from "./page";
 
-describe("Aprender (CA8)", () => {
-  it("lista as oito lições e mostra Glossário e Quiz sem destino", () => {
-    render(<LearnPage />);
-    expect(screen.getByText("valores de exemplo")).toBeInTheDocument();
+vi.mock("../../../server/lessons/session-lessons", () => ({
+  loadSessionLessons: vi.fn(),
+}));
+
+const lessons = listLessons();
+
+async function renderWith(readCount: number) {
+  const reads = lessons.slice(0, readCount).map((lesson) => ({
+    slug: lesson.slug,
+    readAt: new Date("2026-11-26T12:00:00Z"),
+  }));
+  vi.mocked(loadSessionLessons).mockResolvedValue(
+    buildLessonsOverview(lessons, reads),
+  );
+  return render(await LearnPage());
+}
+
+const barWidth = (label: string) =>
+  (screen.getByRole("img", { name: label }).firstElementChild as HTMLElement)
+    .style.width;
+
+describe("Aprender (SPEC-78 CA7)", () => {
+  afterEach(cleanup);
+
+  it("mostra o progresso, as oito lições com link, estado e resumo", async () => {
+    await renderWith(2);
     expect(
       screen.getByRole("heading", { level: 1, name: "Aprender" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 de 8 lições lidas.")).toBeInTheDocument();
-    expect(screen.getAllByText(/^\d · /)).toHaveLength(8);
-    expect(
-      screen.getByText("1 · O desafio do investidor brasileiro"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("2 de 8 lições lidas.")).toBeInTheDocument();
+    expect(barWidth("2 de 8 lições lidas.")).toBe("25%");
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(
+      lessons.map((lesson) => `/aprender/${lesson.slug}`),
+    );
+    expect(links[0]).toHaveTextContent(
+      "1 · O desafio do investidor brasileiro",
+    );
+    expect(screen.getAllByText("lida")).toHaveLength(2);
+    expect(screen.getAllByText("não lida")).toHaveLength(6);
+    for (const lesson of lessons) {
+      expect(screen.getByText(lesson.summary)).toBeInTheDocument();
+    }
     expect(screen.getByText("Glossário").closest("a")).toBeNull();
     expect(screen.getByText("Quiz").closest("a")).toBeNull();
+    expect(screen.queryByText("valores de exemplo")).toBeNull();
+  });
+
+  it.each([
+    [0, "0%"],
+    [8, "100%"],
+  ])("com %i lidas a barra tem %s", async (count, width) => {
+    await renderWith(count);
+    expect(barWidth(`${count} de 8 lições lidas.`)).toBe(width);
   });
 });

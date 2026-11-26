@@ -64,6 +64,13 @@
       "when": 1795609841100,
       "tag": "0008_market_indicators",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795730430944,
+      "tag": "0009_lesson_reads",
+      "breakpoints": true
     }
   ]
 }

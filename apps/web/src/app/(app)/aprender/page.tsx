@@ -1,29 +1,45 @@
+import Link from "next/link";
 import { ListRow, Section } from "../../../components";
-import { EXAMPLE_LESSONS, EXAMPLE_LESSONS_READ } from "../../../example-data";
-import { ExampleNotice } from "../example-notice";
+import { loadSessionLessons } from "../../../server/lessons/session-lessons";
 import styles from "../screen.module.css";
+import lessonStyles from "./lessons.module.css";
 
 export const metadata = { title: "Aprender · Ankyra" };
 
-/** Aprender (`/aprender`): lista das lições. O conteúdo chega em issue própria. */
-export default function LearnPage() {
+/** Aprender (`/aprender`): as lições e o progresso de leitura. */
+export default async function LearnPage() {
+  const { lessons, readCount, total } = await loadSessionLessons();
+  const progress = `${readCount} de ${total} lições lidas.`;
   return (
     <>
-      <ExampleNotice />
       <section className={styles.opening}>
         <h1 className={styles.label}>Aprender</h1>
-        <p className={styles.statement}>
-          {EXAMPLE_LESSONS_READ} de {EXAMPLE_LESSONS.length} lições lidas.
-        </p>
+        <p className={styles.statement}>{progress}</p>
+        <div className={styles.progress} role="img" aria-label={progress}>
+          <div
+            className={styles.progressFill}
+            style={{ width: `${total === 0 ? 0 : (readCount / total) * 100}%` }}
+          />
+        </div>
       </section>
 
       <Section label="Lições">
         <ol className={styles.list}>
-          {EXAMPLE_LESSONS.map((lesson) => (
-            <li key={lesson.number}>
+          {lessons.map((lesson) => (
+            <li key={lesson.slug}>
               <ListRow
-                label={`${lesson.number} · ${lesson.title}`}
-                value="não lida"
+                label={
+                  <Link
+                    href={`/aprender/${lesson.slug}`}
+                    className={lessonStyles.link}
+                  >
+                    {lesson.order} · {lesson.title}
+                  </Link>
+                }
+                value={lesson.read ? "lida" : "não lida"}
+                footnote={
+                  <span className={styles.detail}>{lesson.summary}</span>
+                }
               />
             </li>
           ))}
