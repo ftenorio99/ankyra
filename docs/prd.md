@@ -146,12 +146,12 @@ Cada marco corresponde a um épico de `docs/epics/` e cada item a uma story (M1 
 - **41.** feat: traz preço médio e quantidade da instituição para a estimativa de imposto (F9, F11) · depende de 29, 40 · #86
 
 ### M8 · Notificações, interfaces e publicação (F12, F13, F15)
-- **42.** feat: adiciona a publicação com imagem, Compose de produção, cópias de segurança e runbook (base) · depende de 24
-- **43.** feat: adiciona o agendamento dos jobs no servidor (base) · depende de 12, 42
-- **44.** feat: adiciona o lembrete mensal e o aviso de mudança da Selic (F12) · depende de 43
-- **45.** feat: adiciona a chave de API com escopo e a CLI de leitura (F15) · depende de 42
-- **46.** feat: adiciona o servidor MCP de leitura e simulação (F15) · depende de 45
-- **47.** feat: adiciona a exportação dos fechamentos em CSV (F13) · depende de 20
+- **42.** feat: adiciona a publicação com imagem, Compose de produção, cópias de segurança e runbook (base) · depende de 24 · #92
+- **43.** feat: adiciona o agendamento dos jobs no servidor (base) · depende de 12, 42 · #93
+- **44.** feat: adiciona o lembrete mensal e o aviso de mudança da Selic (F12) · depende de 43 · #94
+- **45.** feat: adiciona a chave de API com escopo e a CLI de leitura (F15) · depende de 42 · #95
+- **46.** feat: adiciona o servidor MCP de leitura e simulação (F15) · depende de 45 · #96
+- **47.** feat: adiciona a exportação dos fechamentos em CSV (F13) · depende de 20 · #97
 
 ## Histórico
 - 2026-11-12: criação, a partir de `docs/produto/prd.md` v1.0, `PRODUCT.md`, do roadmap e dos épicos 1 a 8.
