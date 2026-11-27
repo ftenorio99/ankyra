@@ -1,7 +1,7 @@
 # SPEC-81: adiciona os links "por quê?" das telas para as lições
 
 **Issue:** #81 · **PRD:** F10 (item 36 do fatiamento, M6) · **Fonte do escopo:** `docs/stories/6.5.links-por-que-das-telas.story.md` · **Classe:** implementacao-simples · **Tamanho:** P
-**Status:** rascunho · **Atualizada em:** 2026-11-27
+**Status:** aprovada · **Atualizada em:** 2026-11-27
 
 ## Contexto
 O princípio 6 do `PRODUCT.md` diz que todo número tem um "por quê" a um toque de distância, e a tabela de perguntas do mesmo arquivo manda a pergunta "por que a regra é assim?" para Aprender. As oito lições já existem em `content/aprender/` (#77) e cada uma abre em `/aprender/<slug>` (#78, SPEC-78). Falta ligar as telas de decisão às lições: a story 6.5 pede que cada tela principal mostre um link que abre a lição que explica a regra daquela tela. Não há lição nova.
@@ -204,3 +204,4 @@ nenhum
 
 ## Histórico
 - 2026-11-27: criação.
+- 2026-11-27: aprovada (label `spec-aprovada`).
