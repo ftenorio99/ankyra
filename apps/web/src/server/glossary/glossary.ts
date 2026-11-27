@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import path from "node:path";
 
 export type GlossarySegment = {
   kind: "text" | "code" | "strong";
@@ -15,9 +15,13 @@ export type GlossaryTerm = {
 };
 
 /** `next dev`, `next start` e o `vitest` de `@ankyra/web` rodam em `apps/web`. */
-export const GLOSSARY_PATH = resolve(
+export const GLOSSARY_PATH = path.join(
   process.cwd(),
-  "../../docs/dominio/glossario.md",
+  "..",
+  "..",
+  "docs",
+  "dominio",
+  "glossario.md",
 );
 
 const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
@@ -101,7 +105,9 @@ export function parseGlossary(markdown: string): GlossaryTerm[] {
 
 /** Lê o arquivo do glossário; lança se ele não puder ser lido. */
 export async function readGlossary(
-  path: string = GLOSSARY_PATH,
+  file: string = GLOSSARY_PATH,
 ): Promise<GlossaryTerm[]> {
-  return parseGlossary(await readFile(path, "utf8"));
+  return parseGlossary(
+    await readFile(/* turbopackIgnore: true */ file, "utf8"),
+  );
 }

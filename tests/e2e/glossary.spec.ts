@@ -51,7 +51,7 @@ test("glossário: abrir, buscar, sem resultado, limpar e voltar (SPEC-79 CA8)", 
   await search(page).fill("");
   await expect(page.getByRole("term")).toHaveCount(TOTAL);
 
-  await page.getByRole("link", { name: "Aprender" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Aprender" }).click();
   await expect(page).toHaveURL("/aprender");
 });
 
