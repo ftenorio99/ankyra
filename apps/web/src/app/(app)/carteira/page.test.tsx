@@ -448,3 +448,16 @@ describe("Carteira: seção Posições com dados reais (CA19)", () => {
     expect(screen.queryByText(/Última atualização/)).not.toBeInTheDocument();
   });
 });
+
+describe("Carteira: link 'por quê?' (SPEC-81 CA6)", () => {
+  it.each([
+    ["sem posições", [] as PositionDto[]],
+    ["com posições", EXAMPLE],
+  ])("%s: aponta para a lição", async (_name, positions) => {
+    setPositions(positions);
+    render(await PortfolioPage());
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? A Carteira Âncora");
+    expect(link).toHaveAttribute("href", "/aprender/06-a-carteira-ancora");
+  });
+});

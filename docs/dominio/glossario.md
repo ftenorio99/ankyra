@@ -629,3 +629,13 @@ Arquivos: `content/aprender/quiz.json`; em `apps/web/src`, `server/quiz/bank.ts`
 | normalizar para a busca | `normalizeForSearch`                                          |
 
 Arquivos: em `apps/web/src`, `server/glossary/` e `app/(app)/aprender/glossario/`; no e2e, `tests/e2e/glossary.spec.ts` e `tests/e2e/telas/glossary.spec.ts`.
+
+### Links "por quê?" (SPEC-81)
+
+| Português | Inglês |
+|---|---|
+| link "por quê?" | `WhyLink` |
+| lição de cada tela | `WHY_LESSONS` |
+| tela de decisão | `WhyScreen` (`today`, `portfolio`, `plan`, `signals`, `evolution`) |
+
+Arquivos: em `apps/web/src/app/(app)/`, `why-lessons.ts` e `why-link.tsx`; no e2e, `tests/e2e/why-links.spec.ts` e `tests/e2e/telas/why-links.spec.ts`.

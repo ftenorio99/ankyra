@@ -129,3 +129,34 @@ describe("Plano", () => {
     expect(screen.queryByText("Ordens")).not.toBeInTheDocument();
   });
 });
+
+describe("Plano: link 'por quê?' (SPEC-81 CA4)", () => {
+  it.each<[string, SessionPlan]>([
+    [
+      "simulação",
+      {
+        status: "ready",
+        simulation: SIMULATION,
+        defaultContributionCents: 500_000,
+      },
+    ],
+    [
+      "bloqueado sem posições",
+      { status: "blocked", blockers: ["no-positions"], end: "2026-10" },
+    ],
+    [
+      "bloqueado com juros desatualizados",
+      { status: "blocked", blockers: ["stale-selic"], end: "2026-10" },
+    ],
+  ])("%s: aponta para a lição, depois do histórico", async (_, plan) => {
+    await renderPage(plan);
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? Operando a carteira");
+    expect(link).toHaveAttribute("href", "/aprender/07-operando-a-carteira");
+    expect(
+      screen
+        .getByRole("link", { name: "Meses concluídos →" })
+        .compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});

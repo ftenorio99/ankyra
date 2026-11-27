@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import SignalsPage from "./page";
 
@@ -239,5 +240,44 @@ describe("Sinais: câmbio e inflação (SPEC-58)", () => {
     const ipca = row("IPCA em 12 meses");
     expect(ipca).toHaveTextContent("5,48%");
     expect(ipca).toHaveTextContent("Dado de março de 2025.");
+  });
+});
+
+describe("Sinais: link 'por quê?' (SPEC-81 CA5)", () => {
+  function expectWhyLink() {
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? Regras de gestão testadas");
+    expect(link).toHaveAttribute(
+      "href",
+      "/aprender/05-regras-de-gestao-testadas",
+    );
+  }
+
+  it.each([
+    ["dentro", READY],
+    [
+      "fora",
+      {
+        ...READY,
+        state: { ...READY.state, state: "outside", changePp: 0.25 },
+        previousState: "outside",
+        simulation: null,
+      },
+    ],
+    ["indisponível", STALE],
+  ])("com o sinal %s, aponta para a lição", async (_, view) => {
+    await renderWith(view);
+    expectWhyLink();
+  });
+
+  it("continua na tela depois de simular a alta", async () => {
+    await renderWith(READY);
+    await userEvent.setup().click(
+      screen.getByRole("button", {
+        name: /E se o Copom subir em dezembro\?/,
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /E se o Copom/ })).toBeNull();
+    expectWhyLink();
   });
 });

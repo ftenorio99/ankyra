@@ -50,6 +50,11 @@ describe("Perfil (SPEC-50 CA6, CA12)", () => {
     );
   });
 
+  it("SPEC-81 CA7: não tem link 'por quê?'", async () => {
+    await renderWith();
+    expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
+  });
+
   it("CA12: o botão Sair é o da casca das telas", async () => {
     await renderWith();
     expect(screen.getByRole("button", { name: "Sair" })).toBeInTheDocument();

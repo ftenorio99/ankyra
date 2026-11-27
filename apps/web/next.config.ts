@@ -16,6 +16,12 @@ const nextConfig: NextConfig = {
   // O rastreamento parte da raiz do monorepo, para o build levar os `.md` das lições.
   outputFileTracingRoot: path.join(__dirname, "../../"),
   outputFileTracingIncludes: {
+    // As telas de decisão leem o título da lição do link "por quê?" (SPEC-81).
+    "/": LESSON_FILES,
+    "/carteira": LESSON_FILES,
+    "/plano": LESSON_FILES,
+    "/sinais": LESSON_FILES,
+    "/evolucao": LESSON_FILES,
     "/aprender": LESSON_FILES,
     "/aprender/quiz": QUIZ_FILES,
     "/aprender/glossario": GLOSSARY_FILES,

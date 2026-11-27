@@ -60,6 +60,8 @@ describe("Aprender (SPEC-78 CA7)", () => {
       "/aprender/quiz",
     );
     expect(screen.queryByText("valores de exemplo")).toBeNull();
+    // SPEC-81 CA7: Aprender é o destino, sem link "por quê?".
+    expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
   });
 
   it.each([

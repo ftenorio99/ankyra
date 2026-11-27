@@ -19,6 +19,7 @@ import {
   warningLines,
 } from "./today-text";
 import styles from "./screen.module.css";
+import { WhyLink } from "./why-link";
 
 export const metadata = { title: "Hoje · Ankyra" };
 
@@ -120,6 +121,8 @@ export default async function TodayPage() {
           value={rebalancingText(view.nextRebalancing)}
         />
       </Section>
+
+      <WhyLink screen="today" />
 
       <div className={styles.footer}>
         <SignOutButton />
