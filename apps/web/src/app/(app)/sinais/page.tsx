@@ -2,6 +2,7 @@ import { ListRow, Section } from "../../../components";
 import { loadSessionSignal } from "../../../server/signal/session-signal";
 import { copomText } from "../today-text";
 import styles from "../screen.module.css";
+import { WhyLink } from "../why-link";
 import { SignalOpening } from "./signal-opening";
 import {
   decisionText,
@@ -103,6 +104,8 @@ export default async function SignalsPage() {
           Câmbio e inflação são só contexto. Não mudam a carteira.
         </p>
       </Section>
+
+      <WhyLink screen="signals" />
     </>
   );
 }

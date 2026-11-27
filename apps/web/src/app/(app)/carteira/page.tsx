@@ -6,6 +6,7 @@ import {
 } from "../../../lib/format";
 import { loadSessionPortfolio } from "../../../server/portfolio/session-portfolio";
 import styles from "../screen.module.css";
+import { WhyLink } from "../why-link";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./block-roles";
 import { OutsideStrategyList } from "./posicoes/outside-strategy-list";
 import { PortfolioBlocks, type PortfolioBlockView } from "./portfolio-blocks";
@@ -105,6 +106,8 @@ export default async function PortfolioPage() {
       </Section>
 
       <OutsideStrategyList positions={positions} />
+
+      <WhyLink screen="portfolio" />
     </>
   );
 }

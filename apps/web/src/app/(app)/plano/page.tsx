@@ -2,6 +2,7 @@ import { ActionLink } from "../../../components";
 import { formatBRL } from "../../../lib/format";
 import { loadSessionPlan } from "../../../server/plan/session-plan";
 import styles from "../screen.module.css";
+import { WhyLink } from "../why-link";
 import { MonthCloseView } from "./month-close-view";
 import { PlanSimulator } from "./plan-simulator";
 import { ReopenMonth } from "./reopen-month";
@@ -22,6 +23,7 @@ export default async function PlanPage() {
         <ActionLink href="/plano/historico">
           {CLOSE_TEXT.historyLink}
         </ActionLink>
+        <WhyLink screen="plan" />
       </>
     );
   }
@@ -50,6 +52,7 @@ export default async function PlanPage() {
         <ActionLink href="/plano/historico">
           {CLOSE_TEXT.historyLink}
         </ActionLink>
+        <WhyLink screen="plan" />
       </>
     );
   }
@@ -81,6 +84,7 @@ export default async function PlanPage() {
         notices={notices}
       />
       <ActionLink href="/plano/historico">{CLOSE_TEXT.historyLink}</ActionLink>
+      <WhyLink screen="plan" />
     </>
   );
 }

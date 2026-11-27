@@ -147,3 +147,20 @@ describe("Evolução (SPEC-54)", () => {
     expect(container.textContent).not.toMatch(/comprar|vender/i);
   });
 });
+
+describe("Evolução: link 'por quê?' (SPEC-81 CA6)", () => {
+  it.each<[string, SessionEvolution]>([
+    ["antes da janela", ready({ window: null, through: null, points: [BASE] })],
+    ["com retornos faltando", { status: "incomplete", window: WINDOW }],
+    ["sem mês fechado", ready({ through: null, points: [BASE] })],
+    ["com gráfico", ready()],
+  ])("%s: aponta para a lição", async (_name, evolution) => {
+    await renderWith(evolution);
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? Como testar sem se enganar");
+    expect(link).toHaveAttribute(
+      "href",
+      "/aprender/02-como-testar-sem-se-enganar",
+    );
+  });
+});

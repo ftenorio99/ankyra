@@ -107,6 +107,24 @@ describe("Plano com fechamento ativo (CA15)", () => {
   });
 });
 
+describe("Plano concluído: link 'por quê?' (SPEC-81 CA4)", () => {
+  it("mês concluído: aponta para a lição, depois do histórico", async () => {
+    loadSessionPlan.mockResolvedValue({
+      status: "closed",
+      close: close(),
+    } satisfies SessionPlan);
+    render(await PlanPage());
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? Operando a carteira");
+    expect(link).toHaveAttribute("href", "/aprender/07-operando-a-carteira");
+    expect(
+      screen
+        .getByRole("link", { name: "Meses concluídos →" })
+        .compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe("Link do histórico nos estados do plano (CA17)", () => {
   it("estado bloqueado tem o link para o histórico", async () => {
     loadSessionPlan.mockResolvedValue({
@@ -168,6 +186,8 @@ describe("Histórico (CA17)", () => {
       ],
     });
     const { container } = render(await HistoryPage());
+    // SPEC-81 CA7: o histórico não tem link "por quê?".
+    expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
 
     const rows = container.querySelectorAll("details");
     expect(rows).toHaveLength(2);
@@ -205,6 +225,7 @@ describe("Histórico (CA17)", () => {
   it("CA17: sem fechamentos mostra a frase e o link para o plano", async () => {
     loadSessionMonthCloses.mockResolvedValue({ closes: [] });
     render(await HistoryPage());
+    expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
     expect(screen.getByText("Nenhum mês concluído ainda.")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Ir para o plano →" }),

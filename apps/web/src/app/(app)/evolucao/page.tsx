@@ -9,6 +9,7 @@ import {
   loadSessionEvolution,
 } from "../../../server/evolution/session-evolution";
 import styles from "../screen.module.css";
+import { WhyLink } from "../why-link";
 import { BacktestResultsSection } from "./backtest-results-section";
 import { WORST_MOMENTS } from "./backtest-results";
 import { EvolutionChart } from "./evolution-chart";
@@ -129,6 +130,8 @@ export default async function EvolutionPage() {
           versão.
         </p>
       </Section>
+
+      <WhyLink screen="evolution" />
     </>
   );
 }

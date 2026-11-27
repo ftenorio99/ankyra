@@ -156,3 +156,47 @@ describe("Hoje (SPEC-48, CA1, CA8, CA9, CA10, CA11, CA12, CA14)", () => {
     expect(screen.getByText("sem data cadastrada")).toBeInTheDocument();
   });
 });
+
+describe("Hoje: link 'por quê?' (SPEC-81 CA3)", () => {
+  it.each([
+    ["com posições", {}],
+    [
+      "sem posições",
+      {
+        completion: { key: "blocked", params: { blocker: "no-positions" } },
+        hasPositions: false,
+        totalCents: 0,
+        blocks: null,
+      },
+    ],
+    [
+      "com juros desatualizados",
+      { completion: { key: "blocked", params: { blocker: "stale-selic" } } },
+    ],
+    [
+      "com sinal indisponível",
+      {
+        signal: {
+          state: "unavailable",
+          lastChange: null,
+          changePp: null,
+          monthsSince: null,
+        },
+      },
+    ],
+    [
+      "com o mês concluído",
+      { completion: { key: "month-closed", params: {} } },
+    ],
+  ])("%s: aponta para a lição, antes do botão de sair", async (_, view) => {
+    await renderWith(view);
+    const link = screen.getByRole("link", { name: /^Por quê\?/ });
+    expect(link).toHaveAccessibleName("Por quê? Operando a carteira");
+    expect(link).toHaveAttribute("href", "/aprender/07-operando-a-carteira");
+    expect(
+      link.compareDocumentPosition(
+        screen.getByRole("button", { name: "Sair" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
