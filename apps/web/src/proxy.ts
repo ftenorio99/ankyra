@@ -40,7 +40,8 @@ const lessonPagePattern = /^\/aprender\/([^/]+)\/?$/;
  */
 function isUnknownLessonPage(pathname: string): boolean {
   const slug = lessonPagePattern.exec(pathname)?.[1];
-  if (slug === undefined || slug === "quiz") return false;
+  if (slug === undefined || slug === "quiz" || slug === "glossario")
+    return false;
   try {
     return findLesson(slug) === null;
   } catch {

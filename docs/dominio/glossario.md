@@ -615,3 +615,17 @@ Arquivos: em `apps/web/src`, `server/lessons/`, `server/contracts/lessons.ts`, `
 | nova rodada | `startNewRound` |
 
 Arquivos: `content/aprender/quiz.json`; em `apps/web/src`, `server/quiz/bank.ts` e `app/(app)/aprender/quiz/`.
+
+### Glossário pesquisável (SPEC-79)
+
+| Português               | Inglês                                                        |
+| ----------------------- | ------------------------------------------------------------- |
+| glossário               | `glossary` (`readGlossary`, `parseGlossary`, `GLOSSARY_PATH`) |
+| termo                   | `term`                                                        |
+| complemento             | `qualifier`                                                   |
+| significado             | `meaning`                                                     |
+| trecho                  | `segment` (`GlossarySegment`)                                 |
+| busca do glossário      | `GlossarySearch`, `matchesQuery`                              |
+| normalizar para a busca | `normalizeForSearch`                                          |
+
+Arquivos: em `apps/web/src`, `server/glossary/` e `app/(app)/aprender/glossario/`; no e2e, `tests/e2e/glossary.spec.ts` e `tests/e2e/telas/glossary.spec.ts`.
