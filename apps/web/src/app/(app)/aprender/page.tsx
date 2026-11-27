@@ -47,7 +47,11 @@ export default async function LearnPage() {
       </Section>
 
       <Section label="Mais">
-        <p className={styles.plain}>Glossário</p>
+        <p>
+          <Link href="/aprender/glossario" className={lessonStyles.link}>
+            Glossário
+          </Link>
+        </p>
         <p>
           <Link href="/aprender/quiz" className={lessonStyles.link}>
             Quiz

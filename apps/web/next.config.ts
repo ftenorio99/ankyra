@@ -1,8 +1,10 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 
+// O glossário é lido de `docs/dominio/glossario.md` (SPEC-79).
 // As lições moram em `content/aprender/`, fora de `apps/web` (SPEC-78).
 const LESSON_FILES = ["../../content/aprender/*.md"];
+const GLOSSARY_FILES = ["../../docs/dominio/glossario.md"];
 const QUIZ_FILES = [
   "../../content/aprender/*.md",
   "../../content/aprender/quiz.json",
@@ -16,6 +18,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/aprender": LESSON_FILES,
     "/aprender/quiz": QUIZ_FILES,
+    "/aprender/glossario": GLOSSARY_FILES,
     "/aprender/*": LESSON_FILES,
     "/api/aprender": LESSON_FILES,
     "/api/aprender/**": LESSON_FILES,

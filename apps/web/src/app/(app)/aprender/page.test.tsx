@@ -40,6 +40,7 @@ describe("Aprender (SPEC-78 CA7)", () => {
     const links = screen.getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       ...lessons.map((lesson) => `/aprender/${lesson.slug}`),
+      "/aprender/glossario",
       "/aprender/quiz",
     ]);
     expect(links[0]).toHaveTextContent(
@@ -50,7 +51,10 @@ describe("Aprender (SPEC-78 CA7)", () => {
     for (const lesson of lessons) {
       expect(screen.getByText(lesson.summary)).toBeInTheDocument();
     }
-    expect(screen.getByText("Glossário").closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "Glossário" })).toHaveAttribute(
+      "href",
+      "/aprender/glossario",
+    );
     expect(screen.getByRole("link", { name: "Quiz" })).toHaveAttribute(
       "href",
       "/aprender/quiz",
