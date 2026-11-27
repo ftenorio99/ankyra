@@ -10,6 +10,7 @@ const PATHS = [
   "/sinais",
   "/evolucao",
   "/aprender",
+  "/aprender/quiz",
   FIRST_LESSON_PATH,
 ];
 const WIDTHS = [360, 390, 768, 1280];
