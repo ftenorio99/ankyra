@@ -30,6 +30,8 @@ Navegação principal (base da tela no celular, topo em telas largas): **Hoje ·
 3. Seções seguintes separadas por linha fina, cada uma com rótulo e conteúdo.
 4. Navegação.
 
+Hoje, Carteira, Plano, Sinais e Evolução terminam com um link "Por quê? <título da lição> →", que abre a lição que explica a regra da tela (SPEC-81). É o último elemento do conteúdo e aparece em todos os estados da tela.
+
 ## 1. Hoje (`/`)
 
 | Seção | Conteúdo | Dados |
@@ -42,6 +44,8 @@ Navegação principal (base da tela no celular, topo em telas largas): **Hoje ·
 
 Estados: sem posições ("Informe suas posições para começar →"); juros desatualizados; mês concluído.
 
+No fim, antes de "Sair": "Por quê? Operando a carteira →" (`/aprender/07-operando-a-carteira`).
+
 ## 2. Carteira (`/carteira`)
 
 | Seção | Conteúdo |
@@ -53,6 +57,8 @@ Estados: sem posições ("Informe suas posições para começar →"); juros des
 | Fora da estratégia | Só aparece se houver; lista com ação "Mapear" |
 
 Com o sinal **fora**, o bloco Brasil mostra alvo 0% e a frase "Fora pela regra dos juros. O valor fica na Âncora."
+
+No fim: "Por quê? A Carteira Âncora →" (`/aprender/06-a-carteira-ancora`).
 
 ## 3. Plano (`/plano`)
 
@@ -68,6 +74,8 @@ Regras de interação:
 - A linha da Âncora mostra "LCI/LCA ou Tesouro Selic" como destino.
 - Depois de concluído: a tela mostra o fechamento, somente leitura, com link para o histórico.
 
+No fim, depois do link do histórico: "Por quê? Operando a carteira →" (`/aprender/07-operando-a-carteira`).
+
 ## 4. Sinais (`/sinais`)
 
 | Seção | Conteúdo |
@@ -77,6 +85,8 @@ Regras de interação:
 | Selic recente | Últimas mudanças e manutenções, e a próxima reunião |
 | O que o mercado espera | Dois números do Focus e a frase "É só um termômetro." |
 | Termômetro de câmbio e inflação | Fase posterior; mesma estrutura, sempre com a frase de que não muda a carteira |
+
+No fim: "Por quê? Regras de gestão testadas →" (`/aprender/05-regras-de-gestao-testadas`).
 
 ## 5. Evolução (`/evolucao`)
 
@@ -88,6 +98,8 @@ Regras de interação:
 | Combinado da v1 | Régua, janela e a regra de não mexer |
 
 O gráfico usa só `--ink`, `--mute` e `--dim`, com rótulo direto no fim de cada linha, sem legenda separada.
+
+No fim: "Por quê? Como testar sem se enganar →" (`/aprender/02-como-testar-sem-se-enganar`).
 
 ## 6. Aprender (`/aprender`)
 
