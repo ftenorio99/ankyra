@@ -1,7 +1,7 @@
 # SPEC-79: adiciona o glossário pesquisável
 
 **Issue:** #79 · **PRD:** F10 (RF-51; item 34 do fatiamento, M6) · **Fonte do escopo:** `docs/stories/6.3.glossario-pesquisavel.story.md` · **Classe:** implementacao-simples · **Tamanho:** P
-**Status:** rascunho · **Atualizada em:** 2026-11-26
+**Status:** aprovada · **Atualizada em:** 2026-11-26
 
 ## Contexto
 O RF-51 (`docs/produto/prd.md`, prioridade S) pede um glossário pesquisável dentro do app, e a story 6.3 fixa a fonte: o próprio `docs/dominio/glossario.md`, sem cópia manual. Hoje a tela `/aprender` mostra "Glossário" como texto sem destino (`apps/web/src/app/(app)/aprender/page.tsx`, seção "Mais"). O arquivo tem duas partes: a tabela inicial `| Termo | Significado |`, com os conceitos (hoje 37 linhas), e a seção `## Nomes em inglês no código`, que é o contrato interno de nomes (SPEC-5).
@@ -178,3 +178,4 @@ nenhum
 
 ## Histórico
 - 2026-11-26: criação.
+- 2026-11-27: aprovada.
