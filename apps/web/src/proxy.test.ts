@@ -115,13 +115,14 @@ describe("proxy: lição inexistente (SPEC-78 CA12)", () => {
     );
   });
 
-  it.each(["/aprender", "/aprender/06-a-carteira-ancora"])(
-    "com sessão, %s passa",
-    async (path) => {
-      const response = await withSession(request(path));
-      expect(isPassThrough(response)).toBe(true);
-    },
-  );
+  it.each([
+    "/aprender",
+    "/aprender/06-a-carteira-ancora",
+    "/aprender/glossario",
+  ])("com sessão, %s passa", async (path) => {
+    const response = await withSession(request(path));
+    expect(isPassThrough(response)).toBe(true);
+  });
 
   it("sem sessão, uma lição inexistente também vai para /entrar", async () => {
     const response = await withoutSession(request("/aprender/09-nao-existe"));
