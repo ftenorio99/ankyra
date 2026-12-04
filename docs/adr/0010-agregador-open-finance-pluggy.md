@@ -8,7 +8,7 @@ O épico 7 (F11/RF-15) sincroniza posições por Open Finance com revisão human
 
 ## Decisão
 
-Usar a Pluggy como agregador de Open Finance, com credenciais em variáveis de ambiente (usuário único, ADR 0009) e o fluxo de conexão pelo Connect Widget nativo. O código é portado por cópia seletiva do sistema anterior, limitado a investimentos.
+Usar a Pluggy como agregador de Open Finance, com credenciais em variáveis de ambiente (usuário único, ADR 0009) e o fluxo de conexão pelo Connect Widget nativo. O código é portado por cópia seletiva do sistema anterior, limitado a investimentos. Cada Item é vinculado ao usuário por `options.clientUserId` no Connect Token e validado server-side; uma instância usa um único ambiente (`PLUGGY_ENVIRONMENT`), e `connections.environment` é a chave de segregação sandbox×produção.
 
 ## Alternativas consideradas
 
@@ -24,3 +24,6 @@ Usar a Pluggy como agregador de Open Finance, com credenciais em variáveis de a
 - As credenciais do agregador são segredo de ambiente, nunca no repositório nem no frontend.
 - A conexão fica limitada a investimentos; contas, cartões e empréstimos seguem fora de escopo.
 - O webhook (7.4) é o mecanismo confiável de notificação; até lá, o `onSuccess` do widget cobre o fluxo mínimo.
+- A propriedade do Item é conferida pelo `clientUserId`; um `itemId` avulso não é aceito sem esse vínculo.
+- A persistência da conexão e dos investimentos é atômica na aquisição concluída, sem estado parcial sem sinal.
+- Sandbox e produção não se misturam: a segregação é pelo `connections.environment`, respeitada no mapeamento (7.2).
