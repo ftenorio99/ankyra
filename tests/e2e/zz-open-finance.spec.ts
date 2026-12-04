@@ -177,7 +177,11 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
       }),
     );
     await page.getByRole("button", { name: "Sincronizar novamente" }).click();
-    await expect(page.getByText("Sincronização concluída.")).toBeVisible();
+    await expect(
+      page.getByText(
+        "Coleta ainda não concluída; o conjunto anterior foi mantido.",
+      ),
+    ).toBeVisible();
     await expect(listed(page, "Itaú · aguardando autenticação")).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Sincronizar novamente" }),
@@ -209,7 +213,56 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
     );
     await page.getByRole("button", { name: "Sincronizar novamente" }).click();
     await expect(listed(page, "Itaú · dados parciais")).toBeVisible();
-    await expect(page.getByText("dados importados")).toHaveCount(0);
+  });
+
+  await test.step("o conjunto válido não esconde erro nem pendência atuais", async () => {
+    stub.connections = [
+      connection({
+        id: "c1",
+        status: "LOGIN_ERROR",
+        executionStatus: "ERROR",
+        imported: true,
+      }),
+    ];
+    await page.reload();
+    await expect(
+      listed(page, "Itaú · erro de login · dados importados"),
+    ).toBeVisible();
+
+    stub.connections = [
+      connection({
+        id: "c1",
+        status: "UPDATED",
+        executionStatus: "USER_AUTHORIZATION_PENDING",
+        imported: true,
+      }),
+    ];
+    await page.reload();
+    await expect(
+      listed(page, "Itaú · pendente · dados importados"),
+    ).toBeVisible();
+  });
+
+  await test.step("rejeições não anunciam sincronização concluída", async () => {
+    stub.connections = [connection({ id: "c1", imported: true })];
+    stub.post = {
+      status: 201,
+      body: {
+        connection: connection({ id: "c1", imported: true }),
+        imported: true,
+        acquired: false,
+        investments: 1,
+        rejected: 1,
+      },
+    };
+    await page.reload();
+    await page.getByRole("button", { name: "Sincronizar novamente" }).click();
+    await expect(
+      page.getByText(
+        "Sincronização incompleta: 1 registro(s) rejeitado(s); o conjunto anterior foi mantido.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Sincronização concluída.")).toHaveCount(0);
   });
 
   await test.step("lista múltiplas conexões", async () => {

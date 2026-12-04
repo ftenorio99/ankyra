@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { PrimaryButton, Section } from "../../../components";
+import { PrimaryButton, SecondaryButton, Section } from "../../../components";
 import type { ConnectionDto } from "../../../server/contracts/open-finance";
 import { ConnectWidget } from "./connect-widget";
 
@@ -16,9 +16,15 @@ type WidgetState =
   | { kind: "open"; connectToken: string; itemId?: string }
   | { kind: "error"; message: string };
 
-/** Rótulo do estado de uma conexão, coerente com os estados da Pluggy. */
-function connectionLabel(connection: ConnectionDto): string {
-  if (connection.imported) return "dados importados";
+/**
+ * Estado da tentativa atual, a partir dos estados oficiais da Pluggy. Não olha
+ * `imported`: o conjunto válido é mostrado à parte, para que uma conexão com
+ * erro ou pendência não pareça importação concluída.
+ */
+function currentStateLabel(connection: ConnectionDto): string {
+  if (connection.executionStatus === "USER_AUTHORIZATION_PENDING") {
+    return "pendente";
+  }
   if (connection.executionStatus === "PARTIAL_SUCCESS") return "dados parciais";
   switch (connection.status) {
     case "UPDATING":
@@ -32,8 +38,36 @@ function connectionLabel(connection: ConnectionDto): string {
     case "OUTDATED":
       return "erro na última atualização";
     default:
-      return "pendente";
+      return connection.imported ? "dados importados" : "pendente";
   }
+}
+
+/** Rótulo de uma conexão: estado atual e, se houver, o último conjunto válido. */
+function connectionLabel(connection: ConnectionDto): string {
+  const state = currentStateLabel(connection);
+  if (connection.imported && state !== "dados importados") {
+    return `${state} · dados importados`;
+  }
+  return state;
+}
+
+/** Mensagem do re-POST: só anuncia conclusão quando a aquisição foi completa. */
+function resyncMessage(result: {
+  acquired: boolean;
+  rejected: number;
+  connection: ConnectionDto;
+}): string {
+  if (result.acquired) return "Sincronização concluída.";
+  if (result.rejected > 0) {
+    return `Sincronização incompleta: ${result.rejected} registro(s) rejeitado(s); o conjunto anterior foi mantido.`;
+  }
+  if (result.connection.status === "LOGIN_ERROR") {
+    return "Erro de login; reconecte a instituição.";
+  }
+  if (result.connection.status === "OUTDATED") {
+    return "A última atualização falhou; tente sincronizar novamente.";
+  }
+  return "Coleta ainda não concluída; o conjunto anterior foi mantido.";
 }
 
 async function errorMessage(
@@ -140,7 +174,12 @@ export function ConnectInstitution({
         body: JSON.stringify({ itemId }),
       });
       if (response.ok) {
-        setNotice("Sincronização concluída.");
+        const data = (await response.json()) as {
+          connection: ConnectionDto;
+          acquired: boolean;
+          rejected: number;
+        };
+        setNotice(resyncMessage(data));
         await refresh();
       } else {
         setNotice(
@@ -169,16 +208,19 @@ export function ConnectInstitution({
               {connectionLabel(connection)}
               {" — "}
               {connection.status === "LOGIN_ERROR" ? (
-                <button
+                <SecondaryButton
                   type="button"
                   onClick={() => requestToken(connection.itemId)}
                 >
                   Reconectar
-                </button>
+                </SecondaryButton>
               ) : (
-                <button type="button" onClick={() => resync(connection.itemId)}>
+                <SecondaryButton
+                  type="button"
+                  onClick={() => resync(connection.itemId)}
+                >
                   Sincronizar novamente
-                </button>
+                </SecondaryButton>
               )}
             </li>
           ))}
