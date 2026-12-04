@@ -1,6 +1,6 @@
 # ADR 0010: Agregador de Open Finance: Pluggy
 
-**Status:** proposto · **Data:** 2026-12-04 · **Origem:** issue #82
+**Status:** aceito · **Data:** 2026-12-04 · **Origem:** issue #82
 
 ## Contexto
 
@@ -12,11 +12,11 @@ Usar a Pluggy como agregador de Open Finance, com credenciais em variáveis de a
 
 ## Alternativas consideradas
 
-| Alternativa | Por que não |
-|---|---|
-| Belvo, Celcoin ou outro agregador | Sem referência no projeto; o código a reaproveitar e o mapa de port são da Pluggy. |
-| Tabela de credenciais por usuário (`userPluggyCredentials`) | O app é de usuário único (ADR 0009); variáveis de ambiente são mais simples e não expõem o dado em tabela. |
-| SDK de servidor (`pluggy-sdk`) | O sistema anterior usa cliente HTTP próprio com validação Zod, alinhado a "fontes externas não são confiáveis" (RNF-03); evita dependência nova. |
+| Alternativa                                                 | Por que não                                                                                                                                      |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Belvo, Celcoin ou outro agregador                           | Sem referência no projeto; o código a reaproveitar e o mapa de port são da Pluggy.                                                               |
+| Tabela de credenciais por usuário (`userPluggyCredentials`) | O app é de usuário único (ADR 0009); variáveis de ambiente são mais simples e não expõem o dado em tabela.                                       |
+| SDK de servidor (`pluggy-sdk`)                              | O sistema anterior usa cliente HTTP próprio com validação Zod, alinhado a "fontes externas não são confiáveis" (RNF-03); evita dependência nova. |
 
 ## Consequências
 
