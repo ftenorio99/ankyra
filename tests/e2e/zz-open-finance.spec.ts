@@ -22,6 +22,8 @@ type Connection = {
   status: string;
   executionStatus: string | null;
   imported: boolean;
+  lastAcquired: boolean;
+  lastRejected: number;
 };
 
 type Stub = {
@@ -30,6 +32,8 @@ type Stub = {
   post: { status: number; body: unknown };
   /** `itemId` recebido em cada POST /token. */
   tokenItemIds: Array<string | undefined>;
+  /** Status do GET /conexoes; padrão 200. */
+  getStatus?: number;
 };
 
 const ITEM_ID = "11111111-1111-4111-8111-111111111111";
@@ -44,6 +48,8 @@ function connection(
     status: "UPDATED",
     executionStatus: "SUCCESS",
     imported: true,
+    lastAcquired: true,
+    lastRejected: 0,
     ...overrides,
   };
 }
@@ -54,9 +60,9 @@ function success(row: Connection) {
     body: {
       connection: row,
       imported: row.imported,
-      acquired: row.imported,
+      acquired: row.lastAcquired,
       investments: row.imported ? 2 : 0,
-      rejected: 0,
+      rejected: row.lastRejected,
     },
   };
 }
@@ -78,9 +84,13 @@ async function stubOpenFinance(page: Page, stub: Stub) {
     }
 
     if (request.method() === "GET") {
+      const status = stub.getStatus ?? 200;
       await route.fulfill({
-        status: 200,
-        json: { connections: stub.connections },
+        status,
+        json:
+          status === 200
+            ? { connections: stub.connections }
+            : { erro: { codigo: "aquisicao-falhou", mensagem: "falha" } },
       });
       return;
     }
@@ -174,6 +184,7 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
         status: "WAITING_USER_INPUT",
         executionStatus: null,
         imported: false,
+        lastAcquired: false,
       }),
     );
     await page.getByRole("button", { name: "Sincronizar novamente" }).click();
@@ -209,6 +220,7 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
         status: "UPDATED",
         executionStatus: "PARTIAL_SUCCESS",
         imported: false,
+        lastAcquired: false,
       }),
     );
     await page.getByRole("button", { name: "Sincronizar novamente" }).click();
@@ -244,11 +256,18 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
   });
 
   await test.step("rejeições não anunciam sincronização concluída", async () => {
-    stub.connections = [connection({ id: "c1", imported: true })];
+    stub.connections = [
+      connection({ id: "c1", imported: true, lastAcquired: true }),
+    ];
     stub.post = {
       status: 201,
       body: {
-        connection: connection({ id: "c1", imported: true }),
+        connection: connection({
+          id: "c1",
+          imported: true,
+          lastAcquired: false,
+          lastRejected: 1,
+        }),
         imported: true,
         acquired: false,
         investments: 1,
@@ -263,6 +282,37 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
       ),
     ).toBeVisible();
     await expect(page.getByText("Sincronização concluída.")).toHaveCount(0);
+  });
+
+  await test.step("CR03: o resultado da tentativa sobrevive ao reload", async () => {
+    stub.connections = [
+      connection({
+        id: "c1",
+        imported: true,
+        lastAcquired: false,
+        lastRejected: 1,
+      }),
+    ];
+    await page.reload();
+    await expect(
+      listed(
+        page,
+        "Itaú · dados importados · 1 rejeitado(s) na última tentativa",
+      ),
+    ).toBeVisible();
+    // Sem conjunto válido e sem rejeições, uma tentativa incompleta também é distinta.
+    stub.connections = [
+      connection({
+        id: "c1",
+        imported: true,
+        lastAcquired: false,
+        lastRejected: 0,
+      }),
+    ];
+    await page.reload();
+    await expect(
+      listed(page, "Itaú · dados importados · última tentativa incompleta"),
+    ).toBeVisible();
   });
 
   await test.step("lista múltiplas conexões", async () => {
@@ -299,9 +349,22 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
     expect(stub.tokenItemIds.at(-1)).toBe(ITEM_ID);
   });
 
-  await test.step("erro do widget vira alerta, sem quebrar a tela", async () => {
+  await test.step("erro do widget vira alerta sanitizado, sem quebrar a tela (CR06)", async () => {
     await page.getByRole("button", { name: "Simular erro" }).click();
-    await expect(page.getByText("erro simulado")).toBeVisible();
+    await expect(
+      page.getByText("Não foi possível conectar. Tente novamente."),
+    ).toBeVisible();
+    // O texto cru do provedor não aparece na interface.
+    await expect(page.getByText("erro simulado")).toHaveCount(0);
+  });
+
+  await test.step("CR08: falha ao listar conexões não vira ausência de instituições", async () => {
+    stub.getStatus = 500;
+    await page.reload();
+    await expect(
+      page.getByText("Não foi possível carregar as conexões."),
+    ).toBeVisible();
+    stub.getStatus = 200;
   });
 });
 

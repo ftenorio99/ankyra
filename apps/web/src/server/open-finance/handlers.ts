@@ -10,7 +10,11 @@ import {
   validateItemForToken,
   type SyncResult,
 } from "./connection";
-import { listConnections, type ConnectionRow } from "./repository";
+import {
+  ConnectionConflictError,
+  listConnections,
+  type ConnectionRow,
+} from "./repository";
 import type { OpenFinanceErrorCode } from "../contracts/open-finance";
 import {
   postConnectionsSchema,
@@ -62,6 +66,8 @@ export function toConnectionDto(row: ConnectionRow): ConnectionDto {
     status: row.status,
     executionStatus: row.executionStatus,
     imported: row.imported,
+    lastAcquired: row.lastAcquired,
+    lastRejected: row.lastRejected,
   };
 }
 
@@ -71,6 +77,8 @@ function mapSyncError(error: unknown): Response {
   if (error instanceof ItemNotAuthorizedError)
     return errorResponse("item-nao-autorizado");
   if (error instanceof EnvironmentIncompatibleError)
+    return errorResponse("ambiente-incompativel");
+  if (error instanceof ConnectionConflictError)
     return errorResponse("ambiente-incompativel");
   return errorResponse("aquisicao-falhou");
 }

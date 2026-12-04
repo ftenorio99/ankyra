@@ -36,6 +36,12 @@ describe("centsFrom (conversão decimal-exata)", () => {
   it("texto não numérico é rejeitado", () => {
     expect(centsFrom("abc")).toEqual({ ok: false, reason: "invalid" });
   });
+
+  it("malformados '-', '.' e '-.' são rejeitados, não tratados como ausentes", () => {
+    expect(centsFrom("-")).toEqual({ ok: false, reason: "invalid" });
+    expect(centsFrom(".")).toEqual({ ok: false, reason: "invalid" });
+    expect(centsFrom("-.")).toEqual({ ok: false, reason: "invalid" });
+  });
 });
 
 describe("convertInvestmentMoney", () => {

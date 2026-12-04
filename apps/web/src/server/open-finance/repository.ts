@@ -12,6 +12,8 @@ export type ConnectionRow = {
   status: string;
   executionStatus: string | null;
   imported: boolean;
+  lastAcquired: boolean;
+  lastRejected: number;
   consentExpiresAt: Date | null;
 };
 
@@ -23,8 +25,21 @@ export type ConnectionValues = {
   status: string;
   executionStatus: string | null;
   imported: boolean;
+  lastAcquired: boolean;
+  lastRejected: number;
   consentExpiresAt: Date | null;
 };
+
+/**
+ * Conflito de identidade no upsert: uma conexão com o mesmo `itemId` já foi
+ * persistida com outro `userId` (propriedade) ou outro `environment` (origem).
+ */
+export class ConnectionConflictError extends Error {
+  constructor() {
+    super("conexão já pertence a outro usuário ou ambiente");
+    this.name = "ConnectionConflictError";
+  }
+}
 
 /** Investimento a gravar, já normalizado (centavos inteiros). */
 export type InvestmentValues = {
@@ -50,6 +65,8 @@ const connectionColumns = {
   status: connections.status,
   executionStatus: connections.executionStatus,
   imported: connections.imported,
+  lastAcquired: connections.lastAcquired,
+  lastRejected: connections.lastRejected,
   consentExpiresAt: connections.consentExpiresAt,
 };
 
@@ -78,6 +95,8 @@ function upsertConnection(
     status: values.status,
     executionStatus: values.executionStatus,
     imported: values.imported,
+    lastAcquired: values.lastAcquired,
+    lastRejected: values.lastRejected,
     consentExpiresAt: values.consentExpiresAt,
     updatedAt: new Date(),
   };
@@ -86,15 +105,31 @@ function upsertConnection(
     .values(row)
     .onConflictDoUpdate({
       target: connections.itemId,
-      // `imported` representa a existência do último conjunto válido: uma
-      // tentativa parcial concorrente não pode apagá-lo.
+      // `userId`, `itemId` e `environment` são imutáveis: num conflito, apenas
+      // o estado e o resultado da tentativa são atualizados.
       set: {
-        ...row,
+        connectorId: values.connectorId,
+        connectorName: values.connectorName,
+        status: values.status,
+        executionStatus: values.executionStatus,
+        lastAcquired: values.lastAcquired,
+        lastRejected: values.lastRejected,
+        consentExpiresAt: values.consentExpiresAt,
+        updatedAt: new Date(),
+        // `imported` representa a existência do último conjunto válido: uma
+        // tentativa parcial concorrente não pode apagá-lo.
         imported: sql`${connections.imported} OR excluded.imported`,
       },
+      // Propriedade (userId) e ambiente incompatíveis não são sobrescritos,
+      // nem sob concorrência: o conflito é rejeitado em vez de sobrescrever.
+      setWhere: sql`${connections.userId} = excluded.user_id AND ${connections.environment} = excluded.environment`,
     })
     .returning(connectionColumns)
-    .then((rows) => toConnection(rows[0]!));
+    .then((rows) => {
+      const saved = rows[0];
+      if (!saved) throw new ConnectionConflictError();
+      return toConnection(saved);
+    });
 }
 
 /** Conta os investimentos persistidos de uma conexão. */
@@ -174,17 +209,4 @@ export async function listConnections(
     .from(connections)
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
-}
-
-/** Conexão por `itemId` (único globalmente), ou `null`. */
-export async function findConnectionByItemId(
-  db: Database,
-  itemId: string,
-): Promise<ConnectionRow | null> {
-  const rows = await db
-    .select(connectionColumns)
-    .from(connections)
-    .where(eq(connections.itemId, itemId));
-  const row = rows[0];
-  return row ? toConnection(row) : null;
 }

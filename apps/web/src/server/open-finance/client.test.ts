@@ -106,4 +106,21 @@ describe("PluggyClient", () => {
       PluggyResponseError,
     );
   });
+
+  it("página de investimentos sem metadados válidos vira PluggyResponseError", async () => {
+    // `total` não inteiro e `page` ausente: o esquema recusa antes de paginar.
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: [], total: 2.5, totalPages: 1 });
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await expect(client.listInvestments("item", 1)).rejects.toBeInstanceOf(
+      PluggyResponseError,
+    );
+  });
 });

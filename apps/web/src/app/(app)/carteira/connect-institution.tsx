@@ -42,13 +42,26 @@ function currentStateLabel(connection: ConnectionDto): string {
   }
 }
 
-/** Rótulo de uma conexão: estado atual e, se houver, o último conjunto válido. */
+/** Rótulo de uma conexão: estado atual, último conjunto válido e resultado da última tentativa. */
 function connectionLabel(connection: ConnectionDto): string {
   const state = currentStateLabel(connection);
+  const parts = [state];
   if (connection.imported && state !== "dados importados") {
-    return `${state} · dados importados`;
+    parts.push("dados importados");
   }
-  return state;
+  // Resultado da última tentativa: quando o conjunto é válido mas a última
+  // tentativa não adquiriu por completo (rejeições ou falha), explicita —
+  // inclusive após reload.
+  if (connection.imported && connection.lastRejected > 0) {
+    parts.push(`${connection.lastRejected} rejeitado(s) na última tentativa`);
+  } else if (
+    connection.imported &&
+    !connection.lastAcquired &&
+    state === "dados importados"
+  ) {
+    parts.push("última tentativa incompleta");
+  }
+  return parts.join(" · ");
 }
 
 /** Mensagem do re-POST: só anuncia conclusão quando a aquisição foi completa. */
@@ -82,35 +95,49 @@ async function errorMessage(
 
 export function ConnectInstitution({
   initialConnections,
+  environment,
 }: {
   initialConnections: ConnectionDto[];
+  environment: "sandbox" | "production";
 }) {
   const [connections, setConnections] =
     useState<ConnectionDto[]>(initialConnections);
   const [widget, setWidget] = useState<WidgetState>({ kind: "closed" });
   const [notice, setNotice] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
 
   async function refresh() {
-    const response = await fetch("/api/open-finance/conexoes");
-    if (!response.ok) {
-      setConnections([]);
-      return;
+    try {
+      const response = await fetch("/api/open-finance/conexoes");
+      if (!response.ok) {
+        setListError("Não foi possível carregar as conexões.");
+        return;
+      }
+      const data = (await response.json()) as { connections: ConnectionDto[] };
+      setConnections(data.connections);
+      setListError(null);
+    } catch {
+      setListError("Não foi possível carregar as conexões.");
     }
-    const data = (await response.json()) as { connections: ConnectionDto[] };
-    setConnections(data.connections);
   }
 
   // Relê ao montar: o servidor entrega o primeiro estado e a navegação no
-  // cliente pode reutilizar a página em cache.
+  // cliente pode reutilizar a página em cache. Falha não vira "sem conexões".
   useEffect(() => {
     let active = true;
     fetch("/api/open-finance/conexoes")
-      .then((response) => (response.ok ? response.json() : { connections: [] }))
-      .then((data: { connections: ConnectionDto[] }) => {
-        if (active) setConnections(data.connections);
+      .then((response) => {
+        if (!response.ok) throw new Error("falha ao listar");
+        return response.json() as Promise<{ connections: ConnectionDto[] }>;
+      })
+      .then((data) => {
+        if (active) {
+          setConnections(data.connections);
+          setListError(null);
+        }
       })
       .catch(() => {
-        if (active) setConnections([]);
+        if (active) setListError("Não foi possível carregar as conexões.");
       });
     return () => {
       active = false;
@@ -200,6 +227,8 @@ export function ConnectInstitution({
 
       {notice !== null && <p role="status">{notice}</p>}
 
+      {listError !== null && <p role="alert">{listError}</p>}
+
       {connections.length > 0 && (
         <ul>
           {connections.map((connection) => (
@@ -239,9 +268,14 @@ export function ConnectInstitution({
         <ConnectWidget
           connectToken={widget.connectToken}
           itemId={widget.itemId}
+          environment={environment}
           onSuccess={handleSuccess}
-          onError={(error) =>
-            setWidget({ kind: "error", message: error.message })
+          // Mensagem fixa: o texto do widget pode conter detalhes do provedor.
+          onError={() =>
+            setWidget({
+              kind: "error",
+              message: "Não foi possível conectar. Tente novamente.",
+            })
           }
           onClose={() => setWidget({ kind: "closed" })}
         />

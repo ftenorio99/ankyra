@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { connections, investments } from "../../db/schema";
 import {
+  AcquisitionFailedError,
   EnvironmentIncompatibleError,
   ItemNotAuthorizedError,
   ItemNotFoundError,
@@ -11,7 +12,12 @@ import {
 } from "./connection";
 import type { PluggyClient, PluggyResource } from "./client";
 import type { PluggyConfig } from "./config";
-import { saveAcquisition, type InvestmentValues } from "./repository";
+import {
+  ConnectionConflictError,
+  listConnections,
+  saveAcquisition,
+  type InvestmentValues,
+} from "./repository";
 
 const db = getDb();
 const USER = "open-finance-test-user";
@@ -384,6 +390,8 @@ describe("syncConnection", () => {
           status: "OUTDATED",
           executionStatus: "ERROR",
           imported: true,
+          lastAcquired: true,
+          lastRejected: 0,
           consentExpiresAt: null,
         },
         replaceInvestments: true,
@@ -400,5 +408,230 @@ describe("syncConnection", () => {
     const rows = await db.select().from(investments);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.sourceInvestmentId).toBe("inv-1");
+  });
+
+  it("origem ausente, nula ou de tipo inválido é rejeitada (CR01/CA18)", async () => {
+    const cases: Array<Record<string, unknown>> = [
+      { connector: undefined },
+      { connector: { isSandbox: null } },
+      { connector: { isSandbox: "true" } },
+    ];
+    for (const overrides of cases) {
+      const client = makeClient({
+        getItem: async () => itemResource(overrides),
+      });
+      await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
+        EnvironmentIncompatibleError,
+      );
+    }
+  });
+
+  it("conflito de ambiente no reenvio é rejeitado e preserva a conexão (CR02/CA18)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    await expect(
+      saveAcquisition(db, {
+        userId: USER,
+        itemId: "item-1",
+        connection: {
+          environment: "production",
+          connectorId: "601",
+          connectorName: "Itaú",
+          status: "UPDATED",
+          executionStatus: "SUCCESS",
+          imported: true,
+          lastAcquired: true,
+          lastRejected: 0,
+          consentExpiresAt: null,
+        },
+        replaceInvestments: true,
+        investments: [],
+      }),
+    ).rejects.toBeInstanceOf(ConnectionConflictError);
+
+    const [row] = await db
+      .select()
+      .from(connections)
+      .where(eq(connections.itemId, "item-1"));
+    expect(row?.environment).toBe("sandbox");
+    expect(row?.userId).toBe(USER);
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("conflito de propriedade no reenvio é rejeitado e preserva a conexão (CR02)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    await expect(
+      saveAcquisition(db, {
+        userId: "outro-usuario",
+        itemId: "item-1",
+        connection: {
+          environment: "sandbox",
+          connectorId: "601",
+          connectorName: "Itaú",
+          status: "UPDATED",
+          executionStatus: "SUCCESS",
+          imported: true,
+          lastAcquired: true,
+          lastRejected: 0,
+          consentExpiresAt: null,
+        },
+        replaceInvestments: true,
+        investments: [],
+      }),
+    ).rejects.toBeInstanceOf(ConnectionConflictError);
+
+    const [row] = await db
+      .select()
+      .from(connections)
+      .where(eq(connections.itemId, "item-1"));
+    expect(row?.userId).toBe(USER);
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("persiste o resultado da última tentativa após rejeições (CR03)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const result = await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({ id: undefined }),
+              investmentResource({ id: "inv-2" }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    expect(result.acquired).toBe(false);
+    expect(result.rejected).toBe(1);
+    expect(result.imported).toBe(true); // conjunto válido preservado
+    expect(result.connection.lastAcquired).toBe(false);
+    expect(result.connection.lastRejected).toBe(1);
+
+    const listed = await listConnections(db, USER);
+    expect(listed[0]).toMatchObject({
+      imported: true,
+      lastAcquired: false,
+      lastRejected: 1,
+    });
+  });
+
+  it("página vazia inesperada não substitui o conjunto válido (CR04)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const client = makeClient({
+      listInvestments: async (_itemId: string, page: number) => ({
+        results: page === 1 ? [investmentResource({ id: "inv-1" })] : [],
+        total: 2,
+        totalPages: 2,
+      }),
+    });
+    await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
+      AcquisitionFailedError,
+    );
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.sourceInvestmentId).toBe("inv-1");
+  });
+
+  it("metadados divergentes entre páginas não substituem o conjunto (CR04)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const client = makeClient({
+      listInvestments: async (_itemId: string, page: number) =>
+        page === 1
+          ? {
+              results: [investmentResource({ id: "inv-1" })],
+              total: 2,
+              totalPages: 2,
+            }
+          : {
+              results: [investmentResource({ id: "inv-2" })],
+              total: 999,
+              totalPages: 2,
+            },
+    });
+    await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
+      AcquisitionFailedError,
+    );
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("identidades duplicadas entre páginas não substituem o conjunto (CR04)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const client = makeClient({
+      listInvestments: async () => ({
+        results: [investmentResource({ id: "dup" })],
+        total: 2,
+        totalPages: 2,
+      }),
+    });
+    await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
+      AcquisitionFailedError,
+    );
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
   });
 });

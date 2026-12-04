@@ -22,6 +22,8 @@ export type ConnectionDto = {
   status: string;
   executionStatus: string | null;
   imported: boolean;
+  lastAcquired: boolean;
+  lastRejected: number;
 };
 
 export type ConnectionCreatedResponse = {

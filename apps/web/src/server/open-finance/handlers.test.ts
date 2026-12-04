@@ -121,6 +121,31 @@ describe("handlers de Open Finance", () => {
     ).toBe("ambiente-incompativel");
   });
 
+  it("reconexão com origem ausente, nula ou inválida responde 422 (CR01)", async () => {
+    const cases = [
+      { clientUserId: "user" }, // conector ausente
+      { clientUserId: "user", connector: { isSandbox: null } },
+      { clientUserId: "user", connector: { isSandbox: "true" } },
+    ];
+    for (const item of cases) {
+      const d = deps({
+        createClient: () =>
+          ({
+            getItem: async () => item,
+            createConnectToken: async () => "token",
+          }) as unknown as PluggyClient,
+      });
+      const response = await handleCreateToken(
+        jsonRequest({ itemId: "11111111-1111-4111-8111-111111111111" }),
+        d,
+      );
+      expect(response.status).toBe(422);
+      expect(
+        ((await response.json()) as { erro: { codigo: string } }).erro.codigo,
+      ).toBe("ambiente-incompativel");
+    }
+  });
+
   it("itemId malformado responde 422 sem persistir (CA9)", async () => {
     const response = await handleCreateConnection(
       jsonRequest({ itemId: "nao-uuid" }),
@@ -229,6 +254,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "id",
       "imported",
       "itemId",
+      "lastAcquired",
+      "lastRejected",
       "status",
     ]);
   });

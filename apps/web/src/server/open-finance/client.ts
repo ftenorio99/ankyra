@@ -44,8 +44,8 @@ const connectTokenSchema = z.object({ accessToken: z.string().min(1) });
 const itemSchema = z.record(z.string(), z.unknown());
 const investmentsPageSchema = z.object({
   results: z.array(z.record(z.string(), z.unknown())),
-  total: z.number(),
-  totalPages: z.number(),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
 });
 
 // A API key vale 2 h; guardamos com uma margem para não usá-la expirada.

@@ -22,6 +22,8 @@ type Connection = {
   status: string;
   executionStatus: string | null;
   imported: boolean;
+  lastAcquired: boolean;
+  lastRejected: number;
 };
 
 const ITEM_ID = "11111111-1111-4111-8111-111111111111";
@@ -35,6 +37,8 @@ function connection(
     status: "UPDATED",
     executionStatus: "SUCCESS",
     imported: true,
+    lastAcquired: true,
+    lastRejected: 0,
     ...overrides,
   };
 }

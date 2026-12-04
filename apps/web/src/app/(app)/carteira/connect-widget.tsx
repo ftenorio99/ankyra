@@ -13,6 +13,7 @@ import { PrimaryButton, SecondaryButton } from "../../../components";
 type WidgetProps = {
   connectToken: string;
   itemId?: string;
+  environment: "sandbox" | "production";
   onSuccess: (data: { item: { id: string } }) => void;
   onError: (error: { message: string }) => void;
   onClose: () => void;
@@ -23,10 +24,17 @@ const PluggyConnect = dynamic(
   { ssr: false },
 );
 
-/** Repassa os callbacks e, na reconexão, o item a atualizar. */
-function RealConnect({ itemId, ...props }: WidgetProps) {
+/**
+ * Repassa os callbacks e, na reconexão, o item a atualizar. `includeSandbox`
+ * segue o ambiente: em sandbox, os conectores de teste aparecem na lista.
+ */
+function RealConnect({ itemId, environment, ...props }: WidgetProps) {
   return (
-    <PluggyConnect {...props} {...(itemId ? { updateItem: itemId } : {})} />
+    <PluggyConnect
+      {...props}
+      includeSandbox={environment === "sandbox"}
+      {...(itemId ? { updateItem: itemId } : {})}
+    />
   );
 }
 

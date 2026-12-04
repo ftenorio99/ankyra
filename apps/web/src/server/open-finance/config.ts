@@ -34,3 +34,16 @@ export function readPluggyConfig(
     clientSecret,
   };
 }
+
+/**
+ * Ambiente do agregador, independente das credenciais. Serve para o widget
+ * exibir (ou não) os conectores de sandbox, de acordo com `PLUGGY_ENVIRONMENT`.
+ * "production" é o único valor explícito; qualquer outro cai no padrão sandbox.
+ */
+export function readPluggyEnvironment(
+  env: Record<string, string | undefined> = process.env,
+): PluggyEnvironment {
+  return env.PLUGGY_ENVIRONMENT?.trim() === "production"
+    ? "production"
+    : "sandbox";
+}

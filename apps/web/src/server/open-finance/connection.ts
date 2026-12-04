@@ -43,6 +43,19 @@ export class AcquisitionFailedError extends Error {
 }
 
 /**
+ * Origem do item derivada de `connector.isSandbox`. Exige um booleano válido:
+ * ausente, `null` ou tipo inválido é rejeitado (falha segura) em vez de ser
+ * interpretado como produção.
+ */
+function environmentFromConnector(
+  connector: PluggyResource,
+): "sandbox" | "production" {
+  const isSandbox = resourceBool(connector, "isSandbox");
+  if (isSandbox === null) throw new EnvironmentIncompatibleError();
+  return isSandbox ? "sandbox" : "production";
+}
+
+/**
  * Valida a propriedade e a origem de um item antes de emitir um Connect Token
  * escopado (reconexão). Lança `ItemNotFoundError`, `ItemNotAuthorizedError` ou
  * `EnvironmentIncompatibleError`.
@@ -69,9 +82,9 @@ export async function validateItemForToken(
   if (resourceString(item, "clientUserId") !== userId) {
     throw new ItemNotAuthorizedError();
   }
-  const connector = nestedResource(item, "connector");
-  const isSandbox = resourceBool(connector, "isSandbox") === true;
-  const environment = isSandbox ? "sandbox" : "production";
+  const environment = environmentFromConnector(
+    nestedResource(item, "connector"),
+  );
   if (environment !== config.environment) {
     throw new EnvironmentIncompatibleError();
   }
@@ -161,17 +174,47 @@ function nestedResource(resource: PluggyResource, key: string): PluggyResource {
     : {};
 }
 
-/** Todas as páginas de investimentos, do `page` 1 até `totalPages`. */
+/**
+ * Todas as páginas de investimentos, do `page` 1 até `totalPages`, validando
+ * metadados e consistência antes de devolver: totais não inteiros ou negativos,
+ * `total`/`totalPages` divergentes entre páginas, identidades duplicadas ou um
+ * total de registros diferente do informado indicam uma página incompleta e
+ * lançam `AcquisitionFailedError`, preservando o último conjunto válido.
+ */
 async function fetchAllInvestments(
   client: PluggyClient,
   itemId: string,
 ): Promise<PluggyResource[]> {
   const first = await client.listInvestments(itemId, 1);
+  const { total, totalPages } = first;
+  if (!Number.isInteger(total) || total < 0) {
+    throw new AcquisitionFailedError();
+  }
+  if (!Number.isInteger(totalPages) || totalPages < 0) {
+    throw new AcquisitionFailedError();
+  }
+
   const results = [...first.results];
-  for (let page = 2; page <= first.totalPages; page += 1) {
+  const seen = new Set<string>();
+  const register = (resource: PluggyResource): void => {
+    const id = resourceString(resource, "id");
+    if (id !== null) {
+      if (seen.has(id)) throw new AcquisitionFailedError();
+      seen.add(id);
+    }
+  };
+  first.results.forEach(register);
+
+  for (let page = 2; page <= totalPages; page += 1) {
     const next = await client.listInvestments(itemId, page);
+    if (next.total !== total || next.totalPages !== totalPages) {
+      throw new AcquisitionFailedError();
+    }
+    next.results.forEach(register);
     results.push(...next.results);
   }
+
+  if (results.length !== total) throw new AcquisitionFailedError();
   return results;
 }
 
@@ -234,8 +277,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     throw new ItemNotAuthorizedError();
   }
   const connector = nestedResource(item, "connector");
-  const isSandbox = resourceBool(connector, "isSandbox") === true;
-  const environment = isSandbox ? "sandbox" : "production";
+  const environment = environmentFromConnector(connector);
   if (environment !== config.environment) {
     throw new EnvironmentIncompatibleError();
   }
@@ -254,6 +296,26 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     try {
       resources = await fetchAllInvestments(client, itemId);
     } catch {
+      // Falha na busca: registra a tentativa como não adquirida, preservando o
+      // conjunto anterior, antes de propagar o erro — o estado não desaparece
+      // após reload.
+      await saveAcquisition(db, {
+        userId,
+        itemId,
+        connection: {
+          environment,
+          connectorId: resourceIdentifier(connector, "id"),
+          connectorName: resourceString(connector, "name"),
+          status,
+          executionStatus,
+          imported: false,
+          lastAcquired: false,
+          lastRejected: 0,
+          consentExpiresAt: resourceDate(item, "consentExpiresAt"),
+        },
+        replaceInvestments: false,
+        investments: [],
+      });
       throw new AcquisitionFailedError();
     }
     for (const resource of resources) {
@@ -278,6 +340,8 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
       status,
       executionStatus,
       imported: acquired,
+      lastAcquired: acquired,
+      lastRejected: rejected,
       consentExpiresAt: resourceDate(item, "consentExpiresAt"),
     },
     replaceInvestments: acquired,

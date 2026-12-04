@@ -13,17 +13,16 @@ export type CentsResult =
 
 /**
  * Converte um valor monetário (número ou texto decimal) em centavos inteiros.
- * Ausente (nulo/vazio) é `ok` com `cents: null`; valor negativo, overflow de
- * centavos ou texto não numérico é `ok: false` para o chamador rejeitar e
- * contar — nunca omitir em silêncio.
+ * Ausente (`null`/`undefined`/texto vazio) é `ok` com `cents: null`; valor
+ * negativo, overflow de centavos ou texto não numérico (inclusive `"-"`, `"."`
+ * e `"-."`) é `ok: false` para o chamador rejeitar e contar — nunca omitir em
+ * silêncio.
  */
 export function centsFrom(value: unknown): CentsResult {
   if (value === null || value === undefined) return { ok: true, cents: null };
   const text =
     typeof value === "number" ? value.toString() : String(value).trim();
-  if (text === "" || text === "-" || text === "." || text === "-.") {
-    return { ok: true, cents: null };
-  }
+  if (text === "") return { ok: true, cents: null };
   const negative = text.startsWith("-");
   const body = negative ? text.slice(1) : text;
   if (!/^\d+(\.\d+)?$/.test(body)) return { ok: false, reason: "invalid" };
@@ -52,8 +51,10 @@ const BRL = "BRL";
 
 /**
  * Converte os campos monetários de um investimento do agregador. Só moeda BRL
- * (ou ausente, assumida BRL) é convertida; outra moeda fica com os valores
- * nulos e o `currencyCode` preservado.
+ * é convertida. O contrato da Pluggy marca `currencyCode` como obrigatório;
+ * quando ausente (registro malformado), assume-se BRL — o app é restrito ao
+ * Open Finance brasileiro (moeda única). Outra moeda fica com os valores nulos
+ * e o `currencyCode` preservado.
  */
 export function convertInvestmentMoney(resource: {
   balance?: unknown;

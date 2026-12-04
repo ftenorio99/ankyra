@@ -6,6 +6,7 @@ import {
 } from "../../../lib/format";
 import { loadSessionPortfolio } from "../../../server/portfolio/session-portfolio";
 import { loadSessionConnections } from "../../../server/open-finance/session-connections";
+import { readPluggyEnvironment } from "../../../server/open-finance/config";
 import styles from "../screen.module.css";
 import { WhyLink } from "../why-link";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./block-roles";
@@ -21,6 +22,7 @@ export default async function PortfolioPage() {
   const { positions, updatedAt, summary, blocks, signal, risk } =
     await loadSessionPortfolio();
   const connections = await loadSessionConnections();
+  const environment = readPluggyEnvironment();
 
   const blockViews: PortfolioBlockView[] = BLOCK_ORDER.map((id) => {
     const deviation = summary.deviations?.blocks[id] ?? null;
@@ -112,7 +114,10 @@ export default async function PortfolioPage() {
 
       <WhyLink screen="portfolio" />
 
-      <ConnectInstitution initialConnections={connections} />
+      <ConnectInstitution
+        initialConnections={connections}
+        environment={environment}
+      />
     </>
   );
 }
