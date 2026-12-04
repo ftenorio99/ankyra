@@ -33,7 +33,7 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 | `LOGIN_ERROR` | — | **erro** (reconectar credenciais; não é pendente) |
 | `OUTDATED` | — | **erro** (retentável; não é pendente) |
 
-`imported` é um **booleano persistido** em `connections`: `true` quando existe um conjunto completo de investimentos (ou carteira legitimamente vazia); `false` caso contrário. É a mesma fonte para POST, GET e estado persistido.
+`imported` é um **booleano persistido** em `connections` que representa a **existência do último conjunto válido** de investimentos (ou carteira legitimamente vazia): fica `true` apenas numa aquisição completa (coleta confirmada e nenhum rejeitado) e **nunca volta a `false`** — uma tentativa posterior parcial, pendente ou malsucedida não o apaga. O **resultado da tentativa atual** é transitório, devolvido só na resposta do POST (`acquired` e `rejected`), não persistido. `imported` é a mesma fonte para banco, GET e interface (inclusive após reload).
 
 ### Operações manuais (delimitação)
 
@@ -41,7 +41,7 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 |---|---|---|
 | Conectar | token novo + consentimento → nova conexão | 7.1 |
 | Sincronizar novamente (reconsulta) | re-POST do `itemId` → relê o item e re-busca os investimentos já coletados | 7.1 |
-| Reconectar (credenciais inválidas) | novo token escopado ao `itemId` (opção `itemId` no corpo) + consentimento | 7.1 |
+| Reconectar (credenciais inválidas) | valida propriedade e ambiente do item **antes** de emitir token escopado ao `itemId` + consentimento | 7.1 |
 | Solicitar nova coleta ao provedor (`PATCH /items/{id}`) | dispara nova sincronização no provedor | **7.4** |
 
 ### Casos-limite e de erro
@@ -60,7 +60,7 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 | `PARTIAL_SUCCESS` com `investments.isUpdated = false` | `imported = false`; "alguns dados indisponíveis". |
 | Busca ou persistência dos investimentos falha (coleta confirmada) | Transação desfeita; estado anterior preservado; erro (sem falso sucesso). |
 | Coleta confirmada, mas instituição sem investimentos | `imported = true` com 0 investimentos (vazio legítimo). |
-| Aquisição com rejeições (registros inválidos) | **Não substitui** o último conjunto válido; `imported` permanece como estava; a resposta informa `rejected`. |
+| Aquisição com rejeições (registros inválidos) | **Não substitui** o último conjunto válido; `imported` permanece; a resposta informa `acquired = false` e `rejected`. |
 | Reenvio do mesmo `itemId` | Upsert idempotente; re-substitui os investimentos apenas em aquisição completa. |
 | Investimento sem `id`, com valor negativo ou com overflow | Rejeitado e contado em `rejected` (não omitido em silêncio). |
 
@@ -103,11 +103,11 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 |---|---|---|
 | CA1 | `POST /api/open-finance/token` autenticado devolve `{ connectToken }` (o `accessToken` da Pluggy), sem expor `clientId`/`clientSecret`. | unitário |
 | CA2 | Sem `PLUGGY_CLIENT_ID`/`PLUGGY_CLIENT_SECRET`, a rota de token responde "agregador não configurado". | unitário |
-| CA3 | O token é emitido com `options.clientUserId`; aceita `itemId` opcional no corpo para escopar a reconexão (atualização do item). | unitário |
+| CA3 | O token é emitido com `options.clientUserId`; com `itemId` no corpo (reconexão), o backend valida propriedade (`clientUserId`) e ambiente (`connector.isSandbox`) do item **antes** de emitir o token (não autorizado ou ambiente incompatível → `422`). | unitário |
 | CA4 | `POST /api/open-finance/conexoes` recusa (`422`) item com `clientUserId` diferente da sessão ou nulo. | unitário |
 | CA5 | A conexão persistida guarda `item_id`, `connector_id`, `connector_name`, `status`, `execution_status`, `imported`, `environment` e `consent_expires_at`. | unitário |
-| CA6 | `imported` é persistido: `true` apenas em aquisição completa (coleta confirmada e nenhum rejeitado); carteira legitimamente vazia → `true` com 0 investimentos; parcial/pendente/erro → `false`. | unitário |
-| CA7 | Aquisição completa substitui os investimentos numa única transação; falha **ou** rejeições (`rejected > 0`) não substituem o último conjunto válido e preservam o estado anterior. | unitário contra o banco de teste real |
+| CA6 | `imported` (persistido) representa a existência do **último conjunto válido**: fica `true` só na aquisição completa e nunca volta a `false`; o resultado da tentativa atual vem em `acquired`/`rejected` (transitórios), sem apagar o conjunto válido. | unitário |
+| CA7 | Aquisição completa substitui os investimentos numa única transação (`acquired = true`); falha ou rejeições (`rejected > 0`) não substituem o último conjunto válido e deixam `imported` inalterado (`acquired = false`). | unitário contra o banco de teste real |
 | CA8 | Reenviar o mesmo `itemId` é idempotente (upsert por `item_id` e `connection_id + source_investment_id`). | unitário |
 | CA9 | `itemId` malformado ou inexistente é recusado, sem persistir. | unitário |
 | CA10 | `UPDATING`/`WAITING_*`/`USER_AUTHORIZATION_PENDING` → pendente; `LOGIN_ERROR`/`OUTDATED` → **erro** (não pendente), sem importar. | unitário |
@@ -156,8 +156,8 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 
 **Interfaces:**
 
-- `POST /api/open-finance/token` — autenticado, corpo opcional `{ itemId?: string }`. Resposta `200 { connectToken: string }`; `503 { erro: { codigo: "agregador-nao-configurado", mensagem } }`; `401` sem sessão.
-- `POST /api/open-finance/conexoes` — autenticado, corpo `{ itemId: string }`. Resposta `201 { connection: { id, connectorName, status, executionStatus }, imported: boolean, investments: number, rejected: number }`; `422` (item malformado, de outro usuário ou ambiente incompatível); `502` (agregador não reconhece); `503` (aquisição falhou); `401` sem sessão.
+- `POST /api/open-finance/token` — autenticado, corpo opcional `{ itemId?: string }`. Com `itemId`, o backend valida propriedade (`clientUserId`) e ambiente (`connector.isSandbox`) do item **antes** de emitir o token (`422` se não autorizado ou incompatível). Resposta `200 { connectToken: string }`; `422`/`503`/`401` conforme o caso.
+- `POST /api/open-finance/conexoes` — autenticado, corpo `{ itemId: string }`. Resposta `201 { connection: { id, connectorName, status, executionStatus }, imported: boolean, acquired: boolean, investments: number, rejected: number }`; `422` (item malformado, de outro usuário ou ambiente incompatível); `502` (agregador não reconhece); `503` (aquisição falhou); `401` sem sessão.
 - `GET /api/open-finance/conexoes` — autenticado. Resposta `200 { connections: [{ id, itemId, connectorName, status, executionStatus, imported }] }` (lista mínima, possivelmente vazia). `401` sem sessão.
 
 **Decisões:**
@@ -165,7 +165,7 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 - Agregador = Pluggy — `reaproveitamento.md` (recomendação da triagem). Alternativa: Belvo/Celcoin.
 - Propriedade por `clientUserId`; origem por `connector.isSandbox` — validações server-side; `environment` derivado do conector. Alternativas: confiar em `itemId` ou na config local.
 - Aquisição gated por `statusDetail` — `imported` depende da coleta do produto investimentos; `LOGIN_ERROR`/`OUTDATED` são erro. Alternativa: tratar `status != UPDATED` como pendente.
-- `imported` **persistido** (booleano) — mesma fonte para POST, GET e banco; só fica `true` em aquisição completa. Alternativa: derivar no read (inconsistente com rejeições).
+- `imported` **persistido** (último conjunto válido, nunca volta a `false`) e `acquired`/`rejected` **transitórios** (tentativa atual) — separa a existência do conjunto válido do resultado da tentativa. Alternativa: um único flag que confunde os dois.
 - **Preservação do último conjunto válido** — aquisição com rejeições não substitui os investimentos; direcionamento de negócio para evitar falso sucesso integral. Alternativa: substituir parcialmente.
 - Persistência atômica — conexão+investimentos na mesma transação. Alternativa: transações separadas.
 - Conversão decimal-exata; sem `raw_data`; paginação por `page`/`totalPages`; credenciais em env; cliente HTTP próprio com Zod. (alternativas documentadas na rodada anterior)
@@ -181,7 +181,7 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 ## Testes
 
 - **Obrigatórios (sem credenciais Pluggy):**
-  - Unitário (`make test`): cliente com `fetch` injetado; handlers com deps injetadas; repositório contra o banco de teste real (`getDb()`) — incluindo **falha no meio da transação e rejeições que não substituem o último válido** (CA7); conversão monetária com vetores (CA11/CA12); classificação da aquisição (CA6/CA10); segregação por `isSandbox` (CA18).
+  - Unitário (`make test`): cliente com `fetch` injetado; handlers com deps injetadas; repositório contra o banco de teste real (`getDb()`) — incluindo **falha no meio da transação e rejeições que não substituem o último válido** (CA7); conversão monetária com vetores (CA11/CA12); classificação da aquisição (CA6/CA10); segregação por `isSandbox` (CA18); **testes negativos da reconexão** (token com `itemId` de outro usuário ou ambiente incompatível → `422`, sem token) (CA3).
   - Ponta a ponta (`make e2e`): fluxo com widget substituído por duplo controlado, múltiplas conexões listadas, "Sincronizar novamente" e "Reconectar"; **autenticação real** testada por acesso sem sessão à rota real (CA16).
 - **Complementar (condicionado ao sandbox real):** fluxo real contra conector sandbox, com credenciais, evidência própria; se não executado, marcado **"não executado"**, nunca "aprovado".
 - **Vetores de conversão (novos, não normativos):** `1.005 → 101`; `10.005 → 1001`; `10.004 → 1000`; `0 → 0`; `null → null`; `-1.00 → rejeitado`; `"USD" → null (não convertido)`. Nenhum teste altera `config/metodologia-v1.json` nem `docs/dominio/vetores-de-teste.md`.
@@ -203,3 +203,4 @@ O app passa a permitir que o usuário conecte uma ou mais instituições finance
 - 2026-12-04: ajuste após 1ª revisão (R01–R09).
 - 2026-12-04: ajuste após 2ª revisão (B01–B03, A01–A05).
 - 2026-12-04: ajuste após 3ª revisão (P01–P03) — múltiplas conexões com listagem mínima (P01); `imported` persistido e preservação do último conjunto válido diante de rejeições (P02); delimitação reconsulta×reconexão×nova coleta (P03).
+- 2026-12-04: aprovação humana (commit 8eae24d) com duas ressalvas incorporadas — validação de propriedade/ambiente antes da emissão do token de reconexão; separação entre `imported` (último conjunto válido) e `acquired`/`rejected` (tentativa atual).
