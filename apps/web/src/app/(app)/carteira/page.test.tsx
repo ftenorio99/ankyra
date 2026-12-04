@@ -16,6 +16,9 @@ const loadSessionPositions = vi.fn<() => Promise<PositionsResponse>>();
 vi.mock("../../../server/positions/session-positions", () => ({
   loadSessionPositions: () => loadSessionPositions(),
 }));
+vi.mock("../../../server/open-finance/session-connections", () => ({
+  loadSessionConnections: async () => [],
+}));
 const readSelicSeries = vi.fn<() => Promise<SelicSeries>>();
 vi.mock("../../../server/market-data/selic-target", () => ({
   readSelicSeries: () => readSelicSeries(),

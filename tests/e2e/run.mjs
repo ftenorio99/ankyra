@@ -74,6 +74,8 @@ try {
       "segredo-do-e2e-segredo-do-e2e-0123456789",
     E2E_PORT: PORT,
     NODE_ENV: "production",
+    // O widget da Pluggy vira um duplo controlado no e2e (SPEC-82, CA14).
+    NEXT_PUBLIC_FAKE_CONNECT: "1",
   };
   run("npm", ["run", "db:migrate", "-w", "@ankyra/web"], { cwd: root, env });
   run("npm", ["run", "build", "-w", "@ankyra/web"], { cwd: root, env });
