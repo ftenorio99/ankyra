@@ -1,0 +1,284 @@
+import type { Database } from "../../db/client";
+import type { PluggyConfig } from "./config";
+import type { PluggyClient, PluggyResource } from "./client";
+import { convertInvestmentMoney } from "./money";
+import {
+  findConnectionByItemId,
+  saveAcquisition,
+  type ConnectionRow,
+  type InvestmentValues,
+} from "./repository";
+
+/**
+ * Caso de uso da aquisição: valida a propriedade e a origem de um item, classifica
+ * a aquisição a partir dos estados oficiais da Pluggy e persiste a conexão e os
+ * investimentos (substituindo o conjunto apenas numa aquisição completa).
+ */
+
+export class ItemNotFoundError extends Error {
+  constructor() {
+    super("item não reconhecido pelo agregador");
+    this.name = "ItemNotFoundError";
+  }
+}
+
+export class ItemNotAuthorizedError extends Error {
+  constructor() {
+    super("item não pertence a este usuário");
+    this.name = "ItemNotAuthorizedError";
+  }
+}
+
+export class EnvironmentIncompatibleError extends Error {
+  constructor() {
+    super("item incompatível com o ambiente configurado");
+    this.name = "EnvironmentIncompatibleError";
+  }
+}
+
+export class AcquisitionFailedError extends Error {
+  constructor() {
+    super("falha ao adquirir os investimentos");
+    this.name = "AcquisitionFailedError";
+  }
+}
+
+/**
+ * Valida a propriedade e a origem de um item antes de emitir um Connect Token
+ * escopado (reconexão). Lança `ItemNotFoundError`, `ItemNotAuthorizedError` ou
+ * `EnvironmentIncompatibleError`.
+ */
+export async function validateItemForToken(
+  client: PluggyClient,
+  config: PluggyConfig,
+  userId: string,
+  itemId: string,
+): Promise<void> {
+  let item: PluggyResource;
+  try {
+    item = await client.getItem(itemId);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.name === "PluggyApiError" &&
+      (error as { status?: number }).status === 404
+    ) {
+      throw new ItemNotFoundError();
+    }
+    throw new AcquisitionFailedError();
+  }
+  if (resourceString(item, "clientUserId") !== userId) {
+    throw new ItemNotAuthorizedError();
+  }
+  const connector = nestedResource(item, "connector");
+  const isSandbox = resourceBool(connector, "isSandbox") === true;
+  const environment = isSandbox ? "sandbox" : "production";
+  if (environment !== config.environment) {
+    throw new EnvironmentIncompatibleError();
+  }
+}
+
+export type SyncInput = {
+  userId: string;
+  itemId: string;
+  config: PluggyConfig;
+  client: PluggyClient;
+  db: Database;
+  now?: () => Date;
+};
+
+export type SyncResult = {
+  connection: ConnectionRow;
+  imported: boolean;
+  acquired: boolean;
+  investments: number;
+  rejected: number;
+};
+
+function resourceString(
+  resource: PluggyResource,
+  ...keys: string[]
+): string | null {
+  for (const key of keys) {
+    const value = resource[key];
+    if (typeof value === "string" && value.trim()) return value;
+  }
+  return null;
+}
+
+function resourceNumber(
+  resource: PluggyResource,
+  ...keys: string[]
+): number | null {
+  for (const key of keys) {
+    const value = resource[key];
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+  }
+  return null;
+}
+
+function resourceBool(
+  resource: PluggyResource,
+  ...keys: string[]
+): boolean | null {
+  for (const key of keys) {
+    const value = resource[key];
+    if (typeof value === "boolean") return value;
+  }
+  return null;
+}
+
+function resourceDate(
+  resource: PluggyResource,
+  ...keys: string[]
+): Date | null {
+  const value = resourceString(resource, ...keys);
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function nestedResource(resource: PluggyResource, key: string): PluggyResource {
+  const value = resource[key];
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as PluggyResource)
+    : {};
+}
+
+/** Todas as páginas de investimentos, do `page` 1 até `totalPages`. */
+async function fetchAllInvestments(
+  client: PluggyClient,
+  itemId: string,
+): Promise<PluggyResource[]> {
+  const first = await client.listInvestments(itemId, 1);
+  const results = [...first.results];
+  for (let page = 2; page <= first.totalPages; page += 1) {
+    const next = await client.listInvestments(itemId, page);
+    results.push(...next.results);
+  }
+  return results;
+}
+
+/** Diz se o produto investimentos foi coletado (aquisição completa). */
+function investmentsCollected(
+  status: string | null,
+  executionStatus: string | null,
+  statusDetail: PluggyResource,
+): boolean {
+  if (status !== "UPDATED") return false;
+  if (executionStatus === "SUCCESS") return true;
+  if (executionStatus !== "PARTIAL_SUCCESS") return false;
+  const detail = nestedResource(statusDetail, "investments");
+  return resourceBool(detail, "isUpdated") === true;
+}
+
+/** Normaliza um recurso em investimento; devolve `null` quando é rejeitado. */
+function normalizeInvestment(
+  resource: PluggyResource,
+  observedAt: Date,
+): InvestmentValues | null {
+  const sourceInvestmentId = resourceString(resource, "id");
+  if (!sourceInvestmentId) return null;
+  const money = convertInvestmentMoney(resource);
+  if (money.balanceCents !== null && money.balanceCents < 0) return null;
+  if (money.amountOriginalCents !== null && money.amountOriginalCents < 0) {
+    return null;
+  }
+  return {
+    sourceInvestmentId,
+    code: resourceString(resource, "code"),
+    name: resourceString(resource, "name") ?? "",
+    type: resourceString(resource, "type"),
+    subtype: resourceString(resource, "subtype"),
+    quantity: resourceNumber(resource, "quantity"),
+    balanceCents: money.balanceCents,
+    amountOriginalCents: money.amountOriginalCents,
+    currencyCode: resourceString(resource, "currencyCode"),
+    observedAt,
+  };
+}
+
+export async function syncConnection(input: SyncInput): Promise<SyncResult> {
+  const { userId, itemId, config, client, db } = input;
+  const now = input.now ?? (() => new Date());
+
+  // 1. Item + validações (propriedade e origem) antes de qualquer persistência.
+  let item: PluggyResource;
+  try {
+    item = await client.getItem(itemId);
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      error.name === "PluggyApiError" &&
+      (error as { status?: number }).status === 404
+    ) {
+      throw new ItemNotFoundError();
+    }
+    throw new AcquisitionFailedError();
+  }
+  if (resourceString(item, "clientUserId") !== userId) {
+    throw new ItemNotAuthorizedError();
+  }
+  const connector = nestedResource(item, "connector");
+  const isSandbox = resourceBool(connector, "isSandbox") === true;
+  const environment = isSandbox ? "sandbox" : "production";
+  if (environment !== config.environment) {
+    throw new EnvironmentIncompatibleError();
+  }
+
+  // 2. Classificação da aquisição.
+  const status = resourceString(item, "status") ?? "UNKNOWN";
+  const executionStatus = resourceString(item, "executionStatus");
+  const statusDetail = nestedResource(item, "statusDetail");
+  const collected = investmentsCollected(status, executionStatus, statusDetail);
+
+  // 3. Busca e normaliza os investimentos, contando as rejeições.
+  const normalized: InvestmentValues[] = [];
+  let rejected = 0;
+  if (collected) {
+    let resources: PluggyResource[];
+    try {
+      resources = await fetchAllInvestments(client, itemId);
+    } catch {
+      throw new AcquisitionFailedError();
+    }
+    for (const resource of resources) {
+      const value = normalizeInvestment(resource, now());
+      if (value === null) rejected += 1;
+      else normalized.push(value);
+    }
+  }
+
+  // 4. `acquired` só quando a coleta foi confirmada e nada foi rejeitado.
+  const acquired = collected && rejected === 0;
+
+  // 5. `imported` é o último conjunto válido: fica `true` na aquisição completa
+  //    e nunca volta a `false` numa tentativa parcial, pendente ou malsucedida.
+  const existing = await findConnectionByItemId(db, itemId);
+  const imported = acquired ? true : (existing?.imported ?? false);
+
+  // 6. Persistência atômica: a conexão e, se completa, a substituição dos itens.
+  const result = await saveAcquisition(db, {
+    userId,
+    itemId,
+    connection: {
+      environment,
+      connectorId: resourceString(connector, "id"),
+      connectorName: resourceString(connector, "name"),
+      status,
+      executionStatus,
+      imported,
+      consentExpiresAt: resourceDate(item, "consentExpiresAt"),
+    },
+    replaceInvestments: acquired,
+    investments: normalized,
+  });
+
+  return {
+    connection: result.connection,
+    imported,
+    acquired,
+    investments: result.investments,
+    rejected,
+  };
+}

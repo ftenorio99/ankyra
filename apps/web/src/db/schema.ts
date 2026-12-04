@@ -339,3 +339,75 @@ export const lessonReads = pgTable(
   },
   (table) => [primaryKey({ columns: [table.userId, table.lessonSlug] })],
 );
+
+// Conexão Open Finance (Pluggy): uma instituição conectada por usuário.
+// `environment` é derivado de `connector.isSandbox` no ato da conexão e
+// validado contra `PLUGGY_ENVIRONMENT`. `imported` indica a existência do
+// último conjunto válido de investimentos e nunca volta a `false`.
+export const connections = pgTable(
+  "connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    itemId: text("item_id").notNull(),
+    environment: text("environment").notNull(),
+    connectorId: text("connector_id"),
+    connectorName: text("connector_name"),
+    status: text("status").notNull(),
+    executionStatus: text("execution_status"),
+    imported: boolean("imported").notNull().default(false),
+    consentExpiresAt: timestamp("consent_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("connections_item_id_idx").on(table.itemId),
+    index("connections_user_id_idx").on(table.userId),
+  ],
+);
+
+// Itens de investimento sincronizados do agregador, sem `raw_data` (minimização).
+// Dinheiro em centavos (ADR 0007); moeda não-BRL fica com os valores nulos e
+// `currency_code` preenchido. O índice único por (connection, source) garante o
+// upsert idempotente.
+export const investments = pgTable(
+  "investments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceInvestmentId: text("source_investment_id").notNull(),
+    code: text("code"),
+    name: text("name").notNull(),
+    type: text("type"),
+    subtype: text("subtype"),
+    quantity: numeric("quantity"),
+    balanceCents: bigint("balance_cents", { mode: "number" }),
+    amountOriginalCents: bigint("amount_original_cents", { mode: "number" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("investments_source_idx").on(
+      table.connectionId,
+      table.sourceInvestmentId,
+    ),
+    index("investments_user_id_idx").on(table.userId),
+  ],
+);
