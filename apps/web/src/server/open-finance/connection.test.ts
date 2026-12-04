@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { connections, investments } from "../../db/schema";
@@ -15,6 +15,7 @@ import type { PluggyConfig } from "./config";
 import {
   ConnectionConflictError,
   listConnections,
+  recordFailedAcquisition,
   saveAcquisition,
   type InvestmentValues,
 } from "./repository";
@@ -633,5 +634,125 @@ describe("syncConnection", () => {
     );
     const rows = await db.select().from(investments);
     expect(rows).toHaveLength(1);
+  });
+
+  it("registra o resultado malsucedido sem tocar no conjunto válido (F01)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    let listed = await listConnections(db, USER);
+    expect(listed[0]?.lastAcquired).toBe(true);
+
+    await recordFailedAcquisition(db, {
+      userId: USER,
+      itemId: "item-1",
+      connection: {
+        environment: "sandbox",
+        connectorId: "601",
+        connectorName: "Itaú",
+        status: "UPDATED",
+        executionStatus: "SUCCESS",
+        imported: false,
+        lastAcquired: false,
+        lastRejected: 0,
+        consentExpiresAt: null,
+      },
+    });
+
+    listed = await listConnections(db, USER);
+    expect(listed[0]?.lastAcquired).toBe(false);
+    expect(listed[0]?.imported).toBe(true); // conjunto válido preservado
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("falha na gravação registra a tentativa malsucedida (F01)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    let listed = await listConnections(db, USER);
+    expect(listed[0]?.lastAcquired).toBe(true);
+
+    const spy = vi
+      .spyOn(db, "transaction")
+      .mockRejectedValueOnce(new Error("falha de gravação"));
+    try {
+      await expect(
+        syncConnection(
+          input(
+            makeClient({
+              listInvestments: async () => ({
+                results: [investmentResource({ id: "inv-2" })],
+                total: 1,
+                totalPages: 1,
+              }),
+            }),
+          ),
+        ),
+      ).rejects.toThrow("falha de gravação");
+
+      // O registro malsucedido foi gravado no banco real, sem apagar o conjunto.
+      listed = await listConnections(db, USER);
+      expect(listed[0]?.lastAcquired).toBe(false);
+      expect(listed[0]?.imported).toBe(true);
+      const rows = await db.select().from(investments);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.sourceInvestmentId).toBe("inv-1");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("moeda ausente ou inválida rejeita e preserva o último conjunto (F02)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [investmentResource()],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    // Nova aquisição: um investimento sem moeda (rejeitado) + um válido.
+    const result = await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({ id: "inv-2", currencyCode: undefined }),
+              investmentResource({ id: "inv-3" }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    expect(result.acquired).toBe(false);
+    expect(result.rejected).toBe(1);
+    expect(result.imported).toBe(true); // conjunto válido preservado
+    expect(result.connection.lastAcquired).toBe(false);
+    expect(result.connection.lastRejected).toBe(1);
+    const rows = await db.select().from(investments);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.sourceInvestmentId).toBe("inv-1");
   });
 });

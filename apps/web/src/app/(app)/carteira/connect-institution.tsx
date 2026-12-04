@@ -49,10 +49,10 @@ function connectionLabel(connection: ConnectionDto): string {
   if (connection.imported && state !== "dados importados") {
     parts.push("dados importados");
   }
-  // Resultado da última tentativa: quando o conjunto é válido mas a última
-  // tentativa não adquiriu por completo (rejeições ou falha), explicita —
-  // inclusive após reload.
-  if (connection.imported && connection.lastRejected > 0) {
+  // Resultado da última tentativa: quando a última tentativa não adquiriu por
+  // completo (rejeições ou falha), explicita — inclusive após reload, e também
+  // na primeira aquisição (sem conjunto válido anterior).
+  if (connection.lastRejected > 0) {
     parts.push(`${connection.lastRejected} rejeitado(s) na última tentativa`);
   } else if (
     connection.imported &&
@@ -81,6 +81,22 @@ function resyncMessage(result: {
     return "A última atualização falhou; tente sincronizar novamente.";
   }
   return "Coleta ainda não concluída; o conjunto anterior foi mantido.";
+}
+
+/** Mensagem da conexão (ou reconexão): usa `acquired`/`rejected` da tentativa. */
+function connectMessage(result: {
+  acquired: boolean;
+  rejected: number;
+  connection: ConnectionDto;
+}): string {
+  if (result.acquired) return "Instituição conectada.";
+  if (result.rejected > 0) {
+    return `Instituição conectada, mas ${result.rejected} registro(s) não puderam ser importados.`;
+  }
+  if (result.connection.status === "LOGIN_ERROR") {
+    return "Erro de login; reconecte a instituição.";
+  }
+  return "Instituição conectada; aguardando os dados da instituição.";
 }
 
 async function errorMessage(
@@ -184,8 +200,13 @@ export function ConnectInstitution({
         setWidget({ kind: "error", message });
         return;
       }
+      const result = (await response.json()) as {
+        connection: ConnectionDto;
+        acquired: boolean;
+        rejected: number;
+      };
       setWidget({ kind: "closed" });
-      setNotice("Instituição conectada.");
+      setNotice(connectMessage(result));
       await refresh();
     } catch {
       setWidget({ kind: "error", message: "Não foi possível importar." });

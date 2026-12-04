@@ -210,3 +210,20 @@ export async function listConnections(
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
 }
+
+/**
+ * Registra o resultado malsucedido de uma tentativa de aquisição sem tocar nos
+ * investimentos existentes (o último conjunto válido permanece). É uma operação
+ * de melhor esforço, usada quando a gravação transacional falha mas o banco
+ * continua operacional; com o banco indisponível, o chamador engole o erro.
+ */
+export async function recordFailedAcquisition(
+  db: Database,
+  input: {
+    userId: string;
+    itemId: string;
+    connection: ConnectionValues;
+  },
+): Promise<ConnectionRow> {
+  return upsertConnection(db, input.userId, input.itemId, input.connection);
+}

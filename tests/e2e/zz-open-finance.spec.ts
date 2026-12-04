@@ -315,6 +315,49 @@ test("CA14/CA15/CA16: fluxo completo de conexão, estados e sessão real", async
     ).toBeVisible();
   });
 
+  await test.step("F01: rejeições visíveis na primeira aquisição (sem conjunto válido)", async () => {
+    stub.connections = [
+      connection({
+        id: "c1",
+        imported: false,
+        lastAcquired: false,
+        lastRejected: 1,
+      }),
+    ];
+    await page.reload();
+    await expect(
+      listed(page, "Itaú · pendente · 1 rejeitado(s) na última tentativa"),
+    ).toBeVisible();
+  });
+
+  await test.step("F01: conexão inicial com rejeições usa acquired/rejected", async () => {
+    stub.connections = [];
+    stub.post = {
+      status: 201,
+      body: {
+        connection: connection({
+          id: "c2",
+          imported: false,
+          lastAcquired: false,
+          lastRejected: 1,
+        }),
+        imported: false,
+        acquired: false,
+        investments: 0,
+        rejected: 1,
+      },
+    };
+    await page.reload();
+    await page.getByRole("button", { name: "Conectar instituição" }).click();
+    await page.getByRole("button", { name: "Simular sucesso" }).click();
+    await expect(
+      page.getByText(
+        "Instituição conectada, mas 1 registro(s) não puderam ser importados.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Instituição conectada.")).toHaveCount(0);
+  });
+
   await test.step("lista múltiplas conexões", async () => {
     stub.connections = [
       connection({

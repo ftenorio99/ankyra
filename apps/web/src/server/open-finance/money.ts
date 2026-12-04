@@ -43,18 +43,20 @@ export function centsFrom(value: unknown): CentsResult {
 export type ConvertedMoney = {
   balanceCents: number | null;
   amountOriginalCents: number | null;
-  /** Algum valor presente não pôde ser convertido (negativo, overflow, inválido). */
+  /** Algum valor presente não pôde ser convertido, ou a moeda é ausente/inválida. */
   rejected: boolean;
 };
 
 const BRL = "BRL";
+// Código ISO 4217 (três letras maiúsculas). Qualquer outra forma é inválida.
+const CURRENCY_CODE = /^[A-Z]{3}$/;
 
 /**
- * Converte os campos monetários de um investimento do agregador. Só moeda BRL
- * é convertida. O contrato da Pluggy marca `currencyCode` como obrigatório;
- * quando ausente (registro malformado), assume-se BRL — o app é restrito ao
- * Open Finance brasileiro (moeda única). Outra moeda fica com os valores nulos
- * e o `currencyCode` preservado.
+ * Converte os campos monetários de um investimento do agregador. Política
+ * conservadora (RNF-03): só BRL explícito é convertido para centavos; uma moeda
+ * estrangeira válida é preservada pelo `currencyCode` com os valores nulos; moeda
+ * ausente ou inválida é rejeitada — nunca assumida como BRL, para uma instituição
+ * brasileira poder entregar ativos em moeda estrangeira sem falso sucesso.
  */
 export function convertInvestmentMoney(resource: {
   balance?: unknown;
@@ -65,8 +67,14 @@ export function convertInvestmentMoney(resource: {
     typeof resource.currencyCode === "string"
       ? resource.currencyCode.trim().toUpperCase()
       : "";
-  if (currency !== "" && currency !== BRL) {
-    return { balanceCents: null, amountOriginalCents: null, rejected: false };
+  if (currency !== BRL) {
+    // Moeda ausente ou inválida → rejeitada e contada; estrangeira válida →
+    // preservada sem conversão.
+    return {
+      balanceCents: null,
+      amountOriginalCents: null,
+      rejected: !CURRENCY_CODE.test(currency),
+    };
   }
   const balance = centsFrom(resource.balance);
   const amount = centsFrom(resource.amountOriginal);

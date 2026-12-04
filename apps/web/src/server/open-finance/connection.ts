@@ -3,6 +3,8 @@ import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
 import { convertInvestmentMoney } from "./money";
 import {
+  ConnectionConflictError,
+  recordFailedAcquisition,
   saveAcquisition,
   type ConnectionRow,
   type InvestmentValues,
@@ -288,6 +290,16 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   const statusDetail = nestedResource(item, "statusDetail");
   const collected = investmentsCollected(status, executionStatus, statusDetail);
 
+  // Campos da conexão, comuns a todas as tentativas de persistência.
+  const baseConnection = {
+    environment,
+    connectorId: resourceIdentifier(connector, "id"),
+    connectorName: resourceString(connector, "name"),
+    status,
+    executionStatus,
+    consentExpiresAt: resourceDate(item, "consentExpiresAt"),
+  };
+
   // 3. Busca e normaliza os investimentos, contando as rejeições.
   const normalized: InvestmentValues[] = [];
   let rejected = 0;
@@ -299,22 +311,17 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
       // Falha na busca: registra a tentativa como não adquirida, preservando o
       // conjunto anterior, antes de propagar o erro — o estado não desaparece
       // após reload.
-      await saveAcquisition(db, {
+      await recordFailedAcquisition(db, {
         userId,
         itemId,
         connection: {
-          environment,
-          connectorId: resourceIdentifier(connector, "id"),
-          connectorName: resourceString(connector, "name"),
-          status,
-          executionStatus,
+          ...baseConnection,
           imported: false,
           lastAcquired: false,
           lastRejected: 0,
-          consentExpiresAt: resourceDate(item, "consentExpiresAt"),
         },
-        replaceInvestments: false,
-        investments: [],
+      }).catch(() => {
+        // Banco indisponível: nada a registrar (limitação documentada).
       });
       throw new AcquisitionFailedError();
     }
@@ -330,23 +337,40 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   // 5. Persistência atômica: a conexão e, se completa, a substituição dos itens.
   //    `imported` nunca volta a `false`: o upsert faz OR com o valor gravado.
-  const result = await saveAcquisition(db, {
-    userId,
-    itemId,
-    connection: {
-      environment,
-      connectorId: resourceIdentifier(connector, "id"),
-      connectorName: resourceString(connector, "name"),
-      status,
-      executionStatus,
-      imported: acquired,
-      lastAcquired: acquired,
-      lastRejected: rejected,
-      consentExpiresAt: resourceDate(item, "consentExpiresAt"),
-    },
-    replaceInvestments: acquired,
-    investments: normalized,
-  });
+  let result: { connection: ConnectionRow; investments: number };
+  try {
+    result = await saveAcquisition(db, {
+      userId,
+      itemId,
+      connection: {
+        ...baseConnection,
+        imported: acquired,
+        lastAcquired: acquired,
+        lastRejected: rejected,
+      },
+      replaceInvestments: acquired,
+      investments: normalized,
+    });
+  } catch (error) {
+    // Conflito de identidade/ambiente não é tentativa malsucedida: propaga.
+    if (error instanceof ConnectionConflictError) throw error;
+    // Gravação falhou, mas o banco pode seguir operacional: registra a
+    // tentativa malsucedida (`lastAcquired = false`) sem tocar no último
+    // conjunto válido. Com o banco integralmente indisponível, nada é possível.
+    await recordFailedAcquisition(db, {
+      userId,
+      itemId,
+      connection: {
+        ...baseConnection,
+        imported: false,
+        lastAcquired: false,
+        lastRejected: 0,
+      },
+    }).catch(() => {
+      // Banco indisponível: nada a registrar (limitação documentada).
+    });
+    throw error;
+  }
 
   return {
     connection: result.connection,

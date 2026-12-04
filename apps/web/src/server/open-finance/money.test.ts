@@ -59,17 +59,41 @@ describe("convertInvestmentMoney", () => {
     });
   });
 
-  it("moeda ausente é assumida BRL", () => {
+  it("moeda ausente é rejeitada, não assumida como BRL", () => {
     expect(convertInvestmentMoney({ balance: 100 })).toEqual({
-      balanceCents: 10000,
+      balanceCents: null,
       amountOriginalCents: null,
-      rejected: false,
+      rejected: true,
     });
   });
 
-  it("moeda não-BRL fica com os valores nulos", () => {
+  it("moeda inválida é rejeitada, não assumida como BRL", () => {
+    expect(
+      convertInvestmentMoney({ balance: 100, currencyCode: "XYZ1" }),
+    ).toEqual({
+      balanceCents: null,
+      amountOriginalCents: null,
+      rejected: true,
+    });
+    expect(
+      convertInvestmentMoney({ balance: 100, currencyCode: "br" }),
+    ).toEqual({
+      balanceCents: null,
+      amountOriginalCents: null,
+      rejected: true,
+    });
+  });
+
+  it("moeda estrangeira válida preserva o código sem converter", () => {
     expect(
       convertInvestmentMoney({ balance: 100, currencyCode: "USD" }),
+    ).toEqual({
+      balanceCents: null,
+      amountOriginalCents: null,
+      rejected: false,
+    });
+    expect(
+      convertInvestmentMoney({ balance: 100, currencyCode: " eur " }),
     ).toEqual({
       balanceCents: null,
       amountOriginalCents: null,
@@ -79,7 +103,11 @@ describe("convertInvestmentMoney", () => {
 
   it("marca rejeição quando um valor presente não converte", () => {
     expect(
-      convertInvestmentMoney({ balance: "-1.00", amountOriginal: 100 }),
+      convertInvestmentMoney({
+        balance: "-1.00",
+        amountOriginal: 100,
+        currencyCode: "BRL",
+      }),
     ).toEqual({
       balanceCents: null,
       amountOriginalCents: 10000,
