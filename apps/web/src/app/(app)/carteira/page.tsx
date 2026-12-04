@@ -5,9 +5,12 @@ import {
   formatPercent,
 } from "../../../lib/format";
 import { loadSessionPortfolio } from "../../../server/portfolio/session-portfolio";
+import { loadSessionConnections } from "../../../server/open-finance/session-connections";
+import { readPluggyEnvironment } from "../../../server/open-finance/config";
 import styles from "../screen.module.css";
 import { WhyLink } from "../why-link";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./block-roles";
+import { ConnectInstitution } from "./connect-institution";
 import { OutsideStrategyList } from "./posicoes/outside-strategy-list";
 import { PortfolioBlocks, type PortfolioBlockView } from "./portfolio-blocks";
 import { RiskSection } from "./risk-breakdown";
@@ -18,6 +21,8 @@ export const metadata = { title: "Carteira · Ankyra" };
 export default async function PortfolioPage() {
   const { positions, updatedAt, summary, blocks, signal, risk } =
     await loadSessionPortfolio();
+  const connections = await loadSessionConnections();
+  const environment = readPluggyEnvironment();
 
   const blockViews: PortfolioBlockView[] = BLOCK_ORDER.map((id) => {
     const deviation = summary.deviations?.blocks[id] ?? null;
@@ -108,6 +113,11 @@ export default async function PortfolioPage() {
       <OutsideStrategyList positions={positions} />
 
       <WhyLink screen="portfolio" />
+
+      <ConnectInstitution
+        initialConnections={connections}
+        environment={environment}
+      />
     </>
   );
 }

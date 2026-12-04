@@ -639,3 +639,23 @@ Arquivos: em `apps/web/src`, `server/glossary/` e `app/(app)/aprender/glossario/
 | tela de decisão | `WhyScreen` (`today`, `portfolio`, `plan`, `signals`, `evolution`) |
 
 Arquivos: em `apps/web/src/app/(app)/`, `why-lessons.ts` e `why-link.tsx`; no e2e, `tests/e2e/why-links.spec.ts` e `tests/e2e/telas/why-links.spec.ts`.
+
+### Open Finance: conexão e investimentos (SPEC-82)
+
+| Português | Inglês |
+|---|---|
+| conexão (instituição conectada) | `connection` (`connections`, `ConnectionRow`) |
+| investimento (item sincronizado) | `investment` (`investments`) |
+| item (identificador na Pluggy) | `item` (`itemId`, `getItem`) |
+| token de conexão | `connectToken` (`createConnectToken`) |
+| conector (instituição) | `connector` (`connectorId`, `connectorName`, `connector.isSandbox`) |
+| ambiente (sandbox/produção) | `environment` |
+| importado (último conjunto válido) | `imported` |
+| adquirido (tentativa atual, persistido) | `lastAcquired` (`acquired` na resposta do POST) |
+| rejeitados (registros inválidos, persistido) | `lastRejected` (`rejected` na resposta do POST) |
+| status / status de execução | `status` / `executionStatus` |
+| expiração do consentimento | `consentExpiresAt` |
+| conversão para centavos | `toCents` (`convertInvestmentMoney`) |
+| sincronizar a conexão | `syncConnection` |
+
+Arquivos: em `apps/web/src`, `server/open-finance/` (`client.ts`, `config.ts`, `connection.ts`, `handlers.ts`, `money.ts`, `repository.ts`), `server/contracts/open-finance.ts`, `app/api/open-finance/`, `app/(app)/carteira/connect-institution.tsx` e `connect-widget.tsx`; a migração `apps/web/drizzle/0010_open_finance.sql`.

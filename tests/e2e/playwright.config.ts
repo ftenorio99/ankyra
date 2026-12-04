@@ -22,7 +22,7 @@ export default defineConfig({
     {
       // Fumaça, posições, carteira e Perfil.
       name: "smoke",
-      testMatch: /(smoke|positions|portfolio|perfil)\.spec\.ts$/,
+      testMatch: /(smoke|positions|portfolio|perfil|open-finance)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
