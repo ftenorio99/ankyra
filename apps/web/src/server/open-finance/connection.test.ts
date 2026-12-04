@@ -28,7 +28,7 @@ function itemResource(overrides: Record<string, unknown> = {}): PluggyResource {
     clientUserId: USER,
     status: "UPDATED",
     executionStatus: "SUCCESS",
-    connector: { id: "601", name: "Itaú", isSandbox: true },
+    connector: { id: 601, name: "Itaú", isSandbox: true },
     ...overrides,
   };
 }
@@ -39,6 +39,7 @@ function investmentResource(
   return {
     id: "inv-1",
     code: "BOVA11",
+    isin: "BRBOVACTF001",
     name: "BOVA11",
     type: "ETF",
     quantity: 10,
@@ -162,6 +163,57 @@ describe("syncConnection", () => {
     expect(result.imported).toBe(false);
   });
 
+  it("LOGIN_ERROR e OUTDATED são erro, não pendência (CA10)", async () => {
+    for (const status of ["LOGIN_ERROR", "OUTDATED"]) {
+      const client = makeClient({
+        getItem: async () => itemResource({ status, executionStatus: "ERROR" }),
+      });
+      const result = await syncConnection(input(client));
+      expect(result.acquired, status).toBe(false);
+      expect(result.imported, status).toBe(false);
+      expect(result.connection.status, status).toBe(status);
+    }
+  });
+
+  it("WAITING_* e USER_AUTHORIZATION_PENDING ficam pendentes (CA10)", async () => {
+    const cases = [
+      { status: "WAITING_USER_INPUT", executionStatus: "WAITING_USER_INPUT" },
+      { status: "WAITING_USER_ACTION", executionStatus: "WAITING_USER_ACTION" },
+      {
+        status: "UPDATED",
+        executionStatus: "USER_AUTHORIZATION_PENDING",
+      },
+    ];
+    for (const item of cases) {
+      const client = makeClient({
+        getItem: async () => itemResource(item),
+      });
+      const result = await syncConnection(input(client));
+      expect(result.acquired, item.executionStatus).toBe(false);
+      expect(result.imported, item.executionStatus).toBe(false);
+    }
+  });
+
+  it("valor negativo ou overflow é rejeitado e contado (CA11)", async () => {
+    const result = await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({ balance: -1000 }),
+              investmentResource({ id: "inv-2", balance: 99999999999999999 }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    expect(result.rejected).toBe(2);
+    expect(result.acquired).toBe(false);
+    expect(result.investments).toBe(0);
+  });
+
   it("rejeições não substituem o último conjunto válido (P02)", async () => {
     // Primeira aquisição completa com 1 investimento.
     await syncConnection(
@@ -222,6 +274,8 @@ describe("syncConnection", () => {
       imported: true,
     });
     expect(row?.consentExpiresAt?.toISOString()).toBe(consent);
+    const [investment] = await db.select().from(investments);
+    expect(investment?.isin).toBe("BRBOVACTF001");
   });
 
   it("reenviar o mesmo itemId é idempotente (CA8)", async () => {
@@ -309,6 +363,7 @@ describe("syncConnection", () => {
     const value = (sourceInvestmentId: string): InvestmentValues => ({
       sourceInvestmentId,
       code: "BOVA11",
+      isin: null,
       name: "BOVA11",
       type: "ETF",
       subtype: null,

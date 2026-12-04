@@ -1,34 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { convertInvestmentMoney, toCents } from "./money";
+import { centsFrom, convertInvestmentMoney } from "./money";
 
-describe("toCents (conversão decimal-exata)", () => {
+describe("centsFrom (conversão decimal-exata)", () => {
   it("converte decimais comuns em centavos", () => {
-    expect(toCents("10.00")).toBe(1000);
-    expect(toCents("1359.39")).toBe(135939);
-    expect(toCents(10)).toBe(1000);
-    expect(toCents(0)).toBe(0);
+    expect(centsFrom("10.00")).toEqual({ ok: true, cents: 1000 });
+    expect(centsFrom("1359.39")).toEqual({ ok: true, cents: 135939 });
+    expect(centsFrom(10)).toEqual({ ok: true, cents: 1000 });
+    expect(centsFrom(0)).toEqual({ ok: true, cents: 0 });
   });
 
   it("arredonda a fração de centavo para longe de zero (vetores)", () => {
-    expect(toCents("1.005")).toBe(101);
-    expect(toCents("10.005")).toBe(1001);
-    expect(toCents("10.004")).toBe(1000);
-    expect(toCents(1.005)).toBe(101);
+    expect(centsFrom("1.005")).toEqual({ ok: true, cents: 101 });
+    expect(centsFrom("10.005")).toEqual({ ok: true, cents: 1001 });
+    expect(centsFrom("10.004")).toEqual({ ok: true, cents: 1000 });
+    expect(centsFrom(1.005)).toEqual({ ok: true, cents: 101 });
   });
 
-  it("ausente e não numérico voltam null (não zero)", () => {
-    expect(toCents(null)).toBeNull();
-    expect(toCents(undefined)).toBeNull();
-    expect(toCents("")).toBeNull();
-    expect(toCents("abc")).toBeNull();
+  it("ausente volta null, não zero", () => {
+    expect(centsFrom(null)).toEqual({ ok: true, cents: null });
+    expect(centsFrom(undefined)).toEqual({ ok: true, cents: null });
+    expect(centsFrom("")).toEqual({ ok: true, cents: null });
   });
 
-  it("preserva o sinal (negativo volta negativo, para o chamador rejeitar)", () => {
-    expect(toCents("-1.00")).toBe(-100);
+  it("negativo é rejeitado (não convertido em silêncio)", () => {
+    expect(centsFrom("-1.00")).toEqual({ ok: false, reason: "negative" });
   });
 
-  it("overflow de centavos volta null (não trunca)", () => {
-    expect(toCents("99999999999999999")).toBeNull();
+  it("overflow de centavos é rejeitado (não trunca nem omite)", () => {
+    expect(centsFrom("99999999999999999")).toEqual({
+      ok: false,
+      reason: "overflow",
+    });
+  });
+
+  it("texto não numérico é rejeitado", () => {
+    expect(centsFrom("abc")).toEqual({ ok: false, reason: "invalid" });
   });
 });
 
@@ -40,19 +46,38 @@ describe("convertInvestmentMoney", () => {
         amountOriginal: 1000,
         currencyCode: "BRL",
       }),
-    ).toEqual({ balanceCents: 135939, amountOriginalCents: 100000 });
+    ).toEqual({
+      balanceCents: 135939,
+      amountOriginalCents: 100000,
+      rejected: false,
+    });
   });
 
   it("moeda ausente é assumida BRL", () => {
     expect(convertInvestmentMoney({ balance: 100 })).toEqual({
       balanceCents: 10000,
       amountOriginalCents: null,
+      rejected: false,
     });
   });
 
   it("moeda não-BRL fica com os valores nulos", () => {
     expect(
       convertInvestmentMoney({ balance: 100, currencyCode: "USD" }),
-    ).toEqual({ balanceCents: null, amountOriginalCents: null });
+    ).toEqual({
+      balanceCents: null,
+      amountOriginalCents: null,
+      rejected: false,
+    });
+  });
+
+  it("marca rejeição quando um valor presente não converte", () => {
+    expect(
+      convertInvestmentMoney({ balance: "-1.00", amountOriginal: 100 }),
+    ).toEqual({
+      balanceCents: null,
+      amountOriginalCents: 10000,
+      rejected: true,
+    });
   });
 });

@@ -3,7 +3,6 @@ import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
 import { convertInvestmentMoney } from "./money";
 import {
-  findConnectionByItemId,
   saveAcquisition,
   type ConnectionRow,
   type InvestmentValues,
@@ -106,6 +105,23 @@ function resourceString(
   return null;
 }
 
+/**
+ * Identificador textual: aceita texto ou número (a API da Pluggy devolve
+ * `connector.id` numérico) e normaliza para texto.
+ */
+function resourceIdentifier(
+  resource: PluggyResource,
+  ...keys: string[]
+): string | null {
+  for (const key of keys) {
+    const value = resource[key];
+    if (typeof value === "string" && value.trim()) return value;
+    if (typeof value === "number" && Number.isFinite(value))
+      return String(value);
+  }
+  return null;
+}
+
 function resourceNumber(
   resource: PluggyResource,
   ...keys: string[]
@@ -180,13 +196,11 @@ function normalizeInvestment(
   const sourceInvestmentId = resourceString(resource, "id");
   if (!sourceInvestmentId) return null;
   const money = convertInvestmentMoney(resource);
-  if (money.balanceCents !== null && money.balanceCents < 0) return null;
-  if (money.amountOriginalCents !== null && money.amountOriginalCents < 0) {
-    return null;
-  }
+  if (money.rejected) return null;
   return {
     sourceInvestmentId,
     code: resourceString(resource, "code"),
+    isin: resourceString(resource, "isin"),
     name: resourceString(resource, "name") ?? "",
     type: resourceString(resource, "type"),
     subtype: resourceString(resource, "subtype"),
@@ -252,22 +266,18 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   // 4. `acquired` só quando a coleta foi confirmada e nada foi rejeitado.
   const acquired = collected && rejected === 0;
 
-  // 5. `imported` é o último conjunto válido: fica `true` na aquisição completa
-  //    e nunca volta a `false` numa tentativa parcial, pendente ou malsucedida.
-  const existing = await findConnectionByItemId(db, itemId);
-  const imported = acquired ? true : (existing?.imported ?? false);
-
-  // 6. Persistência atômica: a conexão e, se completa, a substituição dos itens.
+  // 5. Persistência atômica: a conexão e, se completa, a substituição dos itens.
+  //    `imported` nunca volta a `false`: o upsert faz OR com o valor gravado.
   const result = await saveAcquisition(db, {
     userId,
     itemId,
     connection: {
       environment,
-      connectorId: resourceString(connector, "id"),
+      connectorId: resourceIdentifier(connector, "id"),
       connectorName: resourceString(connector, "name"),
       status,
       executionStatus,
-      imported,
+      imported: acquired,
       consentExpiresAt: resourceDate(item, "consentExpiresAt"),
     },
     replaceInvestments: acquired,
@@ -276,7 +286,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   return {
     connection: result.connection,
-    imported,
+    imported: result.connection.imported,
     acquired,
     investments: result.investments,
     rejected,

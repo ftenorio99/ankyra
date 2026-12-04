@@ -6,20 +6,27 @@
  * sem passar por ponto flutuante, para `1.005` virar `101` e não `100`.
  */
 
+/** Resultado da conversão de um campo monetário. */
+export type CentsResult =
+  | { ok: true; cents: number | null } // `null` = campo ausente
+  | { ok: false; reason: "negative" | "overflow" | "invalid" };
+
 /**
  * Converte um valor monetário (número ou texto decimal) em centavos inteiros.
- * Devolve `null` para ausente ou não numérico (inclui notação científica), que
- * o chamador trata como "não convertido". Preserva o sinal: um valor negativo
- * volta negativo, e cabe ao chamador rejeitá-lo.
+ * Ausente (nulo/vazio) é `ok` com `cents: null`; valor negativo, overflow de
+ * centavos ou texto não numérico é `ok: false` para o chamador rejeitar e
+ * contar — nunca omitir em silêncio.
  */
-export function toCents(value: unknown): number | null {
-  if (value === null || value === undefined) return null;
+export function centsFrom(value: unknown): CentsResult {
+  if (value === null || value === undefined) return { ok: true, cents: null };
   const text =
     typeof value === "number" ? value.toString() : String(value).trim();
-  if (text === "" || text === "-" || text === "." || text === "-.") return null;
+  if (text === "" || text === "-" || text === "." || text === "-.") {
+    return { ok: true, cents: null };
+  }
   const negative = text.startsWith("-");
   const body = negative ? text.slice(1) : text;
-  if (!/^\d+(\.\d+)?$/.test(body)) return null; // só decimais simples
+  if (!/^\d+(\.\d+)?$/.test(body)) return { ok: false, reason: "invalid" };
   const [intPart = "0", fracPartRaw = ""] = body.split(".");
   // Três casas bastam: a terceira decide o arredondamento do centavo.
   const frac = fracPartRaw.padEnd(3, "0");
@@ -28,14 +35,17 @@ export function toCents(value: unknown): number | null {
   let cents = Number(intPart) * 100 + head;
   if (third >= 0x35 /* '5' */) cents += 1; // metade ou mais: para longe de zero
   const result = negative ? -cents : cents;
-  if (!Number.isSafeInteger(result)) return null; // overflow de centavos
-  return result;
+  if (negative) return { ok: false, reason: "negative" };
+  if (!Number.isSafeInteger(result)) return { ok: false, reason: "overflow" };
+  return { ok: true, cents: result };
 }
 
 /** `balance_cents` e `amount_original_cents` convertidos de um recurso Pluggy. */
 export type ConvertedMoney = {
   balanceCents: number | null;
   amountOriginalCents: number | null;
+  /** Algum valor presente não pôde ser convertido (negativo, overflow, inválido). */
+  rejected: boolean;
 };
 
 const BRL = "BRL";
@@ -55,10 +65,13 @@ export function convertInvestmentMoney(resource: {
       ? resource.currencyCode.trim().toUpperCase()
       : "";
   if (currency !== "" && currency !== BRL) {
-    return { balanceCents: null, amountOriginalCents: null };
+    return { balanceCents: null, amountOriginalCents: null, rejected: false };
   }
+  const balance = centsFrom(resource.balance);
+  const amount = centsFrom(resource.amountOriginal);
   return {
-    balanceCents: toCents(resource.balance),
-    amountOriginalCents: toCents(resource.amountOriginal),
+    balanceCents: balance.ok ? balance.cents : null,
+    amountOriginalCents: amount.ok ? amount.cents : null,
+    rejected: !balance.ok || !amount.ok,
   };
 }

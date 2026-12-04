@@ -78,6 +78,13 @@
       "when": 1796388268352,
       "tag": "0010_open_finance",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796393291507,
+      "tag": "0011_wakeful_triton",
+      "breakpoints": true
     }
   ]
 }

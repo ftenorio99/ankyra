@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { connections, investments } from "../../db/schema";
 
@@ -30,6 +30,7 @@ export type ConnectionValues = {
 export type InvestmentValues = {
   sourceInvestmentId: string;
   code: string | null;
+  isin: string | null;
   name: string;
   type: string | null;
   subtype: string | null;
@@ -83,7 +84,15 @@ function upsertConnection(
   return db
     .insert(connections)
     .values(row)
-    .onConflictDoUpdate({ target: connections.itemId, set: row })
+    .onConflictDoUpdate({
+      target: connections.itemId,
+      // `imported` representa a existência do último conjunto válido: uma
+      // tentativa parcial concorrente não pode apagá-lo.
+      set: {
+        ...row,
+        imported: sql`${connections.imported} OR excluded.imported`,
+      },
+    })
     .returning(connectionColumns)
     .then((rows) => toConnection(rows[0]!));
 }
@@ -135,6 +144,7 @@ export async function saveAcquisition(
             userId: input.userId,
             sourceInvestmentId: item.sourceInvestmentId,
             code: item.code,
+            isin: item.isin,
             name: item.name,
             type: item.type,
             subtype: item.subtype,

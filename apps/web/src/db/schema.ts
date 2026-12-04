@@ -388,6 +388,7 @@ export const investments = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     sourceInvestmentId: text("source_investment_id").notNull(),
     code: text("code"),
+    isin: text("isin"),
     name: text("name").notNull(),
     type: text("type"),
     subtype: text("subtype"),
