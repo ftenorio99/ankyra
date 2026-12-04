@@ -651,8 +651,8 @@ Arquivos: em `apps/web/src/app/(app)/`, `why-lessons.ts` e `why-link.tsx`; no e2
 | conector (instituição) | `connector` (`connectorId`, `connectorName`, `connector.isSandbox`) |
 | ambiente (sandbox/produção) | `environment` |
 | importado (último conjunto válido) | `imported` |
-| adquirido (resultado da tentativa atual) | `acquired` |
-| rejeitados (registros inválidos) | `rejected` |
+| adquirido (tentativa atual, persistido) | `lastAcquired` (`acquired` na resposta do POST) |
+| rejeitados (registros inválidos, persistido) | `lastRejected` (`rejected` na resposta do POST) |
 | status / status de execução | `status` / `executionStatus` |
 | expiração do consentimento | `consentExpiresAt` |
 | conversão para centavos | `toCents` (`convertInvestmentMoney`) |
