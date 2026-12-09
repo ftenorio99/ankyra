@@ -362,6 +362,7 @@ export const connections = pgTable(
     // ao reload e distinguir o último conjunto válido da tentativa atual.
     lastAcquired: boolean("last_acquired").notNull().default(false),
     lastRejected: integer("last_rejected").notNull().default(0),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     consentExpiresAt: timestamp("consent_expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -432,6 +433,32 @@ export const investments = pgTable(
     check(
       "investments_mapped_has_class",
       sql`${table.mappingStatus} <> 'mapped' OR ${table.assetClass} IS NOT NULL`,
+    ),
+  ],
+);
+
+// Eventos de webhook do Open Finance (SPEC-85): deduplicação persistente por
+// `event_id` com *fencing* por `claim_token` e recuperação de *claims* expirados.
+export const openFinanceWebhookEvents = pgTable(
+  "open_finance_webhook_events",
+  {
+    eventId: uuid("event_id").primaryKey(),
+    event: text("event").notNull(),
+    itemId: uuid("item_id").notNull(),
+    status: text("status").notNull(),
+    claimToken: uuid("claim_token").notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "open_finance_webhook_events_status_values",
+      sql`${table.status} IN ('processing', 'processed')`,
     ),
   ],
 );

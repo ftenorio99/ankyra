@@ -47,3 +47,11 @@ export function readPluggyEnvironment(
     ? "production"
     : "sandbox";
 }
+
+/** Segredo HMAC-SHA256 para validar webhooks da Pluggy (`X-Pluggy-Signature`). */
+export function readPluggyWebhookSecret(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const secret = env.PLUGGY_WEBHOOK_SECRET?.trim();
+  return secret ? secret : null;
+}

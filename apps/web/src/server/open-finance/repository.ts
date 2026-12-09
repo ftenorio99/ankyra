@@ -5,7 +5,12 @@ import type {
 } from "@ankyra/core";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
-import { connections, investments, positions } from "../../db/schema";
+import {
+  connections,
+  investments,
+  openFinanceWebhookEvents,
+  positions,
+} from "../../db/schema";
 
 /** Conexão gravada, como o repositório a devolve. */
 export type ConnectionRow = {
@@ -19,6 +24,7 @@ export type ConnectionRow = {
   imported: boolean;
   lastAcquired: boolean;
   lastRejected: number;
+  lastSyncedAt: Date | null;
   consentExpiresAt: Date | null;
 };
 
@@ -32,6 +38,7 @@ export type ConnectionValues = {
   imported: boolean;
   lastAcquired: boolean;
   lastRejected: number;
+  lastSyncedAt?: Date | null;
   consentExpiresAt: Date | null;
 };
 
@@ -73,6 +80,7 @@ const connectionColumns = {
   imported: connections.imported,
   lastAcquired: connections.lastAcquired,
   lastRejected: connections.lastRejected,
+  lastSyncedAt: connections.lastSyncedAt,
   consentExpiresAt: connections.consentExpiresAt,
 };
 
@@ -92,6 +100,8 @@ function upsertConnection(
   itemId: string,
   values: ConnectionValues,
 ): Promise<ConnectionRow> {
+  const syncedAt =
+    values.lastAcquired && values.lastSyncedAt ? values.lastSyncedAt : null;
   const row = {
     userId,
     itemId,
@@ -103,6 +113,7 @@ function upsertConnection(
     imported: values.imported,
     lastAcquired: values.lastAcquired,
     lastRejected: values.lastRejected,
+    lastSyncedAt: syncedAt,
     consentExpiresAt: values.consentExpiresAt,
     updatedAt: new Date(),
   };
@@ -120,6 +131,7 @@ function upsertConnection(
         executionStatus: values.executionStatus,
         lastAcquired: values.lastAcquired,
         lastRejected: values.lastRejected,
+        lastSyncedAt: sql`CASE WHEN excluded.last_acquired AND excluded.last_synced_at IS NOT NULL THEN excluded.last_synced_at ELSE ${connections.lastSyncedAt} END`,
         consentExpiresAt: values.consentExpiresAt,
         updatedAt: new Date(),
         // `imported` representa a existência do último conjunto válido: uma
@@ -349,11 +361,10 @@ async function replaceConnectionInvestments(
 }
 
 /**
- * Persiste uma aquisição numa transação: a conexão (upsert por `itemId`) e,
- * quando `replaceInvestments`, a substituição dos investimentos da conexão,
- * preservando classificações manuais e sincronizando posições confirmadas.
- * Sem substituição (aquisição incompleta), o conjunto anterior permanece.
- * Devolve a conexão e a contagem final de investimentos.
+ * Persiste uma aquisição numa transação serializada por `itemId` (`pg_advisory_xact_lock`
+ * + `FOR UPDATE`), garantindo monotonicidade temporal mesmo na primeira aquisição
+ * concorrente: snapshots antigos ou sem timestamp após gravação válida são
+ * descartados (`stale`), e timestamps idênticos já importados retornam `unchanged`.
  */
 export async function saveAcquisition(
   db: Database,
@@ -363,24 +374,142 @@ export async function saveAcquisition(
     connection: ConnectionValues;
     replaceInvestments: boolean;
     investments: InvestmentValues[];
+    itemUpdatedAt?: Date | null;
   },
-): Promise<{ connection: ConnectionRow; investments: number }> {
+): Promise<{
+  connection: ConnectionRow;
+  investments: number;
+  unchanged: boolean;
+  stale: boolean;
+}> {
   return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`open_finance:${input.itemId}`}, 0))`,
+    );
+    const [existing] = await tx
+      .select({ userId: connections.userId, ...connectionColumns })
+      .from(connections)
+      .where(eq(connections.itemId, input.itemId))
+      .for("update");
+
+    if (
+      existing &&
+      (existing.userId !== input.userId ||
+        existing.environment !== input.connection.environment)
+    ) {
+      throw new ConnectionConflictError();
+    }
+
+    if (input.replaceInvestments) {
+      const incomingSyncedAt = input.connection.lastSyncedAt ?? null;
+      if (incomingSyncedAt === null) {
+        if (existing && (existing.imported || existing.lastSyncedAt !== null)) {
+          return {
+            connection: toConnection(existing),
+            investments: await countInvestments(tx, existing.id),
+            unchanged: false,
+            stale: true,
+          };
+        }
+        const connection = await upsertConnection(
+          tx,
+          input.userId,
+          input.itemId,
+          input.connection,
+        );
+        const total = await replaceConnectionInvestments(
+          tx,
+          input.userId,
+          connection.id,
+          input.investments,
+        );
+        return {
+          connection,
+          investments: total,
+          unchanged: false,
+          stale: false,
+        };
+      }
+
+      if (
+        existing?.lastSyncedAt &&
+        incomingSyncedAt.getTime() < existing.lastSyncedAt.getTime()
+      ) {
+        return {
+          connection: toConnection(existing),
+          investments: await countInvestments(tx, existing.id),
+          unchanged: false,
+          stale: true,
+        };
+      }
+
+      if (
+        existing?.lastSyncedAt &&
+        incomingSyncedAt.getTime() === existing.lastSyncedAt.getTime() &&
+        existing.imported
+      ) {
+        const connection = await upsertConnection(
+          tx,
+          input.userId,
+          input.itemId,
+          {
+            ...input.connection,
+            lastSyncedAt: existing.lastSyncedAt,
+          },
+        );
+        return {
+          connection,
+          investments: await countInvestments(tx, connection.id),
+          unchanged: true,
+          stale: false,
+        };
+      }
+
+      const connection = await upsertConnection(
+        tx,
+        input.userId,
+        input.itemId,
+        input.connection,
+      );
+      const total = await replaceConnectionInvestments(
+        tx,
+        input.userId,
+        connection.id,
+        input.investments,
+      );
+      return {
+        connection,
+        investments: total,
+        unchanged: false,
+        stale: false,
+      };
+    }
+
+    if (
+      existing?.lastSyncedAt &&
+      input.itemUpdatedAt &&
+      input.itemUpdatedAt.getTime() < existing.lastSyncedAt.getTime()
+    ) {
+      return {
+        connection: toConnection(existing),
+        investments: await countInvestments(tx, existing.id),
+        unchanged: false,
+        stale: true,
+      };
+    }
+
     const connection = await upsertConnection(
       tx,
       input.userId,
       input.itemId,
       input.connection,
     );
-    const count = input.replaceInvestments
-      ? await replaceConnectionInvestments(
-          tx,
-          input.userId,
-          connection.id,
-          input.investments,
-        )
-      : await countInvestments(tx, connection.id);
-    return { connection, investments: count };
+    return {
+      connection,
+      investments: await countInvestments(tx, connection.id),
+      unchanged: false,
+      stale: false,
+    };
   });
 }
 
@@ -394,6 +523,53 @@ export async function listConnections(
     .from(connections)
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
+}
+
+/** Lista conexões do ambiente configurado para sincronização periódica. */
+export async function listConnectionsByEnvironment(
+  db: Database,
+  environment: string,
+): Promise<
+  Array<{ id: string; userId: string; itemId: string; environment: string }>
+> {
+  return db
+    .select({
+      id: connections.id,
+      userId: connections.userId,
+      itemId: connections.itemId,
+      environment: connections.environment,
+    })
+    .from(connections)
+    .where(eq(connections.environment, environment))
+    .orderBy(asc(connections.id));
+}
+
+/** Busca uma conexão por `itemId` e ambiente para despacho de webhook. */
+export async function findConnectionByItemAndEnvironment(
+  db: Database,
+  itemId: string,
+  environment: string,
+): Promise<{
+  id: string;
+  userId: string;
+  itemId: string;
+  environment: string;
+} | null> {
+  const [row] = await db
+    .select({
+      id: connections.id,
+      userId: connections.userId,
+      itemId: connections.itemId,
+      environment: connections.environment,
+    })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.itemId, itemId),
+        eq(connections.environment, environment),
+      ),
+    );
+  return row ?? null;
 }
 
 /**
@@ -410,7 +586,100 @@ export async function recordFailedAcquisition(
     connection: ConnectionValues;
   },
 ): Promise<ConnectionRow> {
-  return upsertConnection(db, input.userId, input.itemId, input.connection);
+  return db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`open_finance:${input.itemId}`}, 0))`,
+    );
+    return upsertConnection(tx, input.userId, input.itemId, input.connection);
+  });
+}
+
+const DEFAULT_WEBHOOK_LEASE_SECONDS = 300;
+
+/**
+ * Tenta reivindicar atomicamente o processamento de `eventId` com `claimToken`.
+ * Permite *reclaim* apenas quando `status = 'processing'` e `claimed_at` expirou
+ * (`>= leaseSeconds`). Retorna `false` quando outro executor detém o *claim* ou
+ * o evento já foi `'processed'`.
+ */
+export async function claimWebhookEvent(
+  db: Database,
+  input: {
+    eventId: string;
+    event: string;
+    itemId: string;
+    claimToken: string;
+    now: Date;
+    leaseSeconds?: number;
+  },
+): Promise<boolean> {
+  const leaseSeconds = input.leaseSeconds ?? DEFAULT_WEBHOOK_LEASE_SECONDS;
+  const expiredBefore = new Date(input.now.getTime() - leaseSeconds * 1000);
+  const rows = await db
+    .insert(openFinanceWebhookEvents)
+    .values({
+      eventId: input.eventId,
+      event: input.event,
+      itemId: input.itemId,
+      status: "processing",
+      claimToken: input.claimToken,
+      claimedAt: input.now,
+      receivedAt: input.now,
+    })
+    .onConflictDoUpdate({
+      target: openFinanceWebhookEvents.eventId,
+      set: {
+        claimToken: input.claimToken,
+        claimedAt: input.now,
+      },
+      setWhere: sql`${openFinanceWebhookEvents.status} = 'processing' AND ${openFinanceWebhookEvents.claimedAt} <= ${expiredBefore}`,
+    })
+    .returning({ eventId: openFinanceWebhookEvents.eventId });
+  return rows.length > 0;
+}
+
+/**
+ * Conclui um evento de webhook somente se o chamador ainda detiver o `claimToken`
+ * em `status = 'processing'` (*fencing*).
+ */
+export async function completeWebhookEvent(
+  db: Database,
+  input: { eventId: string; claimToken: string; now: Date },
+): Promise<boolean> {
+  const rows = await db
+    .update(openFinanceWebhookEvents)
+    .set({ status: "processed", processedAt: input.now })
+    .where(
+      and(
+        eq(openFinanceWebhookEvents.eventId, input.eventId),
+        eq(openFinanceWebhookEvents.status, "processing"),
+        eq(openFinanceWebhookEvents.claimToken, input.claimToken),
+      ),
+    )
+    .returning({ eventId: openFinanceWebhookEvents.eventId });
+  return rows.length > 0;
+}
+
+/**
+ * Libera o *claim* de um evento em falha transitória somente se o chamador ainda
+ * detiver o `claimToken` em `status = 'processing'`, permitindo retentativa sem
+ * interferir em outro executor.
+ */
+export async function releaseWebhookEvent(
+  db: Database,
+  input: { eventId: string; claimToken: string },
+): Promise<boolean> {
+  const rows = await db
+    .delete(openFinanceWebhookEvents)
+    .where(
+      and(
+        eq(openFinanceWebhookEvents.eventId, input.eventId),
+        eq(openFinanceWebhookEvents.status, "processing"),
+        eq(openFinanceWebhookEvents.claimToken, input.claimToken),
+      ),
+    )
+    .returning({ eventId: openFinanceWebhookEvents.eventId });
+  return rows.length > 0;
 }
 
 /** Investimento sincronizado com dados da conexão para revisão de mapeamento. */

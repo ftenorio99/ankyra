@@ -39,7 +39,7 @@ export class EnvironmentIncompatibleError extends Error {
 }
 
 export class AcquisitionFailedError extends Error {
-  constructor() {
+  constructor(readonly status?: number) {
     super("falha ao adquirir os investimentos");
     this.name = "AcquisitionFailedError";
   }
@@ -80,7 +80,11 @@ export async function validateItemForToken(
     ) {
       throw new ItemNotFoundError();
     }
-    throw new AcquisitionFailedError();
+    const status =
+      error instanceof Error && error.name === "PluggyApiError"
+        ? (error as { status?: number }).status
+        : undefined;
+    throw new AcquisitionFailedError(status);
   }
   if (resourceString(item, "clientUserId") !== userId) {
     throw new ItemNotAuthorizedError();
@@ -106,6 +110,9 @@ export type SyncResult = {
   connection: ConnectionRow;
   imported: boolean;
   acquired: boolean;
+  unchanged: boolean;
+  stale: boolean;
+  syncedAt: Date | null;
   investments: number;
   rejected: number;
 };
@@ -221,6 +228,23 @@ async function fetchAllInvestments(
   return results;
 }
 
+/**
+ * Frescor efetivo dos investimentos na origem (`statusDetail.investments.lastUpdatedAt`,
+ * com *fallback* para `item.lastUpdatedAt` somente quando comprovada a coleta
+ * válida). Nunca fabrica `now()`.
+ */
+function resolveProviderSyncedAt(
+  item: PluggyResource,
+  statusDetail: PluggyResource,
+  collected: boolean,
+): Date | null {
+  if (!collected) return null;
+  const investmentsDetail = nestedResource(statusDetail, "investments");
+  return (
+    resourceDate(investmentsDetail, "lastUpdatedAt") ??
+    resourceDate(item, "lastUpdatedAt")
+  );
+}
 /** Diz se o produto investimentos foi coletado (aquisição completa). */
 function investmentsCollected(
   status: string | null,
@@ -279,7 +303,11 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     ) {
       throw new ItemNotFoundError();
     }
-    throw new AcquisitionFailedError();
+    const status =
+      error instanceof Error && error.name === "PluggyApiError"
+        ? (error as { status?: number }).status
+        : undefined;
+    throw new AcquisitionFailedError(status);
   }
   if (resourceString(item, "clientUserId") !== userId) {
     throw new ItemNotAuthorizedError();
@@ -313,7 +341,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     let resources: PluggyResource[];
     try {
       resources = await fetchAllInvestments(client, itemId);
-    } catch {
+    } catch (error) {
       // Falha na busca: registra a tentativa como não adquirida, preservando o
       // conjunto anterior, antes de propagar o erro — o estado não desaparece
       // após reload.
@@ -329,7 +357,11 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
       }).catch(() => {
         // Banco indisponível: nada a registrar (limitação documentada).
       });
-      throw new AcquisitionFailedError();
+      const errStatus =
+        error instanceof Error && error.name === "PluggyApiError"
+          ? (error as { status?: number }).status
+          : undefined;
+      throw new AcquisitionFailedError(errStatus);
     }
     for (const resource of resources) {
       const value = normalizeInvestment(resource, now());
@@ -340,10 +372,21 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   // 4. `acquired` só quando a coleta foi confirmada e nada foi rejeitado.
   const acquired = collected && rejected === 0;
+  const providerSyncedAt = resolveProviderSyncedAt(
+    item,
+    statusDetail,
+    acquired,
+  );
+  const itemUpdatedAt = resourceDate(item, "lastUpdatedAt");
 
-  // 5. Persistência atômica: a conexão e, se completa, a substituição dos itens.
-  //    `imported` nunca volta a `false`: o upsert faz OR com o valor gravado.
-  let result: { connection: ConnectionRow; investments: number };
+  // 5. Persistência atômica com monotonicidade: nunca fabrica `now()`.
+  const syncedAt = acquired ? providerSyncedAt : null;
+  let result: {
+    connection: ConnectionRow;
+    investments: number;
+    unchanged: boolean;
+    stale: boolean;
+  };
   try {
     result = await saveAcquisition(db, {
       userId,
@@ -353,9 +396,11 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
         imported: acquired,
         lastAcquired: acquired,
         lastRejected: rejected,
+        lastSyncedAt: syncedAt,
       },
       replaceInvestments: acquired,
       investments: normalized,
+      itemUpdatedAt,
     });
   } catch (error) {
     // Conflito de identidade/ambiente não é tentativa malsucedida: propaga.
@@ -381,7 +426,10 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   return {
     connection: result.connection,
     imported: result.connection.imported,
-    acquired,
+    acquired: acquired && !result.stale,
+    unchanged: result.unchanged,
+    stale: result.stale,
+    syncedAt: result.stale ? null : providerSyncedAt,
     investments: result.investments,
     rejected,
   };

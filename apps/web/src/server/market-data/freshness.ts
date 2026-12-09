@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { MarketDataError, OlindaError, SgsError } from "@ankyra/market-data";
 import type { Database } from "../../db/client";
 import { sourceFreshness } from "../../db/schema";
@@ -11,6 +12,7 @@ export const DATA_SOURCES = [
   "anbima",
   "yahoo",
   "ipca",
+  "open_finance",
 ] as const;
 
 export type DataSource = (typeof DATA_SOURCES)[number];
@@ -24,21 +26,58 @@ export type FreshnessRow = {
   error: string | null;
 };
 
-/** Sucesso: grava o sucesso, a tentativa e até quando a série cobre, e limpa o erro. */
+/** Sucesso: grava o sucesso (monotônico), a tentativa, até quando a série cobre e o erro opcional. */
 export async function recordSuccess(
   db: Database,
-  input: { source: DataSource; at: Date; coversUntil: string | null },
+  input: {
+    source: DataSource;
+    at: Date;
+    coversUntil: string | null;
+    lastAttemptAt?: Date;
+    error?: string | null;
+  },
 ): Promise<void> {
-  const values = {
-    lastSuccessAt: input.at,
-    lastAttemptAt: input.at,
-    coversUntil: input.coversUntil,
-    error: null,
-  };
+  const attemptAt = input.lastAttemptAt ?? input.at;
+  const error = input.error ?? null;
   await db
     .insert(sourceFreshness)
-    .values({ source: input.source, ...values })
-    .onConflictDoUpdate({ target: sourceFreshness.source, set: values });
+    .values({
+      source: input.source,
+      lastSuccessAt: input.at,
+      lastAttemptAt: attemptAt,
+      coversUntil: input.coversUntil,
+      error,
+    })
+    .onConflictDoUpdate({
+      target: sourceFreshness.source,
+      set: {
+        lastSuccessAt: sql`CASE WHEN ${sourceFreshness.lastSuccessAt} IS NULL THEN excluded.last_success_at ELSE GREATEST(${sourceFreshness.lastSuccessAt}, excluded.last_success_at) END`,
+        lastAttemptAt: attemptAt,
+        coversUntil: input.coversUntil,
+        error,
+      },
+    });
+}
+
+/** Tentativa sem nova aquisição: grava `lastAttemptAt`, preserva `lastSuccessAt` e opcionalmente limpa `error`. */
+export async function recordAttempt(
+  db: Database,
+  input: { source: DataSource; at: Date; clearError?: boolean },
+): Promise<void> {
+  await db
+    .insert(sourceFreshness)
+    .values({
+      source: input.source,
+      lastAttemptAt: input.at,
+      error: null,
+    })
+    .onConflictDoUpdate({
+      target: sourceFreshness.source,
+      set: {
+        lastAttemptAt: input.at,
+        ...(input.clearError ? { error: null } : {}),
+      },
+    });
 }
 
 /** Falha: grava só a tentativa e o erro; o último sucesso e `covers_until` ficam como estavam. */

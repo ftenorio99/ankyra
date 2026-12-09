@@ -2,8 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { PrimaryButton, SecondaryButton, Section } from "../../../components";
+import { formatInstantDate } from "../../../lib/format";
 import type { ConnectionDto } from "../../../server/contracts/open-finance";
 import { ConnectWidget } from "./connect-widget";
+
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** RN-14: sincronização é desatualizada quando passa de 7 dias (limite inclusivo). */
+export function isSyncStale(
+  lastSyncedAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!lastSyncedAt) return false;
+  const syncedMs = new Date(lastSyncedAt).getTime();
+  if (Number.isNaN(syncedMs)) return false;
+  return now.getTime() - syncedMs > SEVEN_DAYS_MS;
+}
 
 /**
  * Fluxo mínimo de conexão de instituição (Open Finance), na Carteira. Lista as
@@ -254,24 +268,33 @@ export function ConnectInstitution({
         <ul>
           {connections.map((connection) => (
             <li key={connection.id}>
-              {connection.connectorName ?? "Instituição"} ·{" "}
-              {connectionLabel(connection)}
-              {" — "}
-              {connection.status === "LOGIN_ERROR" ? (
-                <SecondaryButton
-                  type="button"
-                  onClick={() => requestToken(connection.itemId)}
-                >
-                  Reconectar
-                </SecondaryButton>
-              ) : (
-                <SecondaryButton
-                  type="button"
-                  onClick={() => resync(connection.itemId)}
-                >
-                  Sincronizar novamente
-                </SecondaryButton>
-              )}
+              <div>
+                {connection.connectorName ?? "Instituição"} ·{" "}
+                {connectionLabel(connection)}
+                {" — "}
+                {connection.status === "LOGIN_ERROR" ? (
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => requestToken(connection.itemId)}
+                  >
+                    Reconectar
+                  </SecondaryButton>
+                ) : (
+                  <SecondaryButton
+                    type="button"
+                    onClick={() => resync(connection.itemId)}
+                  >
+                    Sincronizar novamente
+                  </SecondaryButton>
+                )}
+              </div>
+              <p>
+                {connection.lastSyncedAt
+                  ? `Última sincronização: ${formatInstantDate(connection.lastSyncedAt)}.`
+                  : "Ainda não sincronizada."}
+                {isSyncStale(connection.lastSyncedAt) &&
+                  " Sincronização desatualizada (há mais de 7 dias)."}
+              </p>
             </li>
           ))}
         </ul>

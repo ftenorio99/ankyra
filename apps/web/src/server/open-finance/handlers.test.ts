@@ -256,6 +256,7 @@ describe("conteúdo das respostas (CA19)", () => {
       "itemId",
       "lastAcquired",
       "lastRejected",
+      "lastSyncedAt",
       "status",
     ]);
   });
