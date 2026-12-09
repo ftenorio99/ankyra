@@ -238,4 +238,197 @@ describe("revisão de mapeamento no repositório (SPEC-84)", () => {
       }),
     ).toBeNull();
   });
+
+  it("serializa PATCH simultâneos no mesmo investimento sem duplicar positions", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: "item-map-1",
+      config: CONFIG,
+      db,
+      client: makeClient([
+        {
+          id: "inv-conc",
+          code: "COE-1",
+          name: "COE Autocall",
+          type: "COE",
+          subtype: null,
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+      ]),
+    });
+    const [item] = await listInvestmentsForReview(db, USER);
+
+    const [r1, r2] = await Promise.all([
+      updateInvestmentMapping(db, {
+        userId: USER,
+        investmentId: item!.id,
+        mappingStatus: "mapped",
+        assetClass: "CDI",
+      }),
+      updateInvestmentMapping(db, {
+        userId: USER,
+        investmentId: item!.id,
+        mappingStatus: "mapped",
+        assetClass: "IBOV",
+      }),
+    ]);
+
+    expect(r1).not.toBeNull();
+    expect(r2).not.toBeNull();
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(1);
+    const [finalInv] = await listInvestmentsForReview(db, USER);
+    expect(posRows[0]?.assetClass).toBe(finalInv?.assetClass);
+  });
+
+  it("serializa revisão manual concorrente com syncConnection sem perder mapeamento nem duplicar position", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: "item-map-1",
+      config: CONFIG,
+      db,
+      client: makeClient([
+        {
+          id: "inv-race",
+          code: "CDB-1",
+          name: "CDB Inter",
+          type: "FIXED_INCOME",
+          subtype: "CDB",
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+      ]),
+    });
+    const [item] = await listInvestmentsForReview(db, USER);
+
+    await Promise.all([
+      updateInvestmentMapping(db, {
+        userId: USER,
+        investmentId: item!.id,
+        mappingStatus: "mapped",
+        assetClass: "CDI",
+      }),
+      syncConnection({
+        userId: USER,
+        itemId: "item-map-1",
+        config: CONFIG,
+        db,
+        client: makeClient([
+          {
+            id: "inv-race",
+            code: "CDB-1",
+            name: "CDB Inter",
+            type: "FIXED_INCOME",
+            subtype: "CDB",
+            balance: 1500,
+            amountOriginal: 1500,
+            currencyCode: "BRL",
+          },
+        ]),
+      }),
+    ]);
+
+    // Garante que após uma nova sincronização o mapeamento manual segue preservado.
+    await syncConnection({
+      userId: USER,
+      itemId: "item-map-1",
+      config: CONFIG,
+      db,
+      client: makeClient([
+        {
+          id: "inv-race",
+          code: "CDB-1",
+          name: "CDB Inter",
+          type: "FIXED_INCOME",
+          subtype: "CDB",
+          balance: 1500,
+          amountOriginal: 1500,
+          currencyCode: "BRL",
+        },
+      ]),
+    });
+
+    const [finalInv] = await listInvestmentsForReview(db, USER);
+    expect(finalInv?.mappingStatus).toBe("mapped");
+    expect(finalInv?.mappingSource).toBe("manual");
+    expect(finalInv?.assetClass).toBe("CDI");
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(1);
+    expect(posRows[0]?.valueCents).toBe(150_000);
+    expect(posRows[0]?.assetClass).toBe("CDI");
+  });
+
+  it("ordena listInvestmentsForReview por grupo (pendentes/sugeridos antes de classificados) e nome", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: "item-map-1",
+      config: CONFIG,
+      db,
+      client: makeClient([
+        {
+          id: "inv-zeta",
+          code: "BOVA11",
+          name: "Zeta BOVA11",
+          type: "ETF",
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+        {
+          id: "inv-fora",
+          code: "B5P211",
+          name: "Ação Fora",
+          type: "ETF",
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+        {
+          id: "inv-beta",
+          code: "CDB-2",
+          name: "Beta CDB",
+          type: "FIXED_INCOME",
+          subtype: "CDB",
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+        {
+          id: "inv-alpha",
+          code: "COE-2",
+          name: "Alpha COE",
+          type: "COE",
+          balance: 1000,
+          amountOriginal: 1000,
+          currencyCode: "BRL",
+        },
+      ]),
+    });
+
+    const initial = await listInvestmentsForReview(db, USER);
+    const fora = initial.find((r) => r.name === "Ação Fora")!;
+    await updateInvestmentMapping(db, {
+      userId: USER,
+      investmentId: fora.id,
+      mappingStatus: "outside_strategy",
+      assetClass: null,
+    });
+
+    const ordered = await listInvestmentsForReview(db, USER);
+    expect(ordered.map((r) => r.name)).toEqual([
+      "Alpha COE",
+      "Beta CDB",
+      "Ação Fora",
+      "Zeta BOVA11",
+    ]);
+  });
 });

@@ -264,7 +264,9 @@ async function replaceConnectionInvestments(
       positionId: investments.positionId,
     })
     .from(investments)
-    .where(eq(investments.connectionId, connectionId));
+    .where(eq(investments.connectionId, connectionId))
+    .orderBy(asc(investments.id))
+    .for("update");
 
   const existingBySource = new Map(
     existingRows.map((row) => [row.sourceInvestmentId, row]),
@@ -454,12 +456,7 @@ const toReviewRow = (row: {
   [K in keyof typeof reviewColumns]: unknown;
 }): InvestmentReviewRow => row as unknown as InvestmentReviewRow;
 
-const statusPrioritySql = sql`CASE ${investments.mappingStatus}
-  WHEN 'suggested' THEN 0
-  WHEN 'pending' THEN 1
-  WHEN 'mapped' THEN 2
-  ELSE 3
-END`;
+const statusPrioritySql = sql`CASE WHEN ${investments.mappingStatus} IN ('suggested', 'pending') THEN 0 ELSE 1 END`;
 
 /** Lista investimentos do usuário ordenados com `suggested` e `pending` primeiro. */
 export async function listInvestmentsForReview(
@@ -531,7 +528,8 @@ export async function updateInvestmentMapping(
           eq(investments.id, input.investmentId),
           eq(investments.userId, input.userId),
         ),
-      );
+      )
+      .for("update");
     if (!existing) return null;
 
     const effective: EffectiveMapping = {

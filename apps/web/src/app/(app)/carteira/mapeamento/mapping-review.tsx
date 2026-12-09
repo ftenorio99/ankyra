@@ -62,12 +62,8 @@ function formatForeignAmount(
 function sortForReview(
   items: readonly InvestmentReviewDto[],
 ): InvestmentReviewDto[] {
-  const priority = (status: AggregatorMappingStatus): number => {
-    if (status === "suggested") return 0;
-    if (status === "pending") return 1;
-    if (status === "mapped") return 2;
-    return 3;
-  };
+  const priority = (status: AggregatorMappingStatus): number =>
+    status === "suggested" || status === "pending" ? 0 : 1;
   return [...items].sort((a, b) => {
     const diff = priority(a.mappingStatus) - priority(b.mappingStatus);
     if (diff !== 0) return diff;
