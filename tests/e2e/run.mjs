@@ -76,6 +76,11 @@ try {
     NODE_ENV: "production",
     // O widget da Pluggy vira um duplo controlado no e2e (SPEC-82, CA14).
     NEXT_PUBLIC_FAKE_CONNECT: "1",
+    PLUGGY_WEBHOOK_SECRET:
+      process.env.PLUGGY_WEBHOOK_SECRET ?? "whsec_e2e_test_secret_0123456789",
+    PLUGGY_CLIENT_ID: process.env.PLUGGY_CLIENT_ID ?? "e2e-client-id",
+    PLUGGY_CLIENT_SECRET:
+      process.env.PLUGGY_CLIENT_SECRET ?? "e2e-client-secret",
   };
   run("npm", ["run", "db:migrate", "-w", "@ankyra/web"], { cwd: root, env });
   run("npm", ["run", "build", "-w", "@ankyra/web"], { cwd: root, env });

@@ -23,7 +23,7 @@ export default defineConfig({
       // Fumaça, posições, carteira e Perfil.
       name: "smoke",
       testMatch:
-        /(smoke|positions|portfolio|perfil|open-finance|zz-mapping-review)\.spec\.ts$/,
+        /(smoke|positions|portfolio|perfil|open-finance|zz-mapping-review|zz-open-finance-sync)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {

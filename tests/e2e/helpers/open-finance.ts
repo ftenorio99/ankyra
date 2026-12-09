@@ -122,6 +122,19 @@ export async function clearOpenFinanceInvestments(
   });
 }
 
+/** Atualiza `last_synced_at` das conexões do usuário no banco de e2e. */
+export async function setConnectionLastSyncedAt(
+  email: string,
+  lastSyncedAt: Date | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET last_synced_at = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [lastSyncedAt, email],
+    );
+  });
+}
+
 /** Conta posições Open Finance do usuário no banco de e2e. */
 export async function countOpenFinancePositions(
   email: string,
