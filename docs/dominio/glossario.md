@@ -685,3 +685,15 @@ Arquivos: `packages/core/src/positions.ts`, `apps/web/src/db/schema.ts`, `apps/w
 | aguardando revisão / já classificados | `pendingItems` / `reviewedItems`                              |
 
 Arquivos: em `apps/web/src`, `server/contracts/open-finance.ts`, `server/open-finance/` (`repository.ts`, `mapping-handlers.ts`, `session-investments.ts`), `app/api/open-finance/investimentos/`, `app/(app)/carteira/` (`page.tsx`, `mapeamento/`); no e2e, `tests/e2e/zz-mapping-review.spec.ts` e `tests/e2e/telas/mapping-review.spec.ts`.
+
+### Open Finance: sincronização periódica, webhook e frescor (SPEC-85)
+
+| Português                              | Inglês                                                                         |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| última sincronização bem-sucedida      | `lastSyncedAt` (`connections.last_synced_at`)                                  |
+| fonte de frescor Open Finance          | `"open_finance"` (`DATA_SOURCES` em `source_freshness`)                        |
+| assinatura do webhook Pluggy           | `verifyPluggyWebhookSignature` (`X-Pluggy-Signature`, `PLUGGY_WEBHOOK_SECRET`) |
+| rotina periódica Open Finance          | `runOpenFinanceSyncJob` (`POST /api/jobs/open-finance`)                        |
+| sincronização desatualizada (> 7 dias) | `isSyncStale`                                                                  |
+
+Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0014_open_finance_freshness.sql`, `server/market-data/freshness.ts`, `server/open-finance/` (`config.ts`, `client.ts`, `repository.ts`, `connection.ts`, `handlers.ts`, `webhook.ts`, `sync-job.ts`), `app/api/jobs/open-finance/route.ts`, `app/api/open-finance/webhook/route.ts`, `proxy.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-sync.spec.ts` e `tests/e2e/telas/open-finance-freshness.spec.ts`.
