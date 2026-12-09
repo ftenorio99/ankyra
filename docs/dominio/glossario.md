@@ -111,24 +111,24 @@ As chaves de `benchmarks` (`CDI`, `LCI92`) não mudam.
 
 As URLs continuam em português (`/carteira`, `/plano`, `/sinais`, `/evolucao`, `/aprender`); os nomes no código são em inglês.
 
-| Português                             | Inglês no código                                                                         |
-| ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Hoje                                  | `TodayPage`                                                                              |
-| Carteira                              | `PortfolioPage`                                                                          |
-| Plano                                 | `PlanPage`                                                                               |
-| Sinais                                | `SignalsPage`                                                                            |
-| Evolução                              | `EvolutionPage`                                                                          |
-| Aprender                              | `LearnPage`                                                                              |
+| Português                             | Inglês no código                                                      |
+| ------------------------------------- | --------------------------------------------------------------------- |
+| Hoje                                  | `TodayPage`                                                           |
+| Carteira                              | `PortfolioPage`                                                       |
+| Plano                                 | `PlanPage`                                                            |
+| Sinais                                | `SignalsPage`                                                         |
+| Evolução                              | `EvolutionPage`                                                       |
+| Aprender                              | `LearnPage`                                                           |
 | Dados de exemplo                      | `example-data` (`EXAMPLE_BLOCKS`, `EXAMPLE_ORDERS`, `EXAMPLE_SIGNAL`) |
-| Competência                           | `competence` (`formatCompetence`)                                                        |
-| Aporte                                | `contribution`                                                                           |
-| Ordem                                 | `order`                                                                                  |
-| Desvio                                | `deviation`                                                                              |
-| Janela (36 meses)                     | `window`                                                                                 |
-| Lição                                 | `lesson`                                                                                 |
-| Bloco Âncora, Inflação, Brasil, Mundo | `anchor`, `inflation`, `brazil`, `world`                                                 |
-| Só aportar / Rebalancear tudo         | `contribution` / `rebalance`                                                             |
-| Dentro (sinal dos juros)              | `inside`                                                                                 |
+| Competência                           | `competence` (`formatCompetence`)                                     |
+| Aporte                                | `contribution`                                                        |
+| Ordem                                 | `order`                                                               |
+| Desvio                                | `deviation`                                                           |
+| Janela (36 meses)                     | `window`                                                              |
+| Lição                                 | `lesson`                                                              |
+| Bloco Âncora, Inflação, Brasil, Mundo | `anchor`, `inflation`, `brazil`, `world`                              |
+| Só aportar / Rebalancear tudo         | `contribution` / `rebalance`                                          |
+| Dentro (sinal dos juros)              | `inside`                                                              |
 
 ### Identificadores
 
@@ -587,32 +587,32 @@ Arquivos: `packages/market-data/src/bcb-monthly.ts`; em `apps/web/src`, `db/sche
 
 ### Lições e progresso de leitura (SPEC-78)
 
-| Português                       | Inglês                                                                                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| lição lida (tabela)             | `lesson_reads` / `lessonReads` no Drizzle; `LessonRead`                                          |
-| lição (do arquivo)              | `Lesson`; leitura: `listLessons`, `findLesson`, `parseLessonMarkdown`                            |
-| slug da lição                   | `slug` (`lesson_slug` no banco)                                                                  |
-| ordem, título, resumo, corpo    | `order`, `title`, `summary`, `body`                                                              |
-| progresso de leitura            | `computeProgress` (`readCount`, `total`)                                                         |
-| lições com a leitura (contrato) | `LessonDto`, `LessonsDto`; `buildLessonsOverview`                                                |
-| marcar como lida / desmarcar    | `markRead` / `unmarkRead`; corpo `lessonReadBodySchema`; botão `ReadToggle`                      |
-| corpo renderizado               | `LessonBody`                                                                                     |
-| telas                           | `LearnPage` (`/aprender`), `LessonPage` (`/aprender/<slug>`)                                     |
+| Português                       | Inglês                                                                      |
+| ------------------------------- | --------------------------------------------------------------------------- |
+| lição lida (tabela)             | `lesson_reads` / `lessonReads` no Drizzle; `LessonRead`                     |
+| lição (do arquivo)              | `Lesson`; leitura: `listLessons`, `findLesson`, `parseLessonMarkdown`       |
+| slug da lição                   | `slug` (`lesson_slug` no banco)                                             |
+| ordem, título, resumo, corpo    | `order`, `title`, `summary`, `body`                                         |
+| progresso de leitura            | `computeProgress` (`readCount`, `total`)                                    |
+| lições com a leitura (contrato) | `LessonDto`, `LessonsDto`; `buildLessonsOverview`                           |
+| marcar como lida / desmarcar    | `markRead` / `unmarkRead`; corpo `lessonReadBodySchema`; botão `ReadToggle` |
+| corpo renderizado               | `LessonBody`                                                                |
+| telas                           | `LearnPage` (`/aprender`), `LessonPage` (`/aprender/<slug>`)                |
 
 Arquivos: em `apps/web/src`, `server/lessons/`, `server/contracts/lessons.ts`, `app/api/aprender/`, `app/(app)/aprender/` e `proxy.ts`; a migração `apps/web/drizzle/0009_lesson_reads.sql`. No e2e, `tests/e2e/helpers/lesson-reads.ts` (`removeLessonReads`, `seedLessonReads`, `countLessonReads`) e `helpers/lessons.ts`.
 
 ### Quiz de revisão (SPEC-80)
 
-| Português | Inglês |
-|---|---|
-| quiz de revisão | `quiz` (`QuizPage`, `QuizRound`, `quiz-round.tsx`) |
-| pergunta | `question` (`QuizQuestion`) |
+| Português          | Inglês                                                                       |
+| ------------------ | ---------------------------------------------------------------------------- |
+| quiz de revisão    | `quiz` (`QuizPage`, `QuizRound`, `quiz-round.tsx`)                           |
+| pergunta           | `question` (`QuizQuestion`)                                                  |
 | banco de perguntas | `quiz bank` (`quiz.json`, `QuizBank`, `loadQuizBank`, `questionsForLessons`) |
-| rodada | `round` (`pickRound`) |
-| resposta certa | `answer` |
-| explicação | `explanation` |
-| acertos | `correctCount` |
-| nova rodada | `startNewRound` |
+| rodada             | `round` (`pickRound`)                                                        |
+| resposta certa     | `answer`                                                                     |
+| explicação         | `explanation`                                                                |
+| acertos            | `correctCount`                                                               |
+| nova rodada        | `startNewRound`                                                              |
 
 Arquivos: `content/aprender/quiz.json`; em `apps/web/src`, `server/quiz/bank.ts` e `app/(app)/aprender/quiz/`.
 
@@ -632,30 +632,44 @@ Arquivos: em `apps/web/src`, `server/glossary/` e `app/(app)/aprender/glossario/
 
 ### Links "por quê?" (SPEC-81)
 
-| Português | Inglês |
-|---|---|
-| link "por quê?" | `WhyLink` |
-| lição de cada tela | `WHY_LESSONS` |
-| tela de decisão | `WhyScreen` (`today`, `portfolio`, `plan`, `signals`, `evolution`) |
+| Português          | Inglês                                                             |
+| ------------------ | ------------------------------------------------------------------ |
+| link "por quê?"    | `WhyLink`                                                          |
+| lição de cada tela | `WHY_LESSONS`                                                      |
+| tela de decisão    | `WhyScreen` (`today`, `portfolio`, `plan`, `signals`, `evolution`) |
 
 Arquivos: em `apps/web/src/app/(app)/`, `why-lessons.ts` e `why-link.tsx`; no e2e, `tests/e2e/why-links.spec.ts` e `tests/e2e/telas/why-links.spec.ts`.
 
 ### Open Finance: conexão e investimentos (SPEC-82)
 
-| Português | Inglês |
-|---|---|
-| conexão (instituição conectada) | `connection` (`connections`, `ConnectionRow`) |
-| investimento (item sincronizado) | `investment` (`investments`) |
-| item (identificador na Pluggy) | `item` (`itemId`, `getItem`) |
-| token de conexão | `connectToken` (`createConnectToken`) |
-| conector (instituição) | `connector` (`connectorId`, `connectorName`, `connector.isSandbox`) |
-| ambiente (sandbox/produção) | `environment` |
-| importado (último conjunto válido) | `imported` |
-| adquirido (tentativa atual, persistido) | `lastAcquired` (`acquired` na resposta do POST) |
-| rejeitados (registros inválidos, persistido) | `lastRejected` (`rejected` na resposta do POST) |
-| status / status de execução | `status` / `executionStatus` |
-| expiração do consentimento | `consentExpiresAt` |
-| conversão para centavos | `toCents` (`convertInvestmentMoney`) |
-| sincronizar a conexão | `syncConnection` |
+| Português                                    | Inglês                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------- |
+| conexão (instituição conectada)              | `connection` (`connections`, `ConnectionRow`)                       |
+| investimento (item sincronizado)             | `investment` (`investments`)                                        |
+| item (identificador na Pluggy)               | `item` (`itemId`, `getItem`)                                        |
+| token de conexão                             | `connectToken` (`createConnectToken`)                               |
+| conector (instituição)                       | `connector` (`connectorId`, `connectorName`, `connector.isSandbox`) |
+| ambiente (sandbox/produção)                  | `environment`                                                       |
+| importado (último conjunto válido)           | `imported`                                                          |
+| adquirido (tentativa atual, persistido)      | `lastAcquired` (`acquired` na resposta do POST)                     |
+| rejeitados (registros inválidos, persistido) | `lastRejected` (`rejected` na resposta do POST)                     |
+| status / status de execução                  | `status` / `executionStatus`                                        |
+| expiração do consentimento                   | `consentExpiresAt`                                                  |
+| conversão para centavos                      | `toCents` (`convertInvestmentMoney`)                                |
+| sincronizar a conexão                        | `syncConnection`                                                    |
 
 Arquivos: em `apps/web/src`, `server/open-finance/` (`client.ts`, `config.ts`, `connection.ts`, `handlers.ts`, `money.ts`, `repository.ts`), `server/contracts/open-finance.ts`, `app/api/open-finance/`, `app/(app)/carteira/connect-institution.tsx` e `connect-widget.tsx`; a migração `apps/web/drizzle/0010_open_finance.sql`.
+
+### Open Finance: mapeamento automático (SPEC-83)
+
+| Português                               | Inglês                                                                                             |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| estado do mapeamento                    | `AggregatorMappingStatus` / `mappingStatus` (`mapped`, `suggested`, `pending`, `outside_strategy`) |
+| origem do mapeamento                    | `mappingSource` (`automatic`, `manual`)                                                            |
+| classe sugerida                         | `suggestedAssetClass`                                                                              |
+| entrada de classificação do agregador   | `AggregatorInvestmentInput`                                                                        |
+| resultado da classificação do agregador | `AggregatorClassification`                                                                         |
+| classificar investimento do agregador   | `classifyAggregatorInvestment`                                                                     |
+| posição vinculada ao investimento       | `positionId`                                                                                       |
+
+Arquivos: `packages/core/src/positions.ts`, `apps/web/src/db/schema.ts`, `apps/web/src/server/open-finance/connection.ts` e `repository.ts`, migração `apps/web/drizzle/0013_open_finance_mapping.sql`.
