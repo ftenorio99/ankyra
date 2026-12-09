@@ -19,6 +19,13 @@ vi.mock("../../../server/positions/session-positions", () => ({
 vi.mock("../../../server/open-finance/session-connections", () => ({
   loadSessionConnections: async () => [],
 }));
+const loadSessionInvestmentReviewSummary = vi.fn<
+  () => Promise<{ totalCount: number; pendingCount: number }>
+>(async () => ({ totalCount: 0, pendingCount: 0 }));
+vi.mock("../../../server/open-finance/session-investments", () => ({
+  loadSessionInvestmentReviewSummary: () =>
+    loadSessionInvestmentReviewSummary(),
+}));
 const readSelicSeries = vi.fn<() => Promise<SelicSeries>>();
 vi.mock("../../../server/market-data/selic-target", () => ({
   readSelicSeries: () => readSelicSeries(),
@@ -93,6 +100,10 @@ beforeEach(() => {
   setPositions([]);
   fakeRisk = null;
   readSelicSeries.mockResolvedValue(INSIDE_SERIES);
+  loadSessionInvestmentReviewSummary.mockResolvedValue({
+    totalCount: 0,
+    pendingCount: 0,
+  });
 });
 
 afterEach(() => {
@@ -462,5 +473,36 @@ describe("Carteira: link 'por quê?' (SPEC-81 CA6)", () => {
     const link = screen.getByRole("link", { name: /^Por quê\?/ });
     expect(link).toHaveAccessibleName("Por quê? A Carteira Âncora");
     expect(link).toHaveAttribute("href", "/aprender/06-a-carteira-ancora");
+  });
+});
+
+describe("Carteira: atalho de revisão de mapeamento (SPEC-84 CA5)", () => {
+  it("com pendências mostra o contador no link para /carteira/mapeamento", async () => {
+    loadSessionInvestmentReviewSummary.mockResolvedValue({
+      totalCount: 3,
+      pendingCount: 2,
+    });
+    render(await PortfolioPage());
+    const link = screen.getByRole("link", {
+      name: "Revisar mapeamento (2 pendentes)",
+    });
+    expect(link).toHaveAttribute("href", "/carteira/mapeamento");
+  });
+
+  it("sem pendências mas com investimentos mostra Revisar mapeamento", async () => {
+    loadSessionInvestmentReviewSummary.mockResolvedValue({
+      totalCount: 2,
+      pendingCount: 0,
+    });
+    render(await PortfolioPage());
+    const link = screen.getByRole("link", { name: "Revisar mapeamento" });
+    expect(link).toHaveAttribute("href", "/carteira/mapeamento");
+  });
+
+  it("sem investimentos sincronizados não exibe o atalho", async () => {
+    render(await PortfolioPage());
+    expect(
+      screen.queryByRole("link", { name: /Revisar mapeamento/ }),
+    ).toBeNull();
   });
 });
