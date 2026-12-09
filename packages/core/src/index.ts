@@ -90,11 +90,15 @@ export {
   simulate,
 } from "./tracking";
 export {
+  type AggregatorClassification,
+  type AggregatorInvestmentInput,
+  type AggregatorMappingStatus,
   type GroupedPositions,
   type MappingChoice,
   type Position,
   type PositionClassification,
   type PositionMapping,
+  classifyAggregatorInvestment,
   classifyPosition,
   groupByClass,
   resolveMapping,
