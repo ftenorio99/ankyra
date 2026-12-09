@@ -53,6 +53,24 @@ export type ConnectionDto = {
   imported: boolean;
   lastAcquired: boolean;
   lastRejected: number;
+  lastSyncedAt: string | null;
+};
+
+export const pluggyWebhookPayloadSchema = z.object({
+  event: z.string().trim().min(1),
+  itemId: z.uuid(),
+});
+
+export type OpenFinanceSyncJobResponse = {
+  processed: number;
+  acquired: number;
+  pending: number;
+  failed: number;
+};
+
+export type PluggyWebhookResponse = {
+  ok: true;
+  action: "synced" | "ignored";
 };
 
 export type ConnectionCreatedResponse = {

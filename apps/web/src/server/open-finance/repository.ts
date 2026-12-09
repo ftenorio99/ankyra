@@ -19,6 +19,7 @@ export type ConnectionRow = {
   imported: boolean;
   lastAcquired: boolean;
   lastRejected: number;
+  lastSyncedAt: Date | null;
   consentExpiresAt: Date | null;
 };
 
@@ -32,6 +33,7 @@ export type ConnectionValues = {
   imported: boolean;
   lastAcquired: boolean;
   lastRejected: number;
+  lastSyncedAt?: Date | null;
   consentExpiresAt: Date | null;
 };
 
@@ -73,6 +75,7 @@ const connectionColumns = {
   imported: connections.imported,
   lastAcquired: connections.lastAcquired,
   lastRejected: connections.lastRejected,
+  lastSyncedAt: connections.lastSyncedAt,
   consentExpiresAt: connections.consentExpiresAt,
 };
 
@@ -92,6 +95,8 @@ function upsertConnection(
   itemId: string,
   values: ConnectionValues,
 ): Promise<ConnectionRow> {
+  const syncedAt =
+    values.lastAcquired && values.lastSyncedAt ? values.lastSyncedAt : null;
   const row = {
     userId,
     itemId,
@@ -103,6 +108,7 @@ function upsertConnection(
     imported: values.imported,
     lastAcquired: values.lastAcquired,
     lastRejected: values.lastRejected,
+    lastSyncedAt: syncedAt,
     consentExpiresAt: values.consentExpiresAt,
     updatedAt: new Date(),
   };
@@ -120,6 +126,7 @@ function upsertConnection(
         executionStatus: values.executionStatus,
         lastAcquired: values.lastAcquired,
         lastRejected: values.lastRejected,
+        lastSyncedAt: sql`CASE WHEN excluded.last_acquired AND excluded.last_synced_at IS NOT NULL THEN excluded.last_synced_at ELSE ${connections.lastSyncedAt} END`,
         consentExpiresAt: values.consentExpiresAt,
         updatedAt: new Date(),
         // `imported` representa a existência do último conjunto válido: uma
@@ -394,6 +401,53 @@ export async function listConnections(
     .from(connections)
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
+}
+
+/** Lista conexões do ambiente configurado para sincronização periódica. */
+export async function listConnectionsByEnvironment(
+  db: Database,
+  environment: string,
+): Promise<
+  Array<{ id: string; userId: string; itemId: string; environment: string }>
+> {
+  return db
+    .select({
+      id: connections.id,
+      userId: connections.userId,
+      itemId: connections.itemId,
+      environment: connections.environment,
+    })
+    .from(connections)
+    .where(eq(connections.environment, environment))
+    .orderBy(asc(connections.id));
+}
+
+/** Busca uma conexão por `itemId` e ambiente para despacho de webhook. */
+export async function findConnectionByItemAndEnvironment(
+  db: Database,
+  itemId: string,
+  environment: string,
+): Promise<{
+  id: string;
+  userId: string;
+  itemId: string;
+  environment: string;
+} | null> {
+  const [row] = await db
+    .select({
+      id: connections.id,
+      userId: connections.userId,
+      itemId: connections.itemId,
+      environment: connections.environment,
+    })
+    .from(connections)
+    .where(
+      and(
+        eq(connections.itemId, itemId),
+        eq(connections.environment, environment),
+      ),
+    );
+  return row ?? null;
 }
 
 /**

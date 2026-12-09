@@ -11,6 +11,7 @@ export const DATA_SOURCES = [
   "anbima",
   "yahoo",
   "ipca",
+  "open_finance",
 ] as const;
 
 export type DataSource = (typeof DATA_SOURCES)[number];

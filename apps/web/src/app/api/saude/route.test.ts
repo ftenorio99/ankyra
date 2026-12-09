@@ -31,15 +31,22 @@ describe("GET /api/saude", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       ok: true,
-      fontes: ["selic", "cdi", "ptax", "focus", "anbima", "yahoo", "ipca"].map(
-        (fonte) => ({
-          fonte,
-          ultimoSucessoEm: null,
-          ultimaTentativaEm: null,
-          cobreAte: null,
-          comErro: false,
-        }),
-      ),
+      fontes: [
+        "selic",
+        "cdi",
+        "ptax",
+        "focus",
+        "anbima",
+        "yahoo",
+        "ipca",
+        "open_finance",
+      ].map((fonte) => ({
+        fonte,
+        ultimoSucessoEm: null,
+        ultimaTentativaEm: null,
+        cobreAte: null,
+        comErro: false,
+      })),
     });
     expect(DATA_SOURCES).toEqual([
       "selic",
@@ -49,6 +56,7 @@ describe("GET /api/saude", () => {
       "anbima",
       "yahoo",
       "ipca",
+      "open_finance",
     ]);
   });
 

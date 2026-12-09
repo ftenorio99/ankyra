@@ -68,6 +68,7 @@ export function toConnectionDto(row: ConnectionRow): ConnectionDto {
     imported: row.imported,
     lastAcquired: row.lastAcquired,
     lastRejected: row.lastRejected,
+    lastSyncedAt: row.lastSyncedAt?.toISOString() ?? null,
   };
 }
 

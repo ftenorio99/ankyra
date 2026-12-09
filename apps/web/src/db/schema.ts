@@ -362,6 +362,7 @@ export const connections = pgTable(
     // ao reload e distinguir o último conjunto válido da tentativa atual.
     lastAcquired: boolean("last_acquired").notNull().default(false),
     lastRejected: integer("last_rejected").notNull().default(0),
+    lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     consentExpiresAt: timestamp("consent_expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

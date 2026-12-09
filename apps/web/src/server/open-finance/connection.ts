@@ -343,6 +343,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   // 5. Persistência atômica: a conexão e, se completa, a substituição dos itens.
   //    `imported` nunca volta a `false`: o upsert faz OR com o valor gravado.
+  const syncedAt = acquired ? now() : null;
   let result: { connection: ConnectionRow; investments: number };
   try {
     result = await saveAcquisition(db, {
@@ -353,6 +354,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
         imported: acquired,
         lastAcquired: acquired,
         lastRejected: rejected,
+        lastSyncedAt: syncedAt,
       },
       replaceInvestments: acquired,
       investments: normalized,
