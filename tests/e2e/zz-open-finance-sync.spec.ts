@@ -33,6 +33,7 @@ test("rotas de webhook e job funcionam sem sessão e exigem credenciais própria
   const noSigRes = await request.post("/api/open-finance/webhook", {
     data: {
       event: "item/updated",
+      eventId: "22222222-2222-4222-8222-222222222222",
       itemId: "11111111-1111-4111-8111-111111111111",
     },
   });
@@ -46,6 +47,7 @@ test("rotas de webhook e job funcionam sem sessão e exigem credenciais própria
   // CA12: timestamp expirado (> 5 min) rejeitado com 401 mesmo com HMAC válido.
   const validBody = JSON.stringify({
     event: "item/updated",
+    eventId: "33333333-3333-4333-8333-333333333333",
     itemId: "99999999-9999-4999-8999-999999999999",
   });
   const expiredRes = await request.post("/api/open-finance/webhook", {
@@ -57,12 +59,17 @@ test("rotas de webhook e job funcionam sem sessão e exigem credenciais própria
   });
   expect(expiredRes.status()).toBe(401);
 
-  // CA10: corpo vazio, JSON inválido e itemId malicioso respondem 400.
+  // CA10: corpo vazio, JSON inválido, ausência de eventId e itemId malicioso respondem 400.
   for (const badBody of [
     "",
     "{",
     JSON.stringify({
       event: "item/updated",
+      itemId: "99999999-9999-4999-8999-999999999999",
+    }),
+    JSON.stringify({
+      event: "item/updated",
+      eventId: "44444444-4444-4444-8444-444444444444",
       itemId: "<script>alert(1)</script>",
     }),
   ]) {
@@ -76,18 +83,26 @@ test("rotas de webhook e job funcionam sem sessão e exigem credenciais própria
     expect(badRes.status()).toBe(400);
   }
 
-  // CA9 + CA11: itemId inexistente responde 200 ignorado e é idempotente em duplo envio.
-  for (let i = 0; i < 2; i += 1) {
-    const res = await request.post("/api/open-finance/webhook", {
-      data: validBody,
-      headers: {
-        "content-type": "application/json",
-        "x-pluggy-signature": signWebhook(validBody, nowSec),
-      },
-    });
-    expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, action: "ignored" });
-  }
+  // CA9 + CA11: itemId inexistente responde 200 ignorado; reenvio do mesmo eventId com novo timestamp responde duplicate.
+  const firstRes = await request.post("/api/open-finance/webhook", {
+    data: validBody,
+    headers: {
+      "content-type": "application/json",
+      "x-pluggy-signature": signWebhook(validBody, nowSec),
+    },
+  });
+  expect(firstRes.status()).toBe(200);
+  expect(await firstRes.json()).toEqual({ ok: true, action: "ignored" });
+
+  const retryRes = await request.post("/api/open-finance/webhook", {
+    data: validBody,
+    headers: {
+      "content-type": "application/json",
+      "x-pluggy-signature": signWebhook(validBody, nowSec + 1),
+    },
+  });
+  expect(retryRes.status()).toBe(200);
+  expect(await retryRes.json()).toEqual({ ok: true, action: "duplicate" });
 });
 
 test("Carteira exibe data da última sincronização e alerta quando passa de 7 dias (CA7)", async ({

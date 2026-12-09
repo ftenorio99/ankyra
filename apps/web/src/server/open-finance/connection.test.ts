@@ -399,6 +399,7 @@ describe("syncConnection", () => {
           imported: true,
           lastAcquired: true,
           lastRejected: 0,
+          lastSyncedAt: new Date("2026-12-09T10:00:00Z"),
           consentExpiresAt: null,
         },
         replaceInvestments: true,
@@ -458,6 +459,7 @@ describe("syncConnection", () => {
           imported: true,
           lastAcquired: true,
           lastRejected: 0,
+          lastSyncedAt: new Date("2026-12-09T10:00:00Z"),
           consentExpiresAt: null,
         },
         replaceInvestments: true,
@@ -500,6 +502,7 @@ describe("syncConnection", () => {
           imported: true,
           lastAcquired: true,
           lastRejected: 0,
+          lastSyncedAt: new Date("2026-12-09T10:00:00Z"),
           consentExpiresAt: null,
         },
         replaceInvestments: true,
@@ -890,6 +893,8 @@ describe("syncConnection", () => {
     await syncConnection(
       input(
         makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-09T12:00:00.000Z" }),
           listInvestments: async () => ({
             results: [
               investmentResource({
@@ -1025,6 +1030,8 @@ describe("syncConnection", () => {
     await syncConnection(
       input(
         makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-09T12:00:00.000Z" }),
           listInvestments: async () => ({
             results: [
               investmentResource({

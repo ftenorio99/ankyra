@@ -5,20 +5,34 @@ import { getDb } from "../../db/client";
 import {
   connections,
   investments,
+  openFinanceWebhookEvents,
   positions,
-  sourceFreshness,
 } from "../../db/schema";
 import { readFreshness } from "../market-data/freshness";
-import type { PluggyClient, PluggyResource } from "./client";
+import {
+  PluggyApiError,
+  type PluggyClient,
+  type PluggyResource,
+} from "./client";
 import type { PluggyConfig } from "./config";
 import { syncConnection } from "./connection";
+import {
+  claimWebhookEvent,
+  completeWebhookEvent,
+  releaseWebhookEvent,
+} from "./repository";
 import { runOpenFinanceSyncJob } from "./sync-job";
 import { handlePluggyWebhook } from "./webhook";
 
 const db = getDb();
 const USER = "sync-job-test-user";
 const ITEM_ID = "11111111-1111-4111-8111-111111111111";
+const ITEM_ID_2 = "22222222-2222-4222-8222-222222222222";
+const ITEM_ID_3 = "33333333-3333-4333-8333-333333333333";
 const UNKNOWN_ITEM_ID = "99999999-9999-4999-8999-999999999999";
+const EVENT_ID_1 = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const EVENT_ID_2 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const EVENT_ID_3 = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const SECRET = "whsec_0123456789abcdef0123456789abcdef";
 const CONFIG: PluggyConfig = {
   environment: "sandbox",
@@ -49,12 +63,12 @@ function makeClient(
   ],
 ): PluggyClient {
   return {
-    updateItem: vi.fn(async () => ({ id: ITEM_ID })),
-    getItem: async () => ({
-      id: ITEM_ID,
+    getItem: async (id: string) => ({
+      id,
       clientUserId: USER,
       status: "UPDATED",
       executionStatus: "SUCCESS",
+      lastUpdatedAt: "2026-12-08T12:00:00.000Z",
       connector: { id: 601, name: "Itaú", isSandbox: true },
       ...itemOverrides,
     }),
@@ -69,6 +83,7 @@ function makeClient(
 beforeEach(async () => {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
   await db.execute(sql`DELETE FROM source_freshness`);
+  await db.execute(sql`DELETE FROM open_finance_webhook_events`);
   await db.execute(
     sql`INSERT INTO "user" (id, name, email) VALUES (${USER}, 'Teste', 'sync@example.test')`,
   );
@@ -77,21 +92,21 @@ beforeEach(async () => {
 afterEach(async () => {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
   await db.execute(sql`DELETE FROM source_freshness`);
+  await db.execute(sql`DELETE FROM open_finance_webhook_events`);
 });
 
-describe("sync-job e webhook no banco (SPEC-85 CA3–CA6)", () => {
-  it("webhook item/updated sincroniza, atualiza last_synced_at e source_freshness, e preserva mapeamento manual (CA3/CA6)", async () => {
-    const t1 = new Date("2026-12-08T12:00:00Z");
+describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
+  it("webhook item/updated sincroniza com frescor da origem, preserva mapeamento manual e deduplica eventId (CA3/CA6/CA15)", async () => {
+    const providerT1 = new Date("2026-12-08T12:00:00Z");
     await syncConnection({
       userId: USER,
       itemId: ITEM_ID,
       config: CONFIG,
       db,
-      client: makeClient(),
-      now: () => t1,
+      client: makeClient({ lastUpdatedAt: providerT1.toISOString() }),
+      now: () => new Date("2026-12-08T15:00:00Z"),
     });
 
-    // Marca manualmente como CDI para testar preservação em webhook posterior.
     await db
       .update(investments)
       .set({
@@ -101,40 +116,68 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6)", () => {
       })
       .where(eq(investments.userId, USER));
 
-    const t2 = new Date("2026-12-09T12:00:00Z");
-    const t2Sec = Math.floor(t2.getTime() / 1000);
-    const body = JSON.stringify({ event: "item/updated", itemId: ITEM_ID });
+    // Coleta nova na origem: statusDetail.investments.lastUpdatedAt prevalece sobre item.lastUpdatedAt e sobre now().
+    const providerInvT2 = new Date("2026-12-09T09:00:00Z");
+    const requestNow = new Date("2026-12-09T12:00:00Z");
+    const requestNowSec = Math.floor(requestNow.getTime() / 1000);
+    const body = JSON.stringify({
+      event: "item/updated",
+      eventId: EVENT_ID_1,
+      itemId: ITEM_ID,
+    });
+
+    const getItemSpy = vi.fn(async () => ({
+      id: ITEM_ID,
+      clientUserId: USER,
+      status: "UPDATED",
+      executionStatus: "PARTIAL_SUCCESS",
+      lastUpdatedAt: "2026-12-09T11:59:00.000Z",
+      statusDetail: {
+        investments: {
+          isUpdated: true,
+          lastUpdatedAt: providerInvT2.toISOString(),
+        },
+      },
+      connector: { id: 601, name: "Itaú", isSandbox: true },
+    }));
 
     const res = await handlePluggyWebhook(
       new Request("http://test", {
         method: "POST",
         body,
-        headers: { "x-pluggy-signature": sign(body, t2Sec) },
+        headers: { "x-pluggy-signature": sign(body, requestNowSec) },
       }),
       {
         readWebhookSecret: () => SECRET,
         readConfig: () => CONFIG,
         createClient: () =>
-          makeClient({}, [
-            {
-              id: "inv-1",
-              code: "BOVA11",
-              name: "BOVA11",
-              type: "ETF",
-              balance: 1500,
-              amountOriginal: 1500,
-              currencyCode: "BRL",
-            },
-          ]),
+          ({
+            getItem: getItemSpy,
+            listInvestments: async () => ({
+              results: [
+                {
+                  id: "inv-1",
+                  code: "BOVA11",
+                  name: "BOVA11",
+                  type: "ETF",
+                  balance: 1500,
+                  amountOriginal: 1500,
+                  currencyCode: "BRL",
+                },
+              ],
+              total: 1,
+              totalPages: 1,
+            }),
+          }) as unknown as PluggyClient,
         db,
-        now: () => t2,
+        now: () => requestNow,
       },
     );
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, action: "synced" });
 
     const [conn] = await db.select().from(connections);
-    expect(conn?.lastSyncedAt?.toISOString()).toBe(t2.toISOString());
+    expect(conn?.lastSyncedAt?.toISOString()).toBe(providerInvT2.toISOString());
 
     const [inv] = await db.select().from(investments);
     expect(inv?.mappingSource).toBe("manual");
@@ -145,25 +188,51 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6)", () => {
 
     const freshness = await readFreshness(db);
     const ofFreshness = freshness.find((f) => f.source === "open_finance");
-    expect(ofFreshness?.lastSuccessAt?.toISOString()).toBe(t2.toISOString());
+    expect(ofFreshness?.lastSuccessAt?.toISOString()).toBe(
+      providerInvT2.toISOString(),
+    );
+    expect(ofFreshness?.lastAttemptAt?.toISOString()).toBe(
+      requestNow.toISOString(),
+    );
 
-    // itemId desconhecido retorna 200 ignorado sem criar conexão.
+    // Retentativa do mesmo eventId com novo timestamp `t` responde duplicate sem rechamar getItem.
+    const retryRes = await handlePluggyWebhook(
+      new Request("http://test", {
+        method: "POST",
+        body,
+        headers: { "x-pluggy-signature": sign(body, requestNowSec + 10) },
+      }),
+      {
+        readWebhookSecret: () => SECRET,
+        readConfig: () => CONFIG,
+        createClient: () =>
+          ({ getItem: getItemSpy }) as unknown as PluggyClient,
+        db,
+        now: () => new Date(requestNow.getTime() + 10_000),
+      },
+    );
+    expect(retryRes.status).toBe(200);
+    expect(await retryRes.json()).toEqual({ ok: true, action: "duplicate" });
+    expect(getItemSpy).toHaveBeenCalledTimes(1);
+
+    // itemId desconhecido retorna 200 ignored sem criar conexão.
     const unknownBody = JSON.stringify({
       event: "item/updated",
+      eventId: EVENT_ID_2,
       itemId: UNKNOWN_ITEM_ID,
     });
     const resUnknown = await handlePluggyWebhook(
       new Request("http://test", {
         method: "POST",
         body: unknownBody,
-        headers: { "x-pluggy-signature": sign(unknownBody, t2Sec) },
+        headers: { "x-pluggy-signature": sign(unknownBody, requestNowSec) },
       }),
       {
         readWebhookSecret: () => SECRET,
         readConfig: () => CONFIG,
         createClient: () => makeClient(),
         db,
-        now: () => t2,
+        now: () => requestNow,
       },
     );
     expect(resUnknown.status).toBe(200);
@@ -171,73 +240,352 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6)", () => {
     expect(await db.select().from(connections)).toHaveLength(1);
   });
 
-  it("job periódico chama PATCH /items/{id} e preserva last_synced_at/last_success_at quando Pluggy responde UPDATING (CA4/CA5)", async () => {
-    const t1 = new Date("2026-12-08T10:00:00Z");
-    const firstClient = makeClient();
-    await runOpenFinanceSyncJob({
-      readConfig: () => CONFIG,
-      createClient: () => firstClient,
-      db,
-      now: () => t1,
+  it("fencing por claim_token recupera claim expirado (>= 300s), impede executor antigo e libera em 503 (CA15/S01)", async () => {
+    const t0 = new Date("2026-12-09T10:00:00Z");
+    const claimed1 = await claimWebhookEvent(db, {
+      eventId: EVENT_ID_3,
+      event: "item/updated",
+      itemId: ITEM_ID,
+      claimToken: "10000000-0000-4000-8000-000000000001",
+      now: t0,
     });
-    // Sem conexões ainda: processed 0.
-    expect(await db.select().from(sourceFreshness)).toHaveLength(0);
+    expect(claimed1).toBe(true);
 
-    // Cria conexão com aquisição completa em t1.
+    // Com 299s (< 300s), outro executor não toma o claim.
+    const blocked = await claimWebhookEvent(db, {
+      eventId: EVENT_ID_3,
+      event: "item/updated",
+      itemId: ITEM_ID,
+      claimToken: "20000000-0000-4000-8000-000000000002",
+      now: new Date(t0.getTime() + 299_000),
+    });
+    expect(blocked).toBe(false);
+
+    // Exatamente em 300s (>= 300s), novo executor recupera o claim com novo claim_token.
+    const reclaimed = await claimWebhookEvent(db, {
+      eventId: EVENT_ID_3,
+      event: "item/updated",
+      itemId: ITEM_ID,
+      claimToken: "20000000-0000-4000-8000-000000000002",
+      now: new Date(t0.getTime() + 300_000),
+    });
+    expect(reclaimed).toBe(true);
+
+    // Executor antigo tenta concluir ou liberar -> bloqueado pelo claim_token!
+    expect(
+      await completeWebhookEvent(db, {
+        eventId: EVENT_ID_3,
+        claimToken: "10000000-0000-4000-8000-000000000001",
+        now: new Date(t0.getTime() + 305_000),
+      }),
+    ).toBe(false);
+    expect(
+      await releaseWebhookEvent(db, {
+        eventId: EVENT_ID_3,
+        claimToken: "10000000-0000-4000-8000-000000000001",
+      }),
+    ).toBe(false);
+
+    // Novo executor ainda detém o claim e consegue concluir.
+    expect(
+      await completeWebhookEvent(db, {
+        eventId: EVENT_ID_3,
+        claimToken: "20000000-0000-4000-8000-000000000002",
+        now: new Date(t0.getTime() + 306_000),
+      }),
+    ).toBe(true);
+
+    // Falha transitória (503) no webhook libera o claim permitindo retentativa posterior com sucesso.
     await syncConnection({
       userId: USER,
       itemId: ITEM_ID,
       config: CONFIG,
       db,
-      client: firstClient,
-      now: () => t1,
+      client: makeClient({ lastUpdatedAt: "2026-12-08T10:00:00.000Z" }),
     });
-
-    // Job em t2: atualiza e adquire.
-    const t2 = new Date("2026-12-09T10:00:00Z");
-    const okClient = makeClient();
-    const okSummary = await runOpenFinanceSyncJob({
-      readConfig: () => CONFIG,
-      createClient: () => okClient,
-      db,
-      now: () => t2,
+    const retryBody = JSON.stringify({
+      event: "item/updated",
+      eventId: EVENT_ID_2,
+      itemId: ITEM_ID,
     });
-    expect(okSummary).toEqual({
-      processed: 1,
-      acquired: 1,
-      pending: 0,
-      failed: 0,
-    });
+    const tSec = Math.floor(t0.getTime() / 1000);
+    const r503 = await handlePluggyWebhook(
+      new Request("http://test", {
+        method: "POST",
+        body: retryBody,
+        headers: { "x-pluggy-signature": sign(retryBody, tSec) },
+      }),
+      {
+        readWebhookSecret: () => SECRET,
+        readConfig: () => CONFIG,
+        createClient: () =>
+          ({
+            getItem: async () => {
+              throw new PluggyApiError("get item", 500);
+            },
+          }) as unknown as PluggyClient,
+        db,
+        now: () => t0,
+      },
+    );
+    expect(r503.status).toBe(503);
     expect(
-      (okClient as unknown as { updateItem: ReturnType<typeof vi.fn> })
-        .updateItem,
-    ).toHaveBeenCalledWith(ITEM_ID);
+      await db
+        .select()
+        .from(openFinanceWebhookEvents)
+        .where(eq(openFinanceWebhookEvents.eventId, EVENT_ID_2)),
+    ).toHaveLength(0);
 
-    // Job em t3: Pluggy responde UPDATING (assíncrono) -> preserva t2 em last_synced_at e source_freshness.
-    const t3 = new Date("2026-12-09T18:00:00Z");
-    const updatingClient = makeClient({
-      status: "UPDATING",
-      executionStatus: "IN_PROGRESS",
-    });
-    const pendingSummary = await runOpenFinanceSyncJob({
-      readConfig: () => CONFIG,
-      createClient: () => updatingClient,
+    const r200 = await handlePluggyWebhook(
+      new Request("http://test", {
+        method: "POST",
+        body: retryBody,
+        headers: { "x-pluggy-signature": sign(retryBody, tSec + 5) },
+      }),
+      {
+        readWebhookSecret: () => SECRET,
+        readConfig: () => CONFIG,
+        createClient: () =>
+          makeClient({ lastUpdatedAt: "2026-12-09T10:00:00.000Z" }),
+        db,
+        now: () => new Date(t0.getTime() + 5000),
+      },
+    );
+    expect(r200.status).toBe(200);
+    expect(await r200.json()).toEqual({ ok: true, action: "synced" });
+  });
+
+  it("reconsulta dados antigos não renova frescor e timestamp ausente não fabrica now() (CA14/S02)", async () => {
+    const originT1 = new Date("2026-12-01T10:00:00Z");
+    const runNow1 = new Date("2026-12-09T10:00:00Z");
+
+    // Primeira importação sem timestamp na origem -> importa investimentos, mas last_synced_at = null e não grava recordSuccess.
+    const noTsResult = await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_2,
+      config: CONFIG,
       db,
-      now: () => t3,
+      client: makeClient({ lastUpdatedAt: undefined }),
+      now: () => runNow1,
     });
-    expect(pendingSummary).toEqual({
+    expect(noTsResult.acquired).toBe(true);
+    expect(noTsResult.syncedAt).toBeNull();
+    expect(noTsResult.connection.lastSyncedAt).toBeNull();
+
+    // Chega snapshot com timestamp válido da origem -> grava originT1 (nunca runNow1).
+    const withTs = await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_2,
+      config: CONFIG,
+      db,
+      client: makeClient({ lastUpdatedAt: originT1.toISOString() }),
+      now: () => runNow1,
+    });
+    expect(withTs.connection.lastSyncedAt?.toISOString()).toBe(
+      originT1.toISOString(),
+    );
+
+    // Reconsulta no job com o mesmo originT1 -> conta como unchanged e não renova last_synced_at nem last_success_at.
+    const summary = await runOpenFinanceSyncJob({
+      readConfig: () => CONFIG,
+      createClient: () => makeClient({ lastUpdatedAt: originT1.toISOString() }),
+      db,
+      now: () => new Date("2026-12-10T10:00:00Z"),
+    });
+    expect(summary).toEqual({
       processed: 1,
       acquired: 0,
-      pending: 1,
+      unchanged: 1,
+      pending: 0,
       failed: 0,
+      skipped: 0,
+      rateLimited: false,
     });
 
-    const [conn] = await db.select().from(connections);
-    expect(conn?.status).toBe("UPDATING");
-    expect(conn?.lastSyncedAt?.toISOString()).toBe(t2.toISOString());
+    // Novo snapshot sem timestamp após já existir gravação válida é descartado como stale.
+    const staleAfterValid = await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_2,
+      config: CONFIG,
+      db,
+      client: makeClient({ lastUpdatedAt: undefined }),
+      now: () => new Date("2026-12-10T11:00:00Z"),
+    });
+    expect(staleAfterValid.stale).toBe(true);
+    expect(staleAfterValid.acquired).toBe(false);
+    expect(staleAfterValid.connection.lastSyncedAt?.toISOString()).toBe(
+      originT1.toISOString(),
+    );
+  });
 
+  it("monotonicidade sob concorrência inclusive na primeira aquisição (CA16/S02)", async () => {
+    const olderTs = new Date("2026-12-08T10:00:00Z");
+    const newerTs = new Date("2026-12-09T10:00:00Z");
+
+    let releaseOlderFetch!: () => void;
+    const olderGate = new Promise<void>((resolve) => {
+      releaseOlderFetch = resolve;
+    });
+
+    const olderClient = {
+      getItem: async (id: string) => ({
+        id,
+        clientUserId: USER,
+        status: "UPDATED",
+        executionStatus: "SUCCESS",
+        lastUpdatedAt: olderTs.toISOString(),
+        connector: { id: 601, name: "Itaú", isSandbox: true },
+      }),
+      listInvestments: async () => {
+        await olderGate;
+        return {
+          results: [
+            {
+              id: "inv-1",
+              code: "BOVA11",
+              name: "BOVA11",
+              type: "ETF",
+              balance: 500,
+              amountOriginal: 500,
+              currencyCode: "BRL",
+            },
+          ],
+          total: 1,
+          totalPages: 1,
+        };
+      },
+    } as unknown as PluggyClient;
+
+    const newerClient = makeClient({ lastUpdatedAt: newerTs.toISOString() }, [
+      {
+        id: "inv-1",
+        code: "BOVA11",
+        name: "BOVA11",
+        type: "ETF",
+        balance: 2000,
+        amountOriginal: 2000,
+        currencyCode: "BRL",
+      },
+    ]);
+
+    const olderPromise = syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_3,
+      config: CONFIG,
+      db,
+      client: olderClient,
+    });
+    const newerResult = await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_3,
+      config: CONFIG,
+      db,
+      client: newerClient,
+    });
+    expect(newerResult.acquired).toBe(true);
+
+    releaseOlderFetch();
+    const olderResult = await olderPromise;
+    expect(olderResult.stale).toBe(true);
+    expect(olderResult.acquired).toBe(false);
+
+    const [conn] = await db.select().from(connections);
+    expect(conn?.lastSyncedAt?.toISOString()).toBe(newerTs.toISOString());
+    const [pos] = await db.select().from(positions);
+    expect(pos?.valueCents).toBe(200_000);
+  });
+
+  it("job reconcilia sem PATCH, trata 429 após sucesso parcial e diferencia source_freshness (CA4/CA5/CA6/S03)", async () => {
+    const t1 = new Date("2026-12-08T10:00:00Z");
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID,
+      config: CONFIG,
+      db,
+      client: makeClient({ lastUpdatedAt: t1.toISOString() }),
+    });
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_2,
+      config: CONFIG,
+      db,
+      client: makeClient({ lastUpdatedAt: t1.toISOString() }),
+    });
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM_ID_3,
+      config: CONFIG,
+      db,
+      client: makeClient({ lastUpdatedAt: t1.toISOString() }),
+    });
+
+    const t2 = new Date("2026-12-09T10:00:00Z");
+    const runNow = new Date("2026-12-09T15:00:00Z");
+
+    const rows = await db
+      .select({ itemId: connections.itemId })
+      .from(connections)
+      .orderBy(connections.id);
+    const firstId = rows[0]!.itemId;
+    const secondId = rows[1]!.itemId;
+
+    const rateLimitClient = {
+      getItem: async (id: string) => {
+        if (id === firstId) {
+          return {
+            id,
+            clientUserId: USER,
+            status: "UPDATED",
+            executionStatus: "SUCCESS",
+            lastUpdatedAt: t2.toISOString(),
+            connector: { id: 601, name: "Itaú", isSandbox: true },
+          };
+        }
+        if (id === secondId) {
+          throw new PluggyApiError("get item", 429);
+        }
+        throw new Error("não deveria tentar o terceiro item após 429");
+      },
+      listInvestments: async () => ({
+        results: [
+          {
+            id: "inv-1",
+            code: "BOVA11",
+            name: "BOVA11",
+            type: "ETF",
+            balance: 1800,
+            amountOriginal: 1800,
+            currencyCode: "BRL",
+          },
+        ],
+        total: 1,
+        totalPages: 1,
+      }),
+    } as unknown as PluggyClient;
+
+    const partialSummary = await runOpenFinanceSyncJob({
+      readConfig: () => CONFIG,
+      createClient: () => rateLimitClient,
+      db,
+      now: () => runNow,
+    });
+    expect(partialSummary).toEqual({
+      processed: 2,
+      acquired: 1,
+      unchanged: 0,
+      pending: 0,
+      failed: 1,
+      skipped: 1,
+      rateLimited: true,
+    });
+
+    // Sucesso parcial antes de 429: avança lastSuccessAt para t2 E marca error = "rate-limited".
     const freshness = await readFreshness(db);
     const ofFreshness = freshness.find((f) => f.source === "open_finance");
     expect(ofFreshness?.lastSuccessAt?.toISOString()).toBe(t2.toISOString());
+    expect(ofFreshness?.lastAttemptAt?.toISOString()).toBe(
+      runNow.toISOString(),
+    );
+    expect(ofFreshness?.error).toBe("rate-limited");
   });
 });

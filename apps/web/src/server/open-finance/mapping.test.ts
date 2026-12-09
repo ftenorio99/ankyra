@@ -22,13 +22,17 @@ const CONFIG: PluggyConfig = {
   clientSecret: "s",
 };
 
-function makeClient(results: PluggyResource[]): PluggyClient {
+function makeClient(
+  results: PluggyResource[],
+  lastUpdatedAt?: string,
+): PluggyClient {
   return {
     getItem: async () => ({
       id: "item-map-1",
       clientUserId: USER,
       status: "UPDATED",
       executionStatus: "SUCCESS",
+      ...(lastUpdatedAt ? { lastUpdatedAt } : {}),
       connector: { id: 601, name: "Itaú", isSandbox: true },
     }),
     listInvestments: async () => ({
@@ -163,17 +167,20 @@ describe("revisão de mapeamento no repositório (SPEC-84)", () => {
       itemId: "item-map-1",
       config: CONFIG,
       db,
-      client: makeClient([
-        {
-          id: "inv-bova",
-          code: "BOVA11",
-          name: "BOVA11",
-          type: "ETF",
-          balance: 1200,
-          amountOriginal: 1200,
-          currencyCode: "BRL",
-        },
-      ]),
+      client: makeClient(
+        [
+          {
+            id: "inv-bova",
+            code: "BOVA11",
+            name: "BOVA11",
+            type: "ETF",
+            balance: 1200,
+            amountOriginal: 1200,
+            currencyCode: "BRL",
+          },
+        ],
+        "2026-12-09T12:00:00.000Z",
+      ),
     });
 
     const [after] = await listInvestmentsForReview(db, USER);
@@ -319,7 +326,32 @@ describe("revisão de mapeamento no repositório (SPEC-84)", () => {
         itemId: "item-map-1",
         config: CONFIG,
         db,
-        client: makeClient([
+        client: makeClient(
+          [
+            {
+              id: "inv-race",
+              code: "CDB-1",
+              name: "CDB Inter",
+              type: "FIXED_INCOME",
+              subtype: "CDB",
+              balance: 1500,
+              amountOriginal: 1500,
+              currencyCode: "BRL",
+            },
+          ],
+          "2026-12-09T12:00:00.000Z",
+        ),
+      }),
+    ]);
+
+    // Garante que após uma nova sincronização o mapeamento manual segue preservado.
+    await syncConnection({
+      userId: USER,
+      itemId: "item-map-1",
+      config: CONFIG,
+      db,
+      client: makeClient(
+        [
           {
             id: "inv-race",
             code: "CDB-1",
@@ -330,28 +362,9 @@ describe("revisão de mapeamento no repositório (SPEC-84)", () => {
             amountOriginal: 1500,
             currencyCode: "BRL",
           },
-        ]),
-      }),
-    ]);
-
-    // Garante que após uma nova sincronização o mapeamento manual segue preservado.
-    await syncConnection({
-      userId: USER,
-      itemId: "item-map-1",
-      config: CONFIG,
-      db,
-      client: makeClient([
-        {
-          id: "inv-race",
-          code: "CDB-1",
-          name: "CDB Inter",
-          type: "FIXED_INCOME",
-          subtype: "CDB",
-          balance: 1500,
-          amountOriginal: 1500,
-          currencyCode: "BRL",
-        },
-      ]),
+        ],
+        "2026-12-09T13:00:00.000Z",
+      ),
     });
 
     const [finalInv] = await listInvestmentsForReview(db, USER);
