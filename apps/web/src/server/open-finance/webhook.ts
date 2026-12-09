@@ -1,11 +1,15 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { Database } from "../../db/client";
 import {
   pluggyWebhookPayloadSchema,
   type PluggyWebhookResponse,
 } from "../contracts/open-finance";
-import { recordFailure, recordSuccess } from "../market-data/freshness";
+import {
+  recordAttempt,
+  recordFailure,
+  recordSuccess,
+} from "../market-data/freshness";
 import { PluggyClient } from "./client";
 import {
   readPluggyConfig,
@@ -13,10 +17,21 @@ import {
   type PluggyConfig,
 } from "./config";
 import { syncConnection } from "./connection";
-import { findConnectionByItemAndEnvironment } from "./repository";
+import {
+  claimWebhookEvent,
+  completeWebhookEvent,
+  findConnectionByItemAndEnvironment,
+  releaseWebhookEvent,
+} from "./repository";
 
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const NO_STORE = { "Cache-Control": "no-store" };
+
+const PENDING_STATUSES = new Set([
+  "UPDATING",
+  "WAITING_USER_INPUT",
+  "WAITING_USER_ACTION",
+]);
 
 const HANDLED_ITEM_EVENTS = new Set([
   "item/updated",
@@ -165,8 +180,23 @@ export async function handlePluggyWebhook(
     );
   }
 
-  const { event, itemId } = parsed.data;
+  const { event, eventId, itemId } = parsed.data;
+  const claimToken = randomUUID();
+  const claimed = await claimWebhookEvent(deps.db, {
+    eventId,
+    event,
+    itemId,
+    claimToken,
+    now: now(),
+    leaseSeconds: DEFAULT_TOLERANCE_SECONDS,
+  });
+  if (!claimed) {
+    const duplicate: PluggyWebhookResponse = { ok: true, action: "duplicate" };
+    return NextResponse.json(duplicate, { headers: NO_STORE });
+  }
+
   if (!HANDLED_ITEM_EVENTS.has(event)) {
+    await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
     const ignored: PluggyWebhookResponse = { ok: true, action: "ignored" };
     return NextResponse.json(ignored, { headers: NO_STORE });
   }
@@ -177,6 +207,7 @@ export async function handlePluggyWebhook(
     config.environment,
   );
   if (connection === null) {
+    await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
     const ignored: PluggyWebhookResponse = { ok: true, action: "ignored" };
     return NextResponse.json(ignored, { headers: NO_STORE });
   }
@@ -191,14 +222,46 @@ export async function handlePluggyWebhook(
       db: deps.db,
       now,
     });
-    if (result.acquired) {
+    const isPending =
+      PENDING_STATUSES.has(result.connection.status) ||
+      result.connection.executionStatus === "USER_AUTHORIZATION_PENDING";
+
+    if (
+      result.acquired &&
+      !result.unchanged &&
+      !result.stale &&
+      result.syncedAt !== null
+    ) {
       await recordSuccess(deps.db, {
         source: "open_finance",
-        at: now(),
+        at: result.syncedAt,
+        lastAttemptAt: now(),
         coversUntil: null,
       });
+    } else if (
+      result.unchanged ||
+      result.stale ||
+      (result.acquired && result.syncedAt === null) ||
+      isPending
+    ) {
+      await recordAttempt(deps.db, {
+        source: "open_finance",
+        at: now(),
+        clearError: result.unchanged,
+      });
+    } else {
+      await recordFailure(deps.db, {
+        source: "open_finance",
+        at: now(),
+        error: "webhook-sync-failed",
+      });
     }
+
+    await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
   } catch {
+    await releaseWebhookEvent(deps.db, { eventId, claimToken }).catch(() => {
+      // Melhor esforço.
+    });
     await recordFailure(deps.db, {
       source: "open_finance",
       at: now(),
