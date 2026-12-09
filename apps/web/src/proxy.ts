@@ -5,7 +5,13 @@ import { findLesson } from "./server/lessons/lesson-files";
 export type SessionLookup = (headers: Headers) => Promise<unknown | null>;
 
 // Rotas abertas sem sessão. Toda rota nova nasce protegida (ADR 0009).
-const publicPrefixes = ["/api/auth", "/api/saude", "/api/jobs", "/_next"];
+const publicPrefixes = [
+  "/api/auth",
+  "/api/saude",
+  "/api/jobs",
+  "/api/open-finance/webhook",
+  "/_next",
+];
 const publicFiles = [
   "/favicon.ico",
   "/manifest.webmanifest",
