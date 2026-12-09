@@ -18,6 +18,12 @@ vi.mock("../../server/positions/session-positions", () => ({
 vi.mock("../../server/open-finance/session-connections", () => ({
   loadSessionConnections: async () => [],
 }));
+vi.mock("../../server/open-finance/session-investments", () => ({
+  loadSessionInvestmentReviewSummary: async () => ({
+    totalCount: 0,
+    pendingCount: 0,
+  }),
+}));
 
 // O Plano calcula as ordens no servidor com as posições e a Selic da sessão.
 vi.mock("../../server/plan/session-plan", () => ({

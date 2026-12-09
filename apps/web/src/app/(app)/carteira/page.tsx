@@ -6,6 +6,7 @@ import {
 } from "../../../lib/format";
 import { loadSessionPortfolio } from "../../../server/portfolio/session-portfolio";
 import { loadSessionConnections } from "../../../server/open-finance/session-connections";
+import { loadSessionInvestmentReviewSummary } from "../../../server/open-finance/session-investments";
 import { readPluggyEnvironment } from "../../../server/open-finance/config";
 import styles from "../screen.module.css";
 import { WhyLink } from "../why-link";
@@ -22,6 +23,7 @@ export default async function PortfolioPage() {
   const { positions, updatedAt, summary, blocks, signal, risk } =
     await loadSessionPortfolio();
   const connections = await loadSessionConnections();
+  const mappingSummary = await loadSessionInvestmentReviewSummary();
   const environment = readPluggyEnvironment();
 
   const blockViews: PortfolioBlockView[] = BLOCK_ORDER.map((id) => {
@@ -107,6 +109,15 @@ export default async function PortfolioPage() {
           <ActionLink href="/carteira/posicoes">
             {updatedAt === null ? "Informar posições" : "Atualizar posições"}
           </ActionLink>
+          {mappingSummary.totalCount > 0 && (
+            <ActionLink href="/carteira/mapeamento">
+              {mappingSummary.pendingCount > 0
+                ? `Revisar mapeamento (${mappingSummary.pendingCount} ${
+                    mappingSummary.pendingCount === 1 ? "pendente" : "pendentes"
+                  })`
+                : "Revisar mapeamento"}
+            </ActionLink>
+          )}
         </div>
       </Section>
 

@@ -3,7 +3,7 @@ import type {
   AggregatorMappingStatus,
   AssetClass,
 } from "@ankyra/core";
-import { and, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { connections, investments, positions } from "../../db/schema";
 
@@ -264,7 +264,9 @@ async function replaceConnectionInvestments(
       positionId: investments.positionId,
     })
     .from(investments)
-    .where(eq(investments.connectionId, connectionId));
+    .where(eq(investments.connectionId, connectionId))
+    .orderBy(asc(investments.id))
+    .for("update");
 
   const existingBySource = new Map(
     existingRows.map((row) => [row.sourceInvestmentId, row]),
@@ -409,4 +411,190 @@ export async function recordFailedAcquisition(
   },
 ): Promise<ConnectionRow> {
   return upsertConnection(db, input.userId, input.itemId, input.connection);
+}
+
+/** Investimento sincronizado com dados da conexão para revisão de mapeamento. */
+export type InvestmentReviewRow = {
+  id: string;
+  connectionId: string;
+  connectorName: string | null;
+  sourceInvestmentId: string;
+  code: string | null;
+  name: string;
+  type: string | null;
+  subtype: string | null;
+  balanceCents: number | null;
+  amountOriginalCents: number | null;
+  currencyCode: string | null;
+  mappingStatus: AggregatorMappingStatus;
+  mappingSource: "automatic" | "manual";
+  assetClass: AssetClass | null;
+  suggestedAssetClass: AssetClass | null;
+  observedAt: Date;
+};
+
+const reviewColumns = {
+  id: investments.id,
+  connectionId: investments.connectionId,
+  connectorName: connections.connectorName,
+  sourceInvestmentId: investments.sourceInvestmentId,
+  code: investments.code,
+  name: investments.name,
+  type: investments.type,
+  subtype: investments.subtype,
+  balanceCents: investments.balanceCents,
+  amountOriginalCents: investments.amountOriginalCents,
+  currencyCode: investments.currencyCode,
+  mappingStatus: investments.mappingStatus,
+  mappingSource: investments.mappingSource,
+  assetClass: investments.assetClass,
+  suggestedAssetClass: investments.suggestedAssetClass,
+  observedAt: investments.observedAt,
+};
+
+const toReviewRow = (row: {
+  [K in keyof typeof reviewColumns]: unknown;
+}): InvestmentReviewRow => row as unknown as InvestmentReviewRow;
+
+const statusPrioritySql = sql`CASE WHEN ${investments.mappingStatus} IN ('suggested', 'pending') THEN 0 ELSE 1 END`;
+
+/** Lista investimentos do usuário ordenados com `suggested` e `pending` primeiro. */
+export async function listInvestmentsForReview(
+  db: Database,
+  userId: string,
+): Promise<InvestmentReviewRow[]> {
+  const rows = await db
+    .select(reviewColumns)
+    .from(investments)
+    .leftJoin(connections, eq(investments.connectionId, connections.id))
+    .where(eq(investments.userId, userId))
+    .orderBy(statusPrioritySql, asc(investments.name), asc(investments.id));
+  return rows.map(toReviewRow);
+}
+
+/** Conta total de investimentos sincronizados e quantos aguardam revisão. */
+export async function countInvestmentReviewSummary(
+  db: Database,
+  userId: string,
+): Promise<{ totalCount: number; pendingCount: number }> {
+  const [row] = await db
+    .select({
+      totalCount: count(),
+      pendingCount: sql<number>`count(*) filter (where ${investments.mappingStatus} in ('suggested', 'pending'))::int`,
+    })
+    .from(investments)
+    .where(eq(investments.userId, userId));
+  return {
+    totalCount: row?.totalCount ?? 0,
+    pendingCount: row?.pendingCount ?? 0,
+  };
+}
+
+/**
+ * Atualiza o mapeamento manual de um investimento e sincroniza a linha
+ * vinculada em `positions` na mesma transação (SPEC-84). Devolve `null` quando
+ * o investimento não existe ou pertence a outro usuário.
+ */
+export async function updateInvestmentMapping(
+  db: Database,
+  input: {
+    userId: string;
+    investmentId: string;
+    mappingStatus: "mapped" | "outside_strategy";
+    assetClass: AssetClass | null;
+  },
+): Promise<InvestmentReviewRow | null> {
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select({
+        id: investments.id,
+        connectionId: investments.connectionId,
+        sourceInvestmentId: investments.sourceInvestmentId,
+        code: investments.code,
+        isin: investments.isin,
+        name: investments.name,
+        type: investments.type,
+        subtype: investments.subtype,
+        quantity: investments.quantity,
+        balanceCents: investments.balanceCents,
+        amountOriginalCents: investments.amountOriginalCents,
+        currencyCode: investments.currencyCode,
+        observedAt: investments.observedAt,
+        positionId: investments.positionId,
+      })
+      .from(investments)
+      .where(
+        and(
+          eq(investments.id, input.investmentId),
+          eq(investments.userId, input.userId),
+        ),
+      )
+      .for("update");
+    if (!existing) return null;
+
+    const effective: EffectiveMapping = {
+      mappingStatus: input.mappingStatus,
+      mappingSource: "manual",
+      assetClass: input.mappingStatus === "mapped" ? input.assetClass : null,
+      suggestedAssetClass: null,
+    };
+
+    const positionsToDelete: string[] = [];
+    const itemForSync: InvestmentValues = {
+      sourceInvestmentId: existing.sourceInvestmentId,
+      code: existing.code,
+      isin: existing.isin,
+      name: existing.name,
+      type: existing.type,
+      subtype: existing.subtype,
+      quantity: existing.quantity === null ? null : Number(existing.quantity),
+      balanceCents: existing.balanceCents,
+      amountOriginalCents: existing.amountOriginalCents,
+      currencyCode: existing.currencyCode,
+      observedAt: existing.observedAt,
+      classification: {
+        status: "pending",
+        assetClass: null,
+        suggestedAssetClass: null,
+      },
+    };
+    const positionId = await syncLinkedPosition(
+      tx,
+      input.userId,
+      existing.positionId,
+      itemForSync,
+      effective,
+      positionsToDelete,
+    );
+
+    await tx
+      .update(investments)
+      .set({
+        mappingStatus: effective.mappingStatus,
+        mappingSource: effective.mappingSource,
+        assetClass: effective.assetClass,
+        suggestedAssetClass: null,
+        positionId,
+        updatedAt: new Date(),
+      })
+      .where(eq(investments.id, existing.id));
+
+    if (positionsToDelete.length > 0) {
+      await tx
+        .delete(positions)
+        .where(
+          and(
+            eq(positions.userId, input.userId),
+            inArray(positions.id, positionsToDelete),
+          ),
+        );
+    }
+
+    const [updated] = await tx
+      .select(reviewColumns)
+      .from(investments)
+      .leftJoin(connections, eq(investments.connectionId, connections.id))
+      .where(eq(investments.id, existing.id));
+    return updated ? toReviewRow(updated) : null;
+  });
 }

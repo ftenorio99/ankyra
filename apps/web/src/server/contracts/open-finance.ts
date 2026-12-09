@@ -1,3 +1,8 @@
+import {
+  ASSET_CLASSES,
+  type AggregatorMappingStatus,
+  type AssetClass,
+} from "@ankyra/core";
 import { z } from "zod";
 
 /**
@@ -13,6 +18,30 @@ export const postTokenSchema = z.object({
 export const postConnectionsSchema = z.object({
   itemId: z.uuid(),
 });
+
+export const investmentIdParamSchema = z.uuid();
+
+export const patchInvestmentMappingSchema = z
+  .object({
+    mappingStatus: z.enum(["mapped", "outside_strategy"]),
+    assetClass: z.enum(ASSET_CLASSES).nullable(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.mappingStatus === "mapped" && data.assetClass === null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["assetClass"],
+        message: "Escolha uma classe para mapear o investimento.",
+      });
+    }
+    if (data.mappingStatus === "outside_strategy" && data.assetClass !== null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["assetClass"],
+        message: "Fora da estratégia não aceita classe.",
+      });
+    }
+  });
 
 /** Conexão como sai da API, sem dados financeiros. */
 export type ConnectionDto = {
@@ -38,6 +67,34 @@ export type ConnectionsResponse = {
   connections: ConnectionDto[];
 };
 
+export type InvestmentReviewDto = {
+  id: string;
+  connectionId: string;
+  connectorName: string | null;
+  sourceInvestmentId: string;
+  code: string | null;
+  name: string;
+  type: string | null;
+  subtype: string | null;
+  balanceCents: number | null;
+  amountOriginalCents: number | null;
+  currencyCode: string | null;
+  mappingStatus: AggregatorMappingStatus;
+  mappingSource: "automatic" | "manual";
+  assetClass: AssetClass | null;
+  suggestedAssetClass: AssetClass | null;
+  observedAt: string;
+};
+
+export type InvestmentsReviewResponse = {
+  investments: InvestmentReviewDto[];
+  pendingCount: number;
+};
+
+export type InvestmentMappingUpdatedResponse = {
+  investment: InvestmentReviewDto;
+};
+
 export type OpenFinanceErrorCode =
   | "nao-autenticado"
   | "agregador-nao-configurado"
@@ -48,6 +105,13 @@ export type OpenFinanceErrorCode =
   | "item-inexistente"
   | "aquisicao-falhou";
 
+export type MappingErrorCode =
+  | "nao-autenticado"
+  | "json-invalido"
+  | "investimento-invalido"
+  | "investimento-nao-encontrado"
+  | "mapeamento-invalido";
+
 export type OpenFinanceError = {
-  erro: { codigo: OpenFinanceErrorCode; mensagem: string };
+  erro: { codigo: OpenFinanceErrorCode | MappingErrorCode; mensagem: string };
 };

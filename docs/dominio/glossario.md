@@ -673,3 +673,15 @@ Arquivos: em `apps/web/src`, `server/open-finance/` (`client.ts`, `config.ts`, `
 | posição vinculada ao investimento       | `positionId`                                                                                       |
 
 Arquivos: `packages/core/src/positions.ts`, `apps/web/src/db/schema.ts`, `apps/web/src/server/open-finance/connection.ts` e `repository.ts`, migração `apps/web/drizzle/0013_open_finance_mapping.sql`.
+
+### Open Finance: tela de revisão de mapeamento (SPEC-84)
+
+| Português                             | Inglês                                                        |
+| ------------------------------------- | ------------------------------------------------------------- |
+| revisão de mapeamento                 | `MappingReview` (`/carteira/mapeamento`)                      |
+| resumo de revisão                     | `countInvestmentReviewSummary` (`totalCount`, `pendingCount`) |
+| lista de investimentos para revisão   | `listInvestmentsForReview` (`InvestmentReviewDto`)            |
+| atualizar mapeamento manual           | `updateInvestmentMapping` / `handlePatchInvestmentMapping`    |
+| aguardando revisão / já classificados | `pendingItems` / `reviewedItems`                              |
+
+Arquivos: em `apps/web/src`, `server/contracts/open-finance.ts`, `server/open-finance/` (`repository.ts`, `mapping-handlers.ts`, `session-investments.ts`), `app/api/open-finance/investimentos/`, `app/(app)/carteira/` (`page.tsx`, `mapeamento/`); no e2e, `tests/e2e/zz-mapping-review.spec.ts` e `tests/e2e/telas/mapping-review.spec.ts`.
