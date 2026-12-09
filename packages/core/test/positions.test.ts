@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   type Position,
+  classifyAggregatorInvestment,
   classifyPosition,
   groupByClass,
   resolveMapping,
@@ -176,4 +177,69 @@ describe("resolveMapping (RN-13)", () => {
       resolveMapping("BOVA11", { mapping: "pending" } as never),
     ).toThrow(RangeError);
   });
+});
+
+describe("classifyAggregatorInvestment (RN-13)", () => {
+  it.each([
+    ["BOVA11", "BOVA11", "ETF", null, "IBOV"],
+    ["IBOB11", "IBOB11", "ETF", null, "IBOV"],
+    ["B5P211", "B5P211", "ETF", null, "IMAB5"],
+    ["IB5M11", "IB5M11", "ETF", null, "IMAB5P"],
+    ["B5MB11", "B5MB11", "ETF", null, "IMAB5P"],
+    ["IRFM11", "IRFM11", "ETF", null, "IRFM"],
+    ["WRLD11", "WRLD11", "ETF", null, "GLOBAL"],
+    ["LFTS11", "LFTS11", "ETF", null, "CDI"],
+    [null, "LCI Banco X 2028", "FIXED_INCOME", "LCI", "CDI"],
+    ["LCA-2027", "LCA Banco Y", "FIXED_INCOME", "LCA", "CDI"],
+    [null, "Tesouro Selic 2029", "FIXED_INCOME", "TREASURY", "CDI"],
+  ] as const)(
+    "RN-13 (CA1): %s / %s é classificado como mapped (%s)",
+    (code, name, type, subtype, assetClass) => {
+      expect(
+        classifyAggregatorInvestment({ code, name, type, subtype }),
+      ).toEqual({
+        status: "mapped",
+        assetClass,
+        suggestedAssetClass: null,
+      });
+    },
+  );
+
+  it.each([
+    [null, "CDB Banco Inter 100% CDI", "FIXED_INCOME", "CDB", "CDI"],
+    [null, "Fundo DI Liquidez", "MUTUAL_FUND", "FIXED_INCOME_FUND", "CDI"],
+    [null, "Tesouro IPCA+ 2029", "FIXED_INCOME", "TREASURY", "IMAB5"],
+    [null, "Fundo IMA-B 5+", "MUTUAL_FUND", null, "IMAB5P"],
+    [null, "Tesouro Prefixado 2028", "FIXED_INCOME", "TREASURY", "IRFM"],
+    ["IVVB11", "iShares S&P 500", "EQUITY", "ETF", "GLOBAL"],
+    ["BOVV11", "It Now IBOV Fundo de Índice", "EQUITY", "ETF", "IBOV"],
+  ] as const)(
+    "RN-13 (CA2): %s / %s é classificado como suggested (%s)",
+    (code, name, type, subtype, suggestedAssetClass) => {
+      expect(
+        classifyAggregatorInvestment({ code, name, type, subtype }),
+      ).toEqual({
+        status: "suggested",
+        assetClass: null,
+        suggestedAssetClass,
+      });
+    },
+  );
+
+  it.each([
+    ["COE-123", "COE Autocall", "COE", null],
+    [null, "Fundo Multimercado Alpha", "MUTUAL_FUND", "MULTIMARKET"],
+    ["HGLG11", "CSHG Logística FII", "EQUITY", "REAL_ESTATE_FUND"],
+  ] as const)(
+    "RN-13 (CA3): %s / %s sem correspondência fica pending",
+    (code, name, type, subtype) => {
+      expect(
+        classifyAggregatorInvestment({ code, name, type, subtype }),
+      ).toEqual({
+        status: "pending",
+        assetClass: null,
+        suggestedAssetClass: null,
+      });
+    },
+  );
 });

@@ -182,3 +182,111 @@ export function groupByClass(positions: readonly Position[]): GroupedPositions {
     ),
   };
 }
+
+/** Estado de mapeamento de um investimento sincronizado pelo agregador (F11). */
+export type AggregatorMappingStatus =
+  "mapped" | "suggested" | "pending" | "outside_strategy";
+
+export interface AggregatorInvestmentInput {
+  code: string | null;
+  name: string;
+  type: string | null;
+  subtype: string | null;
+}
+
+export type AggregatorClassification =
+  | { status: "mapped"; assetClass: AssetClass; suggestedAssetClass: null }
+  | { status: "suggested"; assetClass: null; suggestedAssetClass: AssetClass }
+  | { status: "pending"; assetClass: null; suggestedAssetClass: null };
+
+const CDI_SUBTYPES = new Set(["CDB", "RDB", "LC", "DI", "FIXED_INCOME_FUND"]);
+
+function hasTerm(text: string, terms: readonly string[]): boolean {
+  if (!text) return false;
+  return terms.some((term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(
+      `(?:^|[\\s\\-_/(),.])${escaped}(?:$|[\\s\\-_/(),.])`,
+    ).test(text);
+  });
+}
+
+function suggestAssetClass(
+  code: string,
+  name: string,
+  type: string,
+  subtype: string,
+): AssetClass | null {
+  if (hasTerm(name, ["IMA-B 5+", "IMAB5+", "IMAB5P"])) return "IMAB5P";
+  if (hasTerm(name, ["IMA-B 5", "IMAB5", "IPCA", "IPCA+"])) return "IMAB5";
+  if (hasTerm(name, ["IRF-M", "IRFM", "PREFIXADO", "LTN", "NTN-F"])) {
+    return "IRFM";
+  }
+  const globalTerms = [
+    "GLOBAL",
+    "S&P 500",
+    "SP500",
+    "IVVB11",
+    "ACWI",
+    "VT",
+    "EXTERIOR",
+    "INTERNACIONAL",
+  ];
+  if (hasTerm(name, globalTerms) || hasTerm(code, globalTerms)) {
+    return "GLOBAL";
+  }
+  const isEquityLike =
+    type === "EQUITY" || subtype === "ETF" || subtype === "STOCK";
+  const ibovTerms = ["IBOV", "BOV", "ACOES BRASIL", "AÇÕES BRASIL"];
+  if (isEquityLike && (hasTerm(name, ibovTerms) || hasTerm(code, ibovTerms))) {
+    return "IBOV";
+  }
+  const isCdiCandidate =
+    CDI_SUBTYPES.has(subtype) ||
+    ((type === "FIXED_INCOME" || type === "MUTUAL_FUND") &&
+      hasTerm(name, ["CDB", "RDB", "DI", "SELIC", "POS-FIXADO", "PÓS-FIXADO"]));
+  if (isCdiCandidate) return "CDI";
+  return null;
+}
+
+/**
+ * RN-13 / F11: classifica um investimento do agregador em `mapped` (regra
+ * inequívoca da RN-13), `suggested` (indício pelos metadados) ou `pending`.
+ */
+export function classifyAggregatorInvestment(
+  input: AggregatorInvestmentInput,
+): AggregatorClassification {
+  const code = typeof input.code === "string" ? input.code.trim() : "";
+  if (code) {
+    const byCode = classifyPosition(code);
+    if (byCode.mapping === "automatic" && byCode.assetClass !== null) {
+      return {
+        status: "mapped",
+        assetClass: byCode.assetClass,
+        suggestedAssetClass: null,
+      };
+    }
+  }
+  const byName = classifyPosition(input.name);
+  if (byName.mapping === "automatic" && byName.assetClass !== null) {
+    return {
+      status: "mapped",
+      assetClass: byName.assetClass,
+      suggestedAssetClass: null,
+    };
+  }
+  const suggested = suggestAssetClass(
+    normalize(code),
+    normalize(input.name),
+    normalize(input.type ?? ""),
+    normalize(input.subtype ?? ""),
+  );
+  if (suggested !== null) {
+    return {
+      status: "suggested",
+      assetClass: null,
+      suggestedAssetClass: suggested,
+    };
+  }
+  return { status: "pending", assetClass: null, suggestedAssetClass: null };
+}
