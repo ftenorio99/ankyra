@@ -1,5 +1,5 @@
 {
-  "id": "cd5d1026-5308-490b-958f-c11125ba2160",
+  "id": "43f6aed4-b985-47d7-9670-aea3fa700288",
   "prevId": "aaa4d648-3a95-4f7b-ba8e-8e024d1d5b57",
   "version": "7",
   "dialect": "postgresql",
@@ -898,6 +898,74 @@
         "monthly_returns_competence_format": {
           "name": "monthly_returns_competence_format",
           "value": "\"monthly_returns\".\"competence\" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.open_finance_webhook_events": {
+      "name": "open_finance_webhook_events",
+      "schema": "",
+      "columns": {
+        "event_id": {
+          "name": "event_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "event": {
+          "name": "event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claim_token": {
+          "name": "claim_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "claimed_at": {
+          "name": "claimed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "processed_at": {
+          "name": "processed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "open_finance_webhook_events_status_values": {
+          "name": "open_finance_webhook_events_status_values",
+          "value": "\"open_finance_webhook_events\".\"status\" IN ('processing', 'processed')"
         }
       },
       "isRLSEnabled": false

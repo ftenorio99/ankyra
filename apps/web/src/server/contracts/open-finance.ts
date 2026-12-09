@@ -58,19 +58,23 @@ export type ConnectionDto = {
 
 export const pluggyWebhookPayloadSchema = z.object({
   event: z.string().trim().min(1),
+  eventId: z.uuid(),
   itemId: z.uuid(),
 });
 
 export type OpenFinanceSyncJobResponse = {
   processed: number;
   acquired: number;
+  unchanged: number;
   pending: number;
   failed: number;
+  skipped: number;
+  rateLimited: boolean;
 };
 
 export type PluggyWebhookResponse = {
   ok: true;
-  action: "synced" | "ignored";
+  action: "synced" | "ignored" | "duplicate";
 };
 
 export type ConnectionCreatedResponse = {

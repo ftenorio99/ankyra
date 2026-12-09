@@ -436,3 +436,29 @@ export const investments = pgTable(
     ),
   ],
 );
+
+// Eventos de webhook do Open Finance (SPEC-85): deduplicação persistente por
+// `event_id` com *fencing* por `claim_token` e recuperação de *claims* expirados.
+export const openFinanceWebhookEvents = pgTable(
+  "open_finance_webhook_events",
+  {
+    eventId: uuid("event_id").primaryKey(),
+    event: text("event").notNull(),
+    itemId: uuid("item_id").notNull(),
+    status: text("status").notNull(),
+    claimToken: uuid("claim_token").notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "open_finance_webhook_events_status_values",
+      sql`${table.status} IN ('processing', 'processed')`,
+    ),
+  ],
+);

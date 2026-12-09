@@ -129,16 +129,6 @@ export class PluggyClient {
     )) as PluggyResource;
   }
 
-  /** Solicita nova coleta assíncrona do item no provedor (`PATCH /items/{id}`). */
-  async updateItem(itemId: string): Promise<PluggyResource> {
-    return (await this.request(
-      "update item",
-      `/items/${encodeURIComponent(itemId)}`,
-      { method: "PATCH", body: JSON.stringify({}) },
-      itemSchema,
-    )) as PluggyResource;
-  }
-
   /** Lista uma página de investimentos de um item. */
   async listInvestments(
     itemId: string,
