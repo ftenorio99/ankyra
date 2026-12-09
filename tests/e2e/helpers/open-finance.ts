@@ -1,0 +1,136 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+const require = createRequire(
+  resolve(__dirname, "../../../apps/web/package.json"),
+);
+
+async function withClient<T>(
+  run: (client: import("pg").Client) => Promise<T>,
+): Promise<T> {
+  const url = process.env.DATABASE_URL;
+  if (!url || !new URL(url).pathname.endsWith("/ankyra_e2e")) {
+    throw new Error("O helper Open Finance só roda contra o banco ankyra_e2e.");
+  }
+  const { Client } = require("pg") as typeof import("pg");
+  const client = new Client({ connectionString: url });
+  await client.connect();
+  try {
+    return await run(client);
+  } finally {
+    await client.end();
+  }
+}
+
+export type SeedInvestment = {
+  id?: string;
+  sourceInvestmentId: string;
+  code: string | null;
+  name: string;
+  type: string | null;
+  subtype: string | null;
+  balanceCents: number | null;
+  amountOriginalCents?: number | null;
+  currencyCode?: string | null;
+  mappingStatus: "mapped" | "suggested" | "pending" | "outside_strategy";
+  mappingSource?: "automatic" | "manual";
+  assetClass?: string | null;
+  suggestedAssetClass?: string | null;
+};
+
+/** Semeia conexão e investimentos para o usuário de e2e (ou outro usuário). */
+export async function seedOpenFinanceInvestments(
+  email: string,
+  items: SeedInvestment[],
+  itemId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+): Promise<string[]> {
+  return withClient(async (client) => {
+    const userRes = await client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    let userId = userRes.rows[0]?.id;
+    if (!userId) {
+      userId = `e2e-${email}`;
+      await client.query(
+        `INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
+        [userId, "Outro", email],
+      );
+    }
+
+    const connRes = await client.query<{ id: string }>(
+      `INSERT INTO connections (user_id, item_id, environment, connector_id, connector_name, status, execution_status, imported, last_acquired, last_rejected)
+       VALUES ($1, $2, 'sandbox', '601', 'Itaú', 'UPDATED', 'SUCCESS', true, true, 0)
+       ON CONFLICT (item_id) DO UPDATE SET updated_at = now()
+       RETURNING id`,
+      [userId, itemId],
+    );
+    const connectionId = connRes.rows[0]!.id;
+
+    const ids: string[] = [];
+    for (const item of items) {
+      const res = await client.query<{ id: string }>(
+        `INSERT INTO investments (
+           connection_id, user_id, source_investment_id, code, name, type, subtype,
+           balance_cents, amount_original_cents, currency_code,
+           mapping_status, mapping_source, asset_class, suggested_asset_class, observed_at
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
+         ON CONFLICT (connection_id, source_investment_id) DO UPDATE SET
+           mapping_status = excluded.mapping_status,
+           mapping_source = excluded.mapping_source,
+           asset_class = excluded.asset_class,
+           suggested_asset_class = excluded.suggested_asset_class,
+           balance_cents = excluded.balance_cents
+         RETURNING id`,
+        [
+          connectionId,
+          userId,
+          item.sourceInvestmentId,
+          item.code,
+          item.name,
+          item.type,
+          item.subtype,
+          item.balanceCents,
+          item.amountOriginalCents ?? item.balanceCents,
+          item.currencyCode ?? "BRL",
+          item.mappingStatus,
+          item.mappingSource ?? "automatic",
+          item.assetClass ?? null,
+          item.suggestedAssetClass ?? null,
+        ],
+      );
+      ids.push(res.rows[0]!.id);
+    }
+    return ids;
+  });
+}
+
+/** Remove conexões, investimentos e posições Open Finance semeados no e2e. */
+export async function clearOpenFinanceInvestments(
+  email: string,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `DELETE FROM positions WHERE origin = 'open_finance' AND user_id IN (SELECT id FROM "user" WHERE email = $1)`,
+      [email],
+    );
+    await client.query(
+      `DELETE FROM connections WHERE user_id IN (SELECT id FROM "user" WHERE email = $1)`,
+      [email],
+    );
+  });
+}
+
+/** Conta posições Open Finance do usuário no banco de e2e. */
+export async function countOpenFinancePositions(
+  email: string,
+): Promise<number> {
+  return withClient(async (client) => {
+    const res = await client.query<{ total: string }>(
+      `SELECT count(*)::text AS total FROM positions WHERE origin = 'open_finance' AND user_id IN (SELECT id FROM "user" WHERE email = $1)`,
+      [email],
+    );
+    return Number(res.rows[0]?.total ?? "0");
+  });
+}
