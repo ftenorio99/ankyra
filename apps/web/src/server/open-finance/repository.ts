@@ -1,6 +1,11 @@
-import { count, eq, sql } from "drizzle-orm";
+import type {
+  AggregatorClassification,
+  AggregatorMappingStatus,
+  AssetClass,
+} from "@ankyra/core";
+import { and, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
-import { connections, investments } from "../../db/schema";
+import { connections, investments, positions } from "../../db/schema";
 
 /** Conexão gravada, como o repositório a devolve. */
 export type ConnectionRow = {
@@ -54,6 +59,7 @@ export type InvestmentValues = {
   amountOriginalCents: number | null;
   currencyCode: string | null;
   observedAt: Date;
+  classification: AggregatorClassification;
 };
 
 const connectionColumns = {
@@ -144,9 +150,206 @@ async function countInvestments(
   return row?.total ?? 0;
 }
 
+type ExistingInvestmentRow = {
+  id: string;
+  sourceInvestmentId: string;
+  mappingStatus: string;
+  mappingSource: string;
+  assetClass: string | null;
+  suggestedAssetClass: string | null;
+  positionId: string | null;
+};
+
+type EffectiveMapping = {
+  mappingStatus: AggregatorMappingStatus;
+  mappingSource: "automatic" | "manual";
+  assetClass: AssetClass | null;
+  suggestedAssetClass: AssetClass | null;
+};
+
+function normalizePositionCode(code: string | null, name: string): string {
+  const raw = (code ?? "").trim() || name.trim() || "ATIVO";
+  return raw.replace(/\s+/g, " ").slice(0, 60);
+}
+
+function resolveEffectiveMapping(
+  existing: ExistingInvestmentRow | undefined,
+  incoming: InvestmentValues,
+): EffectiveMapping {
+  if (existing?.mappingSource === "manual") {
+    return {
+      mappingStatus: existing.mappingStatus as AggregatorMappingStatus,
+      mappingSource: "manual",
+      assetClass: existing.assetClass as AssetClass | null,
+      suggestedAssetClass: existing.suggestedAssetClass as AssetClass | null,
+    };
+  }
+  return {
+    mappingStatus: incoming.classification.status,
+    mappingSource: "automatic",
+    assetClass: incoming.classification.assetClass,
+    suggestedAssetClass: incoming.classification.suggestedAssetClass,
+  };
+}
+
+async function syncLinkedPosition(
+  tx: Database,
+  userId: string,
+  existingPositionId: string | null,
+  item: InvestmentValues,
+  effective: EffectiveMapping,
+  positionsToDelete: string[],
+): Promise<string | null> {
+  const shouldExpose =
+    item.balanceCents !== null &&
+    (effective.mappingStatus === "mapped" ||
+      effective.mappingStatus === "outside_strategy");
+  if (!shouldExpose) {
+    if (existingPositionId) positionsToDelete.push(existingPositionId);
+    return null;
+  }
+
+  const posValues = {
+    code: normalizePositionCode(item.code, item.name),
+    description: item.name,
+    assetClass:
+      effective.mappingStatus === "mapped" ? effective.assetClass : null,
+    mapping:
+      effective.mappingStatus === "outside_strategy"
+        ? "manual"
+        : effective.mappingSource,
+    valueCents: item.balanceCents!,
+    updatedAt: item.observedAt,
+  };
+
+  if (existingPositionId) {
+    const updated = await tx
+      .update(positions)
+      .set(posValues)
+      .where(
+        and(eq(positions.id, existingPositionId), eq(positions.userId, userId)),
+      )
+      .returning({ id: positions.id });
+    if (updated[0]) return updated[0].id;
+  }
+
+  const [inserted] = await tx
+    .insert(positions)
+    .values({
+      userId,
+      origin: "open_finance",
+      ...posValues,
+    })
+    .returning({ id: positions.id });
+  if (!inserted) {
+    throw new Error("falha ao criar posição vinculada");
+  }
+  return inserted.id;
+}
+
+async function replaceConnectionInvestments(
+  tx: Database,
+  userId: string,
+  connectionId: string,
+  items: InvestmentValues[],
+): Promise<number> {
+  const existingRows = await tx
+    .select({
+      id: investments.id,
+      sourceInvestmentId: investments.sourceInvestmentId,
+      mappingStatus: investments.mappingStatus,
+      mappingSource: investments.mappingSource,
+      assetClass: investments.assetClass,
+      suggestedAssetClass: investments.suggestedAssetClass,
+      positionId: investments.positionId,
+    })
+    .from(investments)
+    .where(eq(investments.connectionId, connectionId));
+
+  const existingBySource = new Map(
+    existingRows.map((row) => [row.sourceInvestmentId, row]),
+  );
+  const incomingSources = new Set(items.map((item) => item.sourceInvestmentId));
+  const positionsToDelete: string[] = [];
+  const removedInvestmentIds: string[] = [];
+
+  for (const row of existingRows) {
+    if (!incomingSources.has(row.sourceInvestmentId)) {
+      removedInvestmentIds.push(row.id);
+      if (row.positionId) positionsToDelete.push(row.positionId);
+    }
+  }
+
+  if (removedInvestmentIds.length > 0) {
+    await tx
+      .delete(investments)
+      .where(inArray(investments.id, removedInvestmentIds));
+  }
+
+  const now = new Date();
+  for (const item of items) {
+    const existing = existingBySource.get(item.sourceInvestmentId);
+    const effective = resolveEffectiveMapping(existing, item);
+    const positionId = await syncLinkedPosition(
+      tx,
+      userId,
+      existing?.positionId ?? null,
+      item,
+      effective,
+      positionsToDelete,
+    );
+    const rowValues = {
+      code: item.code,
+      isin: item.isin,
+      name: item.name,
+      type: item.type,
+      subtype: item.subtype,
+      quantity: quantityColumn(item.quantity),
+      balanceCents: item.balanceCents,
+      amountOriginalCents: item.amountOriginalCents,
+      currencyCode: item.currencyCode,
+      mappingStatus: effective.mappingStatus,
+      mappingSource: effective.mappingSource,
+      assetClass: effective.assetClass,
+      suggestedAssetClass: effective.suggestedAssetClass,
+      positionId,
+      observedAt: item.observedAt,
+      updatedAt: now,
+    };
+
+    if (existing) {
+      await tx
+        .update(investments)
+        .set(rowValues)
+        .where(eq(investments.id, existing.id));
+    } else {
+      await tx.insert(investments).values({
+        connectionId,
+        userId,
+        sourceInvestmentId: item.sourceInvestmentId,
+        ...rowValues,
+      });
+    }
+  }
+
+  if (positionsToDelete.length > 0) {
+    await tx
+      .delete(positions)
+      .where(
+        and(
+          eq(positions.userId, userId),
+          inArray(positions.id, positionsToDelete),
+        ),
+      );
+  }
+
+  return items.length;
+}
+
 /**
  * Persiste uma aquisição numa transação: a conexão (upsert por `itemId`) e,
- * quando `replaceInvestments`, a substituição dos investimentos da conexão.
+ * quando `replaceInvestments`, a substituição dos investimentos da conexão,
+ * preservando classificações manuais e sincronizando posições confirmadas.
  * Sem substituição (aquisição incompleta), o conjunto anterior permanece.
  * Devolve a conexão e a contagem final de investimentos.
  */
@@ -167,34 +370,14 @@ export async function saveAcquisition(
       input.itemId,
       input.connection,
     );
-    let count: number;
-    if (input.replaceInvestments) {
-      await tx
-        .delete(investments)
-        .where(eq(investments.connectionId, connection.id));
-      if (input.investments.length > 0) {
-        await tx.insert(investments).values(
-          input.investments.map((item) => ({
-            connectionId: connection.id,
-            userId: input.userId,
-            sourceInvestmentId: item.sourceInvestmentId,
-            code: item.code,
-            isin: item.isin,
-            name: item.name,
-            type: item.type,
-            subtype: item.subtype,
-            quantity: quantityColumn(item.quantity),
-            balanceCents: item.balanceCents,
-            amountOriginalCents: item.amountOriginalCents,
-            currencyCode: item.currencyCode,
-            observedAt: item.observedAt,
-          })),
-        );
-      }
-      count = input.investments.length;
-    } else {
-      count = await countInvestments(tx, connection.id);
-    }
+    const count = input.replaceInvestments
+      ? await replaceConnectionInvestments(
+          tx,
+          input.userId,
+          connection.id,
+          input.investments,
+        )
+      : await countInvestments(tx, connection.id);
     return { connection, investments: count };
   });
 }

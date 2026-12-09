@@ -400,6 +400,13 @@ export const investments = pgTable(
     balanceCents: bigint("balance_cents", { mode: "number" }),
     amountOriginalCents: bigint("amount_original_cents", { mode: "number" }),
     currencyCode: text("currency_code"),
+    mappingStatus: text("mapping_status").notNull().default("pending"),
+    mappingSource: text("mapping_source").notNull().default("automatic"),
+    assetClass: text("asset_class"),
+    suggestedAssetClass: text("suggested_asset_class"),
+    positionId: uuid("position_id").references(() => positions.id, {
+      onDelete: "set null",
+    }),
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
@@ -414,5 +421,17 @@ export const investments = pgTable(
       table.sourceInvestmentId,
     ),
     index("investments_user_id_idx").on(table.userId),
+    check(
+      "investments_mapping_status_values",
+      sql`${table.mappingStatus} IN ('mapped', 'suggested', 'pending', 'outside_strategy')`,
+    ),
+    check(
+      "investments_mapping_source_values",
+      sql`${table.mappingSource} IN ('automatic', 'manual')`,
+    ),
+    check(
+      "investments_mapped_has_class",
+      sql`${table.mappingStatus} <> 'mapped' OR ${table.assetClass} IS NOT NULL`,
+    ),
   ],
 );

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { groupByClass, type Position } from "@ankyra/core";
 import { getDb } from "../../db/client";
-import { connections, investments } from "../../db/schema";
+import { connections, investments, positions } from "../../db/schema";
 import {
   AcquisitionFailedError,
   EnvironmentIncompatibleError,
@@ -379,6 +380,11 @@ describe("syncConnection", () => {
       amountOriginalCents: 100,
       currencyCode: "BRL",
       observedAt: new Date(),
+      classification: {
+        status: "mapped",
+        assetClass: "IBOV",
+        suggestedAssetClass: null,
+      },
     });
     await expect(
       saveAcquisition(db, {
@@ -754,5 +760,358 @@ describe("syncConnection", () => {
     const rows = await db.select().from(investments);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.sourceInvestmentId).toBe("inv-1");
+  });
+
+  it("mapeia automaticamente e isola suggested/pending de positions e de atual (CA4/CA5)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-mapped",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                balance: 1500,
+              }),
+              investmentResource({
+                id: "inv-suggested",
+                code: null,
+                name: "CDB Banco Inter 100% CDI",
+                type: "FIXED_INCOME",
+                subtype: "CDB",
+                balance: 2000,
+              }),
+              investmentResource({
+                id: "inv-pending",
+                code: "COE-1",
+                name: "COE Autocall",
+                type: "COE",
+                subtype: null,
+                balance: 3000,
+              }),
+            ],
+            total: 3,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const invRows = await db.select().from(investments);
+    expect(invRows).toHaveLength(3);
+    const bySource = new Map(invRows.map((r) => [r.sourceInvestmentId, r]));
+    expect(bySource.get("inv-mapped")?.mappingStatus).toBe("mapped");
+    expect(bySource.get("inv-mapped")?.assetClass).toBe("IBOV");
+    expect(bySource.get("inv-mapped")?.positionId).toBeTruthy();
+
+    expect(bySource.get("inv-suggested")?.mappingStatus).toBe("suggested");
+    expect(bySource.get("inv-suggested")?.suggestedAssetClass).toBe("CDI");
+    expect(bySource.get("inv-suggested")?.assetClass).toBeNull();
+    expect(bySource.get("inv-suggested")?.positionId).toBeNull();
+
+    expect(bySource.get("inv-pending")?.mappingStatus).toBe("pending");
+    expect(bySource.get("inv-pending")?.assetClass).toBeNull();
+    expect(bySource.get("inv-pending")?.positionId).toBeNull();
+
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(1);
+    expect(posRows[0]?.origin).toBe("open_finance");
+    expect(posRows[0]?.mapping).toBe("automatic");
+    expect(posRows[0]?.assetClass).toBe("IBOV");
+    expect(posRows[0]?.valueCents).toBe(150000);
+
+    const grouped = groupByClass(
+      posRows.map((row): Position => ({
+        code: row.code,
+        assetClass: row.assetClass as Position["assetClass"],
+        mapping: row.mapping as Position["mapping"],
+        valueCents: row.valueCents,
+        updatedAt: "2026-12-09",
+      })),
+    );
+    expect(grouped.byClass.IBOV).toBe(150000);
+    expect(grouped.byClass.CDI).toBe(0);
+  });
+
+  it("preserva classificações manuais (mapped e outside_strategy) em nova aquisição completa (CA6)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-manual-mapped",
+                code: "XPTO11",
+                name: "Fundo XPTO",
+                type: "MUTUAL_FUND",
+                balance: 1000,
+              }),
+              investmentResource({
+                id: "inv-outside",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                balance: 500,
+              }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    // Simula revisão humana (7.3): inv-manual-mapped -> CDI (manual); inv-outside -> outside_strategy.
+    await db
+      .update(investments)
+      .set({
+        mappingStatus: "mapped",
+        mappingSource: "manual",
+        assetClass: "CDI",
+        suggestedAssetClass: null,
+      })
+      .where(eq(investments.sourceInvestmentId, "inv-manual-mapped"));
+    await db
+      .update(investments)
+      .set({
+        mappingStatus: "outside_strategy",
+        mappingSource: "manual",
+        assetClass: null,
+        suggestedAssetClass: null,
+      })
+      .where(eq(investments.sourceInvestmentId, "inv-outside"));
+
+    // Nova coleta completa com saldos atualizados.
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-manual-mapped",
+                code: "XPTO11",
+                name: "Fundo XPTO",
+                type: "MUTUAL_FUND",
+                balance: 1250,
+              }),
+              investmentResource({
+                id: "inv-outside",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                balance: 700,
+              }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const invRows = await db.select().from(investments);
+    const bySource = new Map(invRows.map((r) => [r.sourceInvestmentId, r]));
+    expect(bySource.get("inv-manual-mapped")?.mappingStatus).toBe("mapped");
+    expect(bySource.get("inv-manual-mapped")?.mappingSource).toBe("manual");
+    expect(bySource.get("inv-manual-mapped")?.assetClass).toBe("CDI");
+    expect(bySource.get("inv-manual-mapped")?.balanceCents).toBe(125000);
+
+    expect(bySource.get("inv-outside")?.mappingStatus).toBe("outside_strategy");
+    expect(bySource.get("inv-outside")?.mappingSource).toBe("manual");
+    expect(bySource.get("inv-outside")?.assetClass).toBeNull();
+
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    const grouped = groupByClass(
+      posRows.map((row): Position => ({
+        code: row.code,
+        assetClass: row.assetClass as Position["assetClass"],
+        mapping: row.mapping as Position["mapping"],
+        valueCents: row.valueCents,
+        updatedAt: "2026-12-09",
+      })),
+    );
+    expect(grouped.byClass.CDI).toBe(125000);
+    expect(grouped.byClass.IBOV).toBe(0);
+    expect(grouped.outsideStrategy).toHaveLength(1);
+    expect(grouped.outsideStrategy[0]?.valueCents).toBe(70000);
+  });
+
+  it("não cria position para investimento em moeda estrangeira (CA7)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-usd",
+                code: "WRLD11",
+                name: "WRLD11",
+                currencyCode: "USD",
+                balance: 500,
+                amountOriginal: 500,
+              }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const invRows = await db.select().from(investments);
+    expect(invRows).toHaveLength(1);
+    expect(invRows[0]?.balanceCents).toBeNull();
+    expect(invRows[0]?.positionId).toBeNull();
+
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(0);
+  });
+
+  it("remove investimento ausente e sua position sem afetar posições manual/csv (CA8)", async () => {
+    await db.insert(positions).values([
+      {
+        userId: USER,
+        code: "LCI MANUAL",
+        assetClass: "CDI",
+        mapping: "manual",
+        valueCents: 100000,
+        origin: "manual",
+      },
+      {
+        userId: USER,
+        code: "IRFM11",
+        assetClass: "IRFM",
+        mapping: "automatic",
+        valueCents: 50000,
+        origin: "csv",
+      },
+    ]);
+
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-1",
+                code: "BOVA11",
+                balance: 1000,
+              }),
+              investmentResource({
+                id: "inv-2",
+                code: "WRLD11",
+                balance: 2000,
+              }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    // Nova coleta completa sem inv-1.
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-2",
+                code: "WRLD11",
+                balance: 2100,
+              }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(3);
+    expect(posRows.some((p) => p.origin === "manual")).toBe(true);
+    expect(posRows.some((p) => p.origin === "csv")).toBe(true);
+    const ofPos = posRows.filter((p) => p.origin === "open_finance");
+    expect(ofPos).toHaveLength(1);
+    expect(ofPos[0]?.code).toBe("WRLD11");
+    expect(ofPos[0]?.valueCents).toBe(210000);
+  });
+
+  it("aquisição incompleta preserva investments, classificações manuais e positions (CA9)", async () => {
+    await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-1",
+                code: "BOVA11",
+                balance: 1000,
+              }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    await db
+      .update(investments)
+      .set({
+        mappingStatus: "mapped",
+        mappingSource: "manual",
+        assetClass: "CDI",
+      })
+      .where(
+        and(
+          eq(investments.userId, USER),
+          eq(investments.sourceInvestmentId, "inv-1"),
+        ),
+      );
+
+    // Tentativa parcial / rejeitada (acquired = false).
+    const res = await syncConnection(
+      input(
+        makeClient({
+          listInvestments: async () => ({
+            results: [
+              investmentResource({ id: "inv-bad", currencyCode: undefined }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    expect(res.acquired).toBe(false);
+
+    const invRows = await db.select().from(investments);
+    expect(invRows).toHaveLength(1);
+    expect(invRows[0]?.sourceInvestmentId).toBe("inv-1");
+    expect(invRows[0]?.mappingSource).toBe("manual");
+    expect(invRows[0]?.assetClass).toBe("CDI");
+
+    const posRows = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posRows).toHaveLength(1);
+    expect(posRows[0]?.valueCents).toBe(100000);
   });
 });

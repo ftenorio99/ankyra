@@ -1,3 +1,4 @@
+import { classifyAggregatorInvestment } from "@ankyra/core";
 import type { Database } from "../../db/client";
 import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
@@ -242,18 +243,23 @@ function normalizeInvestment(
   if (!sourceInvestmentId) return null;
   const money = convertInvestmentMoney(resource);
   if (money.rejected) return null;
+  const code = resourceString(resource, "code");
+  const name = resourceString(resource, "name") ?? "";
+  const type = resourceString(resource, "type");
+  const subtype = resourceString(resource, "subtype");
   return {
     sourceInvestmentId,
-    code: resourceString(resource, "code"),
+    code,
     isin: resourceString(resource, "isin"),
-    name: resourceString(resource, "name") ?? "",
-    type: resourceString(resource, "type"),
-    subtype: resourceString(resource, "subtype"),
+    name,
+    type,
+    subtype,
     quantity: resourceNumber(resource, "quantity"),
     balanceCents: money.balanceCents,
     amountOriginalCents: money.amountOriginalCents,
     currencyCode: resourceString(resource, "currencyCode"),
     observedAt,
+    classification: classifyAggregatorInvestment({ code, name, type, subtype }),
   };
 }
 
