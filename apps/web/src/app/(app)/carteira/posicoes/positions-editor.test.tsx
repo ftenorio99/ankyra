@@ -24,6 +24,8 @@ function position(overrides: Partial<PositionDto>): PositionDto {
     valueCents: 100_000,
     averagePriceCents: null,
     quantity: null,
+    quantitySource: null,
+    averagePriceSource: null,
     origin: "manual",
     updatedAt: UPDATED,
     ...overrides,
@@ -384,5 +386,38 @@ describe("PositionsEditor: quantidade (CA14)", () => {
       <PositionsEditor initialPositions={[position({ quantity: 1_500 })]} />,
     );
     expect(screen.getByLabelText("Quantidade")).toHaveValue("1.500");
+  });
+
+  it("exibe origem e procedência por campo em posições Open Finance (SPEC-86 CA7)", () => {
+    render(
+      <PositionsEditor
+        initialPositions={[
+          position({
+            origin: "open_finance",
+            quantity: 10,
+            quantitySource: "institution",
+            averagePriceCents: null,
+            averagePriceSource: null,
+          }),
+          position({
+            id: ID_CDB,
+            code: "IVVB11",
+            origin: "open_finance",
+            quantity: 5,
+            quantitySource: "institution",
+            averagePriceCents: 30_000,
+            averagePriceSource: "manual",
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getAllByText("Origem: Open Finance")).toHaveLength(2);
+    expect(screen.getAllByText("Da instituição")).toHaveLength(2);
+    expect(screen.getByText("Informado por você")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Sem preço médio na instituição — informe para estimar imposto",
+      ),
+    ).toBeInTheDocument();
   });
 });

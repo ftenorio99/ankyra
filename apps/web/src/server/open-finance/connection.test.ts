@@ -1121,4 +1121,178 @@ describe("syncConnection", () => {
     expect(posRows).toHaveLength(1);
     expect(posRows[0]?.valueCents).toBe(100000);
   });
+
+  it("SPEC-86 CA1–CA4: importa quantidade inteira apenas para ETF, não arredonda frações, não fabrica preço médio e preserva dados manuais", async () => {
+    // CA2: ETF fracionário (10.5) não arredonda: quantity = null sem rejeitar a posição.
+    await syncConnection(
+      input(
+        makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-07T10:00:00.000Z" }),
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-etf-int",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                quantity: 10.5,
+                balance: 1500,
+                amountOriginal: 1200,
+              }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const [posFrac] = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    expect(posFrac?.quantity).toBeNull();
+    expect(posFrac?.quantitySource).toBeNull();
+    expect(posFrac?.valueCents).toBe(150_000);
+
+    // CA1 + CA3: ETF inteiro (12) importa quantity=12 (institution) e averagePriceCents=null (sem amountOriginal / quantity);
+    // LCI (exempt) não importa quantidade da instituição.
+    await syncConnection(
+      input(
+        makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-08T10:00:00.000Z" }),
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-etf-int",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                quantity: 12,
+                balance: 1500,
+                amountOriginal: 1200,
+              }),
+              investmentResource({
+                id: "inv-lci",
+                code: "LCI Banco X",
+                name: "LCI Banco X",
+                type: "FIXED_INCOME",
+                subtype: "LCI",
+                quantity: 5,
+                balance: 3000,
+                amountOriginal: 3000,
+              }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const pos1 = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    const byCode1 = new Map(pos1.map((p) => [p.code, p]));
+
+    expect(byCode1.get("BOVA11")?.quantity).toBe("12");
+    expect(byCode1.get("BOVA11")?.quantitySource).toBe("institution");
+    expect(byCode1.get("BOVA11")?.averagePriceCents).toBeNull();
+    expect(byCode1.get("BOVA11")?.averagePriceSource).toBeNull();
+    expect(byCode1.get("LCI Banco X")?.quantity).toBeNull();
+    expect(byCode1.get("LCI Banco X")?.quantitySource).toBeNull();
+
+    // CA4: usuário complementa manualmente o preço médio de BOVA11.
+    await db
+      .update(positions)
+      .set({
+        averagePriceCents: 11_000,
+        averagePriceSource: "manual",
+      })
+      .where(eq(positions.id, byCode1.get("BOVA11")!.id));
+
+    // Nova sincronização válida: BOVA11 atualiza quantity da instituição (12 -> 15) preservando averagePriceCents manual (11_000).
+    await syncConnection(
+      input(
+        makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-09T10:00:00.000Z" }),
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-etf-int",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                quantity: 15,
+                balance: 1950,
+                amountOriginal: 1500,
+              }),
+              investmentResource({
+                id: "inv-lci",
+                code: "LCI Banco X",
+                name: "LCI Banco X",
+                type: "FIXED_INCOME",
+                subtype: "LCI",
+                quantity: 5,
+                balance: 3100,
+                amountOriginal: 3000,
+              }),
+            ],
+            total: 2,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+
+    const pos2 = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.userId, USER));
+    const byCode2 = new Map(pos2.map((p) => [p.code, p]));
+    expect(byCode2.get("BOVA11")?.quantity).toBe("15");
+    expect(byCode2.get("BOVA11")?.quantitySource).toBe("institution");
+    expect(byCode2.get("BOVA11")?.averagePriceCents).toBe(11_000);
+    expect(byCode2.get("BOVA11")?.averagePriceSource).toBe("manual");
+    expect(byCode2.get("BOVA11")?.valueCents).toBe(195_000);
+
+    // CA4: se usuário também informou quantity manual, nova sincronização não sobrescreve quantity.
+    await db
+      .update(positions)
+      .set({ quantity: "20", quantitySource: "manual" })
+      .where(eq(positions.id, byCode2.get("BOVA11")!.id));
+    await syncConnection(
+      input(
+        makeClient({
+          getItem: async () =>
+            itemResource({ lastUpdatedAt: "2026-12-10T10:00:00.000Z" }),
+          listInvestments: async () => ({
+            results: [
+              investmentResource({
+                id: "inv-etf-int",
+                code: "BOVA11",
+                name: "BOVA11",
+                type: "ETF",
+                quantity: 99,
+                balance: 2100,
+                amountOriginal: 1500,
+              }),
+            ],
+            total: 1,
+            totalPages: 1,
+          }),
+        }),
+      ),
+    );
+    const [afterManualQty] = await db
+      .select()
+      .from(positions)
+      .where(eq(positions.id, byCode2.get("BOVA11")!.id));
+    expect(afterManualQty?.quantity).toBe("20");
+    expect(afterManualQty?.quantitySource).toBe("manual");
+    expect(afterManualQty?.valueCents).toBe(210_000);
+  });
 });

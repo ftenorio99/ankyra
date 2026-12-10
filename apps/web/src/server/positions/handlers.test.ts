@@ -29,6 +29,8 @@ function row(overrides: Partial<PositionRow> & { userId?: string }) {
     valueCents: 100_000,
     averagePriceCents: null,
     quantity: null,
+    quantitySource: null,
+    averagePriceSource: null,
     origin: "manual" as const,
     updatedAt: BEFORE,
     ...overrides,
@@ -106,7 +108,9 @@ describe("GET /api/posicoes (CA5)", () => {
       mapping: "automatic",
       valueCents: 100_000,
       averagePriceCents: null,
+      averagePriceSource: null,
       quantity: null,
+      quantitySource: null,
       origin: "manual",
       updatedAt: BEFORE.toISOString(),
     });

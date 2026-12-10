@@ -100,6 +100,8 @@ function position(
     valueCents,
     quantity: null,
     averagePriceCents: null,
+    quantitySource: null,
+    averagePriceSource: null,
     origin: "manual",
     updatedAt: "2026-11-10T15:00:00.000Z",
   };

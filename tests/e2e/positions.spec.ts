@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn } from "./helpers/auth";
+import { E2E_USER, signIn } from "./helpers/auth";
+import {
+  clearOpenFinanceInvestments,
+  seedOpenFinancePosition,
+} from "./helpers/open-finance";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
 // --bg dos dois temas (DESIGN.md).
@@ -289,5 +293,93 @@ test.describe("quantidade nas posições", () => {
     expect(await savedPositions(page)).toMatchObject([
       { code: "BOVA11", quantity: 100 },
     ]);
+  });
+});
+
+test.describe("procedência Open Finance e complemento de preço médio (SPEC-86 CA7–CA9)", () => {
+  test.beforeEach(async () => {
+    await clearSignInRateLimit();
+    await clearOpenFinanceInvestments(E2E_USER.email);
+  });
+
+  test.afterEach(async () => {
+    await clearOpenFinanceInvestments(E2E_USER.email);
+  });
+
+  test("exibe procedência, complementa preço médio, rejeita entrada maliciosa e responde 404 em PATCH de id alheio", async ({
+    page,
+  }) => {
+    // CA9: /carteira/posicoes sem sessão redireciona para /entrar.
+    await page.goto("/carteira/posicoes");
+    await expect(page).toHaveURL(/\/entrar/);
+
+    await signIn(page);
+    await seedOpenFinancePosition(E2E_USER.email, {
+      code: "BOVA11",
+      description: "iShares Ibovespa",
+      assetClass: "IBOV",
+      valueCents: 150_000,
+      quantity: 12,
+      quantitySource: "institution",
+      averagePriceCents: null,
+      averagePriceSource: null,
+    });
+
+    await page.goto("/carteira/posicoes");
+    const bovaRow = row(page, "BOVA11");
+    await expect(bovaRow.getByText("Origem: Open Finance")).toBeVisible();
+    await expect(bovaRow.getByText("Da instituição")).toBeVisible();
+    await expect(
+      bovaRow.getByText(
+        "Sem preço médio na instituição — informe para estimar imposto",
+      ),
+    ).toBeVisible();
+
+    // CA9: entrada maliciosa em Preço médio é rejeitada sem gravar.
+    await bovaRow.getByLabel("Preço médio").fill("<script>alert(1)</script>");
+    await page.getByRole("button", { name: "Salvar posições" }).click();
+    await expect(
+      bovaRow.getByText("Preço médio inválido. Use números maiores que zero."),
+    ).toBeVisible();
+
+    // CA8: complementa Preço médio e salva; mantém origin=open_finance e quantitySource=institution.
+    await bovaRow.getByLabel("Preço médio").fill("110,00");
+    await page.getByRole("button", { name: "Salvar posições" }).click();
+    await expect(page.getByText("Posições salvas.")).toBeVisible();
+
+    await page.reload();
+    await expect(bovaRow.getByLabel("Preço médio")).toHaveValue("110,00");
+    await expect(bovaRow.getByText("Informado por você")).toBeVisible();
+    await expect(bovaRow.getByText("Da instituição")).toBeVisible();
+
+    const persisted = await page.evaluate(async () => {
+      const r = await fetch("/api/posicoes");
+      return (await r.json()) as {
+        positions: Array<{
+          code: string;
+          origin: string;
+          quantity: number | null;
+          quantitySource: string | null;
+          averagePriceCents: number | null;
+          averagePriceSource: string | null;
+        }>;
+      };
+    });
+    expect(persisted.positions.find((p) => p.code === "BOVA11")).toMatchObject({
+      origin: "open_finance",
+      quantity: 12,
+      quantitySource: "institution",
+      averagePriceCents: 11_000,
+      averagePriceSource: "manual",
+    });
+
+    // CA9: PATCH em id inexistente / não pertencente ao usuário responde 404.
+    const patchOther = await page.request.patch(
+      "/api/posicoes/00000000-0000-4000-8000-000000000999",
+      {
+        data: { averagePriceCents: 10_000 },
+      },
+    );
+    expect(patchOther.status()).toBe(404);
   });
 });

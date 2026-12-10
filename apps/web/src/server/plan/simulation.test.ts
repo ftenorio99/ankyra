@@ -352,4 +352,65 @@ describe("imposto estimado na simulação (CA10, CA11)", () => {
       expect(withData.explanation).toEqual(plain.explanation);
     }
   });
+
+  it("SPEC-86 CA6: ETF open_finance com quantidade da instituição e sem preço médio acusa missingData e passa a estimar após complemento", () => {
+    const withInstQtyOnly = simulate({
+      mode: "rebalance",
+      positions: [
+        {
+          code: "BOVA11",
+          assetClass: "IBOV",
+          mapping: "automatic",
+          valueCents: 100_000,
+          quantity: 10,
+          averagePriceCents: null,
+          updatedAt: FRESH,
+        },
+        {
+          code: "LCI",
+          assetClass: "CDI",
+          mapping: "automatic",
+          valueCents: 100_000,
+          quantity: null,
+          averagePriceCents: null,
+          updatedAt: FRESH,
+        },
+      ],
+    });
+    const ibovSaleMissing = withInstQtyOnly.orders.find(
+      (o) => o.assetClass === "IBOV",
+    );
+    expect(ibovSaleMissing?.tax?.missingData).toEqual([
+      { code: "BOVA11", missing: ["averagePrice"] },
+    ]);
+
+    const withManualAvgPrice = simulate({
+      mode: "rebalance",
+      positions: [
+        {
+          code: "BOVA11",
+          assetClass: "IBOV",
+          mapping: "automatic",
+          valueCents: 100_000,
+          quantity: 10,
+          averagePriceCents: 8_000,
+          updatedAt: FRESH,
+        },
+        {
+          code: "LCI",
+          assetClass: "CDI",
+          mapping: "automatic",
+          valueCents: 100_000,
+          quantity: null,
+          averagePriceCents: null,
+          updatedAt: FRESH,
+        },
+      ],
+    });
+    const ibovSaleEstimated = withManualAvgPrice.orders.find(
+      (o) => o.assetClass === "IBOV",
+    );
+    expect(ibovSaleEstimated?.tax?.missingData).toEqual([]);
+    expect(ibovSaleEstimated?.tax?.estimatedCents).toBeGreaterThan(0);
+  });
 });

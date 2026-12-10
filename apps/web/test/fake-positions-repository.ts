@@ -46,6 +46,22 @@ export function fakePositionsRepository(initial: StoredRow[] = []) {
           origin: existing?.origin ?? "manual",
           userId,
           ...values,
+          quantitySource:
+            values.quantity === null
+              ? null
+              : existing?.origin === "open_finance" &&
+                  existing.quantitySource === "institution" &&
+                  existing.quantity === values.quantity
+                ? "institution"
+                : "manual",
+          averagePriceSource:
+            values.averagePriceCents === null
+              ? null
+              : existing?.origin === "open_finance" &&
+                  existing.averagePriceSource === "institution" &&
+                  existing.averagePriceCents === values.averagePriceCents
+                ? "institution"
+                : "manual",
           updatedAt: now,
         };
       });
@@ -56,7 +72,16 @@ export function fakePositionsRepository(initial: StoredRow[] = []) {
       calls.push("update");
       const row = rows.find((r) => r.userId === userId && r.id === id);
       if (!row) return null;
-      Object.assign(row, values, { updatedAt: now });
+      Object.assign(row, values, {
+        ...(values.quantity !== undefined && {
+          quantitySource: values.quantity === null ? null : "manual",
+        }),
+        ...(values.averagePriceCents !== undefined && {
+          averagePriceSource:
+            values.averagePriceCents === null ? null : "manual",
+        }),
+        updatedAt: now,
+      });
       return strip(row);
     },
     async remove(userId, id) {
