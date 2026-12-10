@@ -1,6 +1,11 @@
 "use client";
 
-import { ASSET_CLASSES, type AssetClass, classifyPosition } from "@ankyra/core";
+import {
+  ASSET_CLASSES,
+  type AssetClass,
+  classifyPosition,
+  taxTreatment,
+} from "@ankyra/core";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -12,8 +17,10 @@ import {
 import { formatBRL, parseBRL } from "../../../../lib/format";
 import {
   POSITION_MESSAGES,
+  type FieldProvenance,
   type PositionDto,
   type PositionInput,
+  type PositionOrigin,
   type PositionsResponse,
   duplicateCodeIndexes,
   putPositionsSchema,
@@ -27,12 +34,15 @@ type ClassOption = "rule" | "outside" | AssetClass;
 type Row = {
   key: string;
   id?: string;
+  origin: PositionOrigin;
   code: string;
   description: string;
   classOption: ClassOption;
   value: string;
   averagePrice: string;
+  averagePriceSource: FieldProvenance | null;
   quantity: string;
+  quantitySource: FieldProvenance | null;
 };
 
 type Field =
@@ -66,6 +76,7 @@ function toRow(position: PositionDto): Row {
   return {
     key: position.id,
     id: position.id,
+    origin: position.origin,
     code: position.code,
     description: position.description,
     classOption:
@@ -77,10 +88,12 @@ function toRow(position: PositionDto): Row {
       position.averagePriceCents === null
         ? ""
         : centsToText(position.averagePriceCents),
+    averagePriceSource: position.averagePriceSource,
     quantity:
       position.quantity === null
         ? ""
         : quantityFormat.format(position.quantity),
+    quantitySource: position.quantitySource,
   };
 }
 
@@ -136,12 +149,15 @@ function newRow(): Row {
   newRowCount += 1;
   return {
     key: `new-${newRowCount}`,
+    origin: "manual",
     code: "",
     description: "",
     classOption: "rule",
     value: "",
     averagePrice: "",
+    averagePriceSource: null,
     quantity: "",
+    quantitySource: null,
   };
 }
 
@@ -332,6 +348,24 @@ export function PositionsEditor({
   );
 }
 
+const ORIGIN_LABEL: Record<PositionOrigin, string> = {
+  open_finance: "Open Finance",
+  csv: "CSV",
+  manual: "Manual",
+};
+
+function fieldProvenanceHint(
+  origin: PositionOrigin,
+  source: FieldProvenance | null,
+  emptyOpenFinanceEtfMessage?: string,
+): string | null {
+  if (source === "institution") return "Da instituição";
+  if (origin === "open_finance" && source === "manual") {
+    return "Informado por você";
+  }
+  return emptyOpenFinanceEtfMessage ?? null;
+}
+
 function PositionRowEditor({
   row,
   index,
@@ -349,6 +383,16 @@ function PositionRowEditor({
 }) {
   const id = useId();
   const suggested = classifyPosition(row.code).assetClass;
+  const isEtf =
+    row.code.trim() !== "" && taxTreatment(row.code.trim()) === "etf";
+  const averagePriceHint = fieldProvenanceHint(
+    row.origin,
+    row.averagePriceSource,
+    row.origin === "open_finance" && isEtf && row.averagePrice.trim() === ""
+      ? "Sem preço médio na instituição — informe para estimar imposto"
+      : undefined,
+  );
+  const quantityHint = fieldProvenanceHint(row.origin, row.quantitySource);
   const errorId = (field: string) => `${id}-${field}-error`;
   const describe = (field: Field) =>
     errors[field]
@@ -362,6 +406,7 @@ function PositionRowEditor({
       <legend className={styles.legend}>
         {row.code.trim() || `Posição ${index + 1}`}
       </legend>
+      <p className={styles.detail}>Origem: {ORIGIN_LABEL[row.origin]}</p>
       <div className={styles.field}>
         <label htmlFor={`${id}-code`} className={styles.fieldLabel}>
           Código
@@ -427,19 +472,27 @@ function PositionRowEditor({
         onChange={(value) => onChange({ value })}
         error={errors.valueCents}
       />
-      <ValueField
-        label="Preço médio"
-        prefix="R$"
-        value={row.averagePrice}
-        onChange={(averagePrice) => onChange({ averagePrice })}
-        error={errors.averagePriceCents}
-      />
-      <ValueField
-        label="Quantidade"
-        value={row.quantity}
-        onChange={(quantity) => onChange({ quantity })}
-        error={errors.quantity}
-      />
+      <div className={styles.field}>
+        <ValueField
+          label="Preço médio"
+          prefix="R$"
+          value={row.averagePrice}
+          onChange={(averagePrice) => onChange({ averagePrice })}
+          error={errors.averagePriceCents}
+        />
+        {averagePriceHint ? (
+          <p className={styles.detail}>{averagePriceHint}</p>
+        ) : null}
+      </div>
+      <div className={styles.field}>
+        <ValueField
+          label="Quantidade"
+          value={row.quantity}
+          onChange={(quantity) => onChange({ quantity })}
+          error={errors.quantity}
+        />
+        {quantityHint ? <p className={styles.detail}>{quantityHint}</p> : null}
+      </div>
       <div>
         <SecondaryButton onClick={onRemove}>Remover</SecondaryButton>
         {errors.remove ? <p className={styles.error}>{errors.remove}</p> : null}
