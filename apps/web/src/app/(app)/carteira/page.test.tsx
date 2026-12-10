@@ -65,6 +65,8 @@ function dto(overrides: Partial<PositionDto>): PositionDto {
     valueCents: 100_000,
     averagePriceCents: null,
     quantity: null,
+    quantitySource: null,
+    averagePriceSource: null,
     origin: "manual",
     updatedAt: "2026-11-23T02:30:00.000Z",
     ...overrides,

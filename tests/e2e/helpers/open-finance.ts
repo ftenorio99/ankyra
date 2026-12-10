@@ -147,3 +147,55 @@ export async function countOpenFinancePositions(
     return Number(res.rows[0]?.total ?? "0");
   });
 }
+
+/** Semeia uma posição Open Finance no banco de e2e (SPEC-86). */
+export async function seedOpenFinancePosition(
+  email: string,
+  input: {
+    code: string;
+    description?: string;
+    assetClass: string | null;
+    mapping?: "automatic" | "manual" | "pending";
+    valueCents: number;
+    quantity: number | null;
+    quantitySource: "manual" | "institution" | null;
+    averagePriceCents: number | null;
+    averagePriceSource: "manual" | "institution" | null;
+  },
+): Promise<string> {
+  return withClient(async (client) => {
+    const userRes = await client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    let userId = userRes.rows[0]?.id;
+    if (!userId) {
+      userId = `e2e-${email}`;
+      await client.query(
+        `INSERT INTO "user" (id, name, email) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
+        [userId, "Outro", email],
+      );
+    }
+    const res = await client.query<{ id: string }>(
+      `INSERT INTO positions (
+         user_id, code, description, asset_class, mapping, value_cents,
+         quantity, quantity_source, average_price_cents, average_price_source, origin, updated_at
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'open_finance', now())
+       RETURNING id`,
+      [
+        userId,
+        input.code,
+        input.description ?? "",
+        input.assetClass,
+        input.mapping ?? "automatic",
+        input.valueCents,
+        input.quantity === null ? null : String(input.quantity),
+        input.quantitySource,
+        input.averagePriceCents,
+        input.averagePriceSource,
+      ],
+    );
+    return res.rows[0]!.id;
+  });
+}

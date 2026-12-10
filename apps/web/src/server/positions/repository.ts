@@ -2,7 +2,7 @@ import type { AssetClass, PositionMapping } from "@ankyra/core";
 import { and, asc, eq, notInArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { positions } from "../../db/schema";
-import type { PositionOrigin } from "../contracts/positions";
+import type { FieldProvenance, PositionOrigin } from "../contracts/positions";
 
 /** Posição gravada, como o repositório a devolve. */
 export type PositionRow = {
@@ -14,6 +14,8 @@ export type PositionRow = {
   valueCents: number;
   averagePriceCents: number | null;
   quantity: number | null;
+  quantitySource: FieldProvenance | null;
+  averagePriceSource: FieldProvenance | null;
   origin: PositionOrigin;
   updatedAt: Date;
 };
@@ -74,6 +76,8 @@ const columns = {
   valueCents: positions.valueCents,
   averagePriceCents: positions.averagePriceCents,
   quantity: positions.quantity,
+  quantitySource: positions.quantitySource,
+  averagePriceSource: positions.averagePriceSource,
   origin: positions.origin,
   updatedAt: positions.updatedAt,
 };
@@ -128,6 +132,22 @@ export async function findPosition(
   return row ? toRow(row) : null;
 }
 
+function resolveFieldSource(
+  incomingValue: number | null,
+  existing:
+    { origin: string; value: number | null; source: string | null } | undefined,
+): FieldProvenance | null {
+  if (incomingValue === null) return null;
+  if (
+    existing?.origin === "open_finance" &&
+    existing.source === "institution" &&
+    existing.value === incomingValue
+  ) {
+    return "institution";
+  }
+  return "manual";
+}
+
 /**
  * Substitui as posições do usuário numa transação: atualiza as que vêm com
  * `id` (mantém `id` e `origin`), insere as sem `id` com `origin = manual` e
@@ -142,13 +162,20 @@ export async function replacePositions(
 ): Promise<PositionRow[]> {
   return db.transaction(async (tx) => {
     const existing = await tx
-      .select({ id: positions.id })
+      .select({
+        id: positions.id,
+        origin: positions.origin,
+        quantity: positions.quantity,
+        quantitySource: positions.quantitySource,
+        averagePriceCents: positions.averagePriceCents,
+        averagePriceSource: positions.averagePriceSource,
+      })
       .from(positions)
       .where(eq(positions.userId, userId))
       .for("update");
-    const existingIds = new Set(existing.map((row) => row.id));
+    const existingById = new Map(existing.map((row) => [row.id, row]));
     items.forEach((item, index) => {
-      if (item.id !== undefined && !existingIds.has(item.id)) {
+      if (item.id !== undefined && !existingById.has(item.id)) {
         throw new PositionNotFoundError(index);
       }
     });
@@ -162,15 +189,40 @@ export async function replacePositions(
       );
     for (const { id, ...values } of items) {
       if (id === undefined) continue;
+      const current = existingById.get(id);
+      const quantitySource = resolveFieldSource(
+        values.quantity,
+        current && {
+          origin: current.origin,
+          value: current.quantity === null ? null : Number(current.quantity),
+          source: current.quantitySource,
+        },
+      );
+      const averagePriceSource = resolveFieldSource(
+        values.averagePriceCents,
+        current && {
+          origin: current.origin,
+          value: current.averagePriceCents,
+          source: current.averagePriceSource,
+        },
+      );
       await tx
         .update(positions)
-        .set({ ...toColumns(values), updatedAt: now })
+        .set({
+          ...toColumns(values),
+          quantitySource,
+          averagePriceSource,
+          updatedAt: now,
+        })
         .where(and(eq(positions.userId, userId), eq(positions.id, id)));
     }
     const inserts = items
       .filter((item) => item.id === undefined)
       .map((item) => ({
         ...toColumns(item),
+        quantitySource: item.quantity !== null ? ("manual" as const) : null,
+        averagePriceSource:
+          item.averagePriceCents !== null ? ("manual" as const) : null,
         userId,
         origin: "manual",
         updatedAt: now,
@@ -190,7 +242,16 @@ export async function updatePosition(
 ): Promise<PositionRow | null> {
   const [row] = await db
     .update(positions)
-    .set({ ...toColumns(values), updatedAt: now })
+    .set({
+      ...toColumns(values),
+      ...(values.quantity !== undefined && {
+        quantitySource: values.quantity === null ? null : "manual",
+      }),
+      ...(values.averagePriceCents !== undefined && {
+        averagePriceSource: values.averagePriceCents === null ? null : "manual",
+      }),
+      updatedAt: now,
+    })
     .where(and(eq(positions.userId, userId), eq(positions.id, id)))
     .returning(columns);
   return row ? toRow(row) : null;

@@ -182,4 +182,47 @@ describe("repositório de posições no banco", () => {
     ).toBeNull();
     expect((await repository.list(USER))[0]?.quantity).toBeNull();
   });
+
+  it("SPEC-86 CA4/CA5: preserva origin=open_finance e quantitySource=institution ao complementar preço médio no PUT", async () => {
+    const [inserted] = await repository.replace(
+      USER,
+      [{ ...bova, quantity: 10 }],
+      NOW,
+    );
+    const id = inserted!.id;
+    await db.execute(
+      sql`UPDATE positions SET origin = 'open_finance', quantity_source = 'institution' WHERE id = ${id}`,
+    );
+
+    // PUT mantendo quantity = 10 e preenchendo averagePriceCents = 10_500.
+    const [afterPut] = await repository.replace(
+      USER,
+      [{ ...bova, id, quantity: 10, averagePriceCents: 10_500 }],
+      LATER,
+    );
+    expect(afterPut).toMatchObject({
+      origin: "open_finance",
+      quantity: 10,
+      quantitySource: "institution",
+      averagePriceCents: 10_500,
+      averagePriceSource: "manual",
+    });
+
+    // PATCH alterando quantity grava quantitySource = "manual"; limpar grava null.
+    const afterPatch = await repository.update(
+      USER,
+      id,
+      { quantity: 12 },
+      LATER,
+    );
+    expect(afterPatch?.quantitySource).toBe("manual");
+
+    const afterClear = await repository.update(
+      USER,
+      id,
+      { averagePriceCents: null },
+      LATER,
+    );
+    expect(afterClear?.averagePriceSource).toBeNull();
+  });
 });

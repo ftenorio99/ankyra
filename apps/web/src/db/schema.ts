@@ -229,6 +229,8 @@ export const positions = pgTable(
     valueCents: bigint("value_cents", { mode: "number" }).notNull(),
     quantity: numeric("quantity"),
     averagePriceCents: bigint("average_price_cents", { mode: "number" }),
+    quantitySource: text("quantity_source"),
+    averagePriceSource: text("average_price_source"),
     origin: text("origin").notNull().default("manual"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -260,6 +262,14 @@ export const positions = pgTable(
     check(
       "positions_origin_values",
       sql`${table.origin} IN ('manual', 'csv', 'open_finance')`,
+    ),
+    check(
+      "positions_quantity_source_values",
+      sql`${table.quantitySource} IS NULL OR ${table.quantitySource} IN ('manual', 'institution')`,
+    ),
+    check(
+      "positions_average_price_source_values",
+      sql`${table.averagePriceSource} IS NULL OR ${table.averagePriceSource} IN ('manual', 'institution')`,
     ),
   ],
 );

@@ -1,7 +1,8 @@
-import type {
-  AggregatorClassification,
-  AggregatorMappingStatus,
-  AssetClass,
+import {
+  taxTreatment,
+  type AggregatorClassification,
+  type AggregatorMappingStatus,
+  type AssetClass,
 } from "@ankyra/core";
 import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
@@ -11,6 +12,7 @@ import {
   openFinanceWebhookEvents,
   positions,
 } from "../../db/schema";
+import { MAX_QUANTITY, type FieldProvenance } from "../contracts/positions";
 
 /** Conexão gravada, como o repositório a devolve. */
 export type ConnectionRow = {
@@ -221,8 +223,66 @@ async function syncLinkedPosition(
     return null;
   }
 
+  const code = normalizePositionCode(item.code, item.name);
+  const isEtf = taxTreatment(code) === "etf";
+  const validInstitutionQuantity =
+    isEtf &&
+    item.quantity !== null &&
+    Number.isSafeInteger(item.quantity) &&
+    item.quantity >= 1 &&
+    item.quantity <= MAX_QUANTITY
+      ? item.quantity
+      : null;
+
+  let existingPos:
+    | {
+        id: string;
+        quantity: string | null;
+        quantitySource: string | null;
+        averagePriceCents: number | null;
+        averagePriceSource: string | null;
+      }
+    | undefined;
+  if (existingPositionId) {
+    [existingPos] = await tx
+      .select({
+        id: positions.id,
+        quantity: positions.quantity,
+        quantitySource: positions.quantitySource,
+        averagePriceCents: positions.averagePriceCents,
+        averagePriceSource: positions.averagePriceSource,
+      })
+      .from(positions)
+      .where(
+        and(eq(positions.id, existingPositionId), eq(positions.userId, userId)),
+      )
+      .for("update");
+  }
+
+  const finalQuantity =
+    existingPos?.quantitySource === "manual" && existingPos.quantity !== null
+      ? Number(existingPos.quantity)
+      : validInstitutionQuantity;
+  const finalQuantitySource: FieldProvenance | null =
+    existingPos?.quantitySource === "manual" && existingPos.quantity !== null
+      ? "manual"
+      : validInstitutionQuantity !== null
+        ? "institution"
+        : null;
+
+  const finalAveragePriceCents =
+    existingPos?.averagePriceSource === "manual" &&
+    existingPos.averagePriceCents !== null
+      ? existingPos.averagePriceCents
+      : null;
+  const finalAveragePriceSource: FieldProvenance | null =
+    existingPos?.averagePriceSource === "manual" &&
+    existingPos.averagePriceCents !== null
+      ? "manual"
+      : null;
+
   const posValues = {
-    code: normalizePositionCode(item.code, item.name),
+    code,
     description: item.name,
     assetClass:
       effective.mappingStatus === "mapped" ? effective.assetClass : null,
@@ -231,18 +291,21 @@ async function syncLinkedPosition(
         ? "manual"
         : effective.mappingSource,
     valueCents: item.balanceCents!,
+    quantity: quantityColumn(finalQuantity),
+    quantitySource: finalQuantitySource,
+    averagePriceCents: finalAveragePriceCents,
+    averagePriceSource: finalAveragePriceSource,
     updatedAt: item.observedAt,
   };
 
-  if (existingPositionId) {
-    const updated = await tx
+  if (existingPos) {
+    await tx
       .update(positions)
       .set(posValues)
       .where(
-        and(eq(positions.id, existingPositionId), eq(positions.userId, userId)),
-      )
-      .returning({ id: positions.id });
-    if (updated[0]) return updated[0].id;
+        and(eq(positions.id, existingPos.id), eq(positions.userId, userId)),
+      );
+    return existingPos.id;
   }
 
   const [inserted] = await tx
