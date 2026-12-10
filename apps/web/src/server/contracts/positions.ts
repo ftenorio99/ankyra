@@ -19,6 +19,8 @@ export const MAX_POSITIONS = 200;
 export const MAX_QUANTITY = 1_000_000_000_000;
 export const POSITION_ORIGINS = ["manual", "csv", "open_finance"] as const;
 export type PositionOrigin = (typeof POSITION_ORIGINS)[number];
+export const FIELD_PROVENANCES = ["manual", "institution"] as const;
+export type FieldProvenance = (typeof FIELD_PROVENANCES)[number];
 
 export const POSITION_MESSAGES = {
   codeRequired: "Informe o código.",
@@ -153,6 +155,8 @@ export type PositionDto = {
   valueCents: number;
   averagePriceCents: number | null;
   quantity: number | null;
+  quantitySource: FieldProvenance | null;
+  averagePriceSource: FieldProvenance | null;
   origin: PositionOrigin;
   updatedAt: string;
 };
