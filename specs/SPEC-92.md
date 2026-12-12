@@ -45,7 +45,7 @@ Publicar o Ankyra num servidor com HTTPS, a partir de uma imagem versionada, com
    - Todas as ações que tocam em produção ficam marcadas como ação do Fernando (`acao-externa`): o agente não as executa.
 9. **Exemplo de ambiente e lista de produção.**
    - `deploy/.env.production.example` com todas as variáveis (sem valores reais): as de `.env.example`, mais `ANKYRA_DOMAIN`, `NPM_NETWORK` (padrão `npm_default`), `ANKYRA_IMAGE_TAG`, `RESTIC_REPOSITORY`, `RESTIC_PASSWORD` e as credenciais do destino (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` ou equivalentes).
-   - `.fabrica/producao.txt` criado com os literais de produção (nome das variáveis de segredo e o domínio quando o Fernando o informar), como o `CLAUDE.md` já prevê.
+   - `.fabrica/producao.txt` criado com os literais de produção (nomes das variáveis de segredo e `ankyra.blackboxinovacao.com.br`), como o `CLAUDE.md` já prevê.
 10. **Documentação.** `README.md` ganha a seção "Produção" apontando para o runbook; `docs/arquitetura/visao-geral.md` atualiza a linha "Execução"; `docs/operations/ambiente-local.md` remove o comentário "o app web entra na issue do deploy" do `docker-compose.yml` de desenvolvimento; a story 8.1 recebe checklist, arquivos e evidências.
 
 ## Telas
@@ -105,7 +105,7 @@ Nenhuma tela nova ou alterada.
 ## Pendências com o Fernando
 
 - Servidor: decidido, o servidor `n8n` do Fernando (ARM64, atrás do Nginx Proxy Manager).
-- Subdomínio: a confirmar.
+- Subdomínio: decidido, `ankyra.blackboxinovacao.com.br`, público atrás do Nginx Proxy Manager (o registro DNS e o host no proxy são ações do Fernando).
 - Destino das cópias, fora desse servidor (ex.: Hetzner Storage Box, Backblaze B2 ou Cloudflare R2).
 
 Nenhuma delas muda o código desta spec; entram no `.env.production` e no runbook.
