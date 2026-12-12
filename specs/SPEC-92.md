@@ -106,6 +106,6 @@ Nenhuma tela nova ou alterada.
 
 - Servidor: decidido, o servidor `n8n` do Fernando (ARM64, atrás do Nginx Proxy Manager).
 - Subdomínio: decidido, `ankyra.blackboxinovacao.com.br`, público atrás do Nginx Proxy Manager (o registro DNS e o host no proxy são ações do Fernando).
-- Destino das cópias, fora desse servidor (ex.: Hetzner Storage Box, Backblaze B2 ou Cloudflare R2).
+- Destino das cópias: recomendado o Cloudflare R2, que o Fernando já usa para outro app, com bucket e credencial só do Ankyra (o `restic` usa o endpoint S3 do R2). A confirmar pelo Fernando; não muda código.
 
 Nenhuma delas muda o código desta spec; entram no `.env.production` e no runbook.
