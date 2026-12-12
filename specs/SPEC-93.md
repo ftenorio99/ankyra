@@ -13,7 +13,7 @@ Disparar os quatro jobs nos horários de `docs/operations/rotina-mensal.md`, no 
 
 ## Comportamento esperado
 
-1. **Serviço `scheduler` no Compose de produção.** `deploy/compose.prod.yml` ganha o serviço `scheduler`, com imagem própria pequena (`deploy/scheduler/Dockerfile`: `supercronic` + `curl`), `TZ=America/Sao_Paulo`, `JOBS_SECRET` lido do `.env.production`, `restart: unless-stopped` e dependência de `web` saudável. Ele chama o `web` pela rede interna (`http://web:3000`), sem passar pelo `caddy` nem pela internet.
+1. **Serviço `scheduler` no Compose de produção.** `deploy/compose.prod.yml` ganha o serviço `scheduler`, com imagem própria pequena (`deploy/scheduler/Dockerfile`: `supercronic` + `curl`), `TZ=America/Sao_Paulo`, `JOBS_SECRET` lido do `.env.production`, `restart: unless-stopped` e dependência de `web` saudável. Ele chama o `web` pela rede interna (`http://web:3000`), sem passar pelo Nginx Proxy Manager nem pela internet. Só na rede interna, sem porta publicada, com limite de memória de 64 MB.
 2. **Agenda versionada** em `deploy/scheduler/crontab`:
 
    | Job | Quando (America/Sao_Paulo) | Origem |
@@ -43,7 +43,7 @@ Nenhuma.
 | CA6 | A saída do script não contém o valor de `JOBS_SECRET` nem o corpo da resposta | teste do script (busca do segredo na saída) |
 | CA7 | No Compose de produção local do job `restauracao`/smoke, `docker compose exec scheduler run-job.sh selic` com a rede bloqueada para o BCB responde o status do app (502) e registra a linha de log | job de CI ou manual com evidência na story |
 | CA8 | Runbook, `rotina-mensal.md` e `visao-geral.md` atualizados conforme o item 5; story 8.2 com checklist, arquivos e evidências | manual — leitura |
-| CA9 | De fora, `POST https://<domínio>/api/jobs/selic` responde 404 pelo `caddy`; pela rede interna continua funcionando | teste do `Caddyfile` (`caddy validate` + requisição no Compose local) |
+| CA9 | De fora, `POST https://<subdomínio>/api/jobs/selic` é negado pelo Nginx Proxy Manager; pela rede interna continua funcionando | manual — evidência na story depois da publicação |
 | CA10 | `make lint` e `make test` verdes | comando |
 
 ## Fora de escopo
@@ -59,4 +59,4 @@ Nenhuma.
 **Decisões:**
 - **Agendador como serviço do Compose, não `crontab` do host.** A agenda fica versionada no repositório, sobe junto com o app e não depende do fuso nem da configuração do servidor. Alternativa descartada: `crontab` do host, como a arquitetura previa, que exige passo manual em todo servidor novo e some numa troca de máquina.
 - **`supercronic`** em vez do `cron` do sistema: feito para contêiner, loga na saída padrão e respeita `TZ`. É a mesma ferramenta do serviço `backup` da SPEC-92.
-- **Chamada pela rede interna.** O segredo dos jobs nunca passa pela internet, e as rotas de job podem ser bloqueadas no `caddy` (`/api/jobs/*` responde 404 de fora), o que esta spec inclui no `deploy/Caddyfile`.
+- **Chamada pela rede interna.** O segredo dos jobs nunca passa pela internet, e as rotas de job ficam bloqueadas de fora pela *custom location* do Nginx Proxy Manager descrita no runbook da SPEC-92.
