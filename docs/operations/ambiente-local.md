@@ -114,13 +114,7 @@ Rodar qualquer job de novo é seguro: os três são idempotentes.
 
 **Frescor.** `GET http://localhost:3000/api/saude` lista as seis fontes (`selic`, `cdi`, `ptax`, `focus`, `anbima`, `yahoo`) com o último sucesso, a última tentativa, até que data a série cobre (`cobreAte`) e `comErro`. Fonte com os campos `null` nunca rodou. O texto do erro não aparece na saúde: só no banco (`source_freshness.error`), como um código curto (`http 503`, `network`, `timeout`, `schema`, `unexpected`). Dado velho não derruba a saúde; banco fora do ar responde 503.
 
-**Frequência.** O job da Selic roda uma vez por dia, às 20h, e o do Focus uma vez por semana, segunda às 10h, os dois em `America/Sao_Paulo` (`docs/arquitetura/visao-geral.md`). O agendamento no servidor ainda não existe (item 43 do fatiamento). Até lá, um exemplo de linhas de `crontab` no host, com o fuso do host em `America/Sao_Paulo` e o segredo num arquivo legível só pelo usuário:
-
-```cron
-0 20 * * * curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/selic > /dev/null
-0 10 * * 1 curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/focus > /dev/null
-0 9 3,6 * * curl -fsS -X POST -H "Authorization: Bearer $(cat ~/.ankyra-jobs-secret)" http://localhost:3000/api/jobs/series-mensais > /dev/null
-```
+**Frequência.** Em produção, o serviço `scheduler` do Compose dispara os jobs sozinho, no fuso `America/Sao_Paulo`: Selic todo dia às 20h, Focus segunda às 10h, séries mensais nos dias 3 e 6 às 9h e Open Finance todo dia às 7h. A agenda fica em `apps/web/scripts/scheduler.mjs` e a operação em [runbook-producao.md](runbook-producao.md#jobs). Em dev, dispare à mão com o `curl` acima ou com `JOBS_SECRET=... JOBS_BASE_URL=http://localhost:3000 node apps/web/scripts/scheduler.mjs run selic`.
 
 ## Dados de exemplo
 

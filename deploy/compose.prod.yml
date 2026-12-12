@@ -1,0 +1,99 @@
+# Compose de produção do Ankyra (SPEC-92 e SPEC-93).
+# No servidor: pasta com este arquivo e um .env (a partir de .env.production.example).
+#   docker compose -f compose.prod.yml up -d
+# Nenhuma porta é publicada no host: o Nginx Proxy Manager existente alcança `ankyra-web`
+# pela rede externa dele (NPM_NETWORK, padrão npm_default).
+name: ankyra
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - db-data:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    mem_limit: 384m
+    logging: *logging
+
+  web:
+    image: ghcr.io/ftenorio99/ankyra:${ANKYRA_IMAGE_TAG:?defina ANKYRA_IMAGE_TAG no .env}
+    container_name: ankyra-web
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BETTER_AUTH_URL: https://${ANKYRA_DOMAIN:?defina ANKYRA_DOMAIN no .env}
+      TZ: America/Sao_Paulo
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal, proxy]
+    mem_limit: 512m
+    logging: *logging
+
+  backup:
+    build: ./backup
+    image: ghcr.io/ftenorio99/ankyra-backup:${ANKYRA_IMAGE_TAG}
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?defina RESTIC_REPOSITORY no .env}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?defina RESTIC_PASSWORD no .env}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-auto}
+      TZ: America/Sao_Paulo
+    volumes:
+      # Repositório restic em pasta local (usado no teste de restauração; em produção o destino é o R2).
+      - ${RESTIC_LOCAL_DIR:-./restic-local}:/restic-local
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    mem_limit: 256m
+    logging: *logging
+
+  scheduler:
+    image: ghcr.io/ftenorio99/ankyra:${ANKYRA_IMAGE_TAG}
+    restart: unless-stopped
+    command: ["node", "apps/web/scripts/scheduler.mjs"]
+    environment:
+      JOBS_SECRET: ${JOBS_SECRET:?defina JOBS_SECRET no .env}
+      JOBS_BASE_URL: http://web:3000
+      TZ: America/Sao_Paulo
+    healthcheck:
+      disable: true
+    depends_on:
+      web:
+        condition: service_healthy
+    networks: [internal]
+    mem_limit: 96m
+    logging: *logging
+
+volumes:
+  db-data:
+
+networks:
+  internal: {}
+  proxy:
+    name: ${NPM_NETWORK:-npm_default}
+    external: true

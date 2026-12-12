@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Fase de **desenvolvimento**. Estão prontos a fundação, o núcleo da metodologia testado contra os vetores e a coleta de dados de mercado (épicos 1 a 3). A carteira e o plano mensal estão em andamento (épico 4). A ordem de leitura para entender o produto:
+Os épicos 1 a 7 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender e Open Finance. O épico 8 (publicação, jobs agendados, lembretes e interfaces de leitura) está em andamento. A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|
@@ -27,7 +27,11 @@ Fase de **desenvolvimento**. Estão prontos a fundação, o núcleo da metodolog
 | 7 | [docs/arquitetura/visao-geral.md](docs/arquitetura/visao-geral.md) | Stack, módulos, estrutura de pastas |
 | 8 | [docs/epics/](docs/epics/) e [docs/stories/](docs/stories/) | Plano de entrega |
 
-Documentos de apoio: [glossário](docs/dominio/glossario.md), [modelo de dados](docs/arquitetura/modelo-de-dados.md), [fontes de dados](docs/arquitetura/fontes-de-dados.md), [API](docs/arquitetura/api.md), [decisões (ADR)](docs/adr/), [estratégia de testes](docs/qa/estrategia-de-testes.md), [ambiente local](docs/operations/ambiente-local.md), [rotina mensal](docs/operations/rotina-mensal.md), [reaproveitamento do sistema anterior](docs/arquitetura/reaproveitamento.md), [linguagem e avisos](docs/produto/linguagem-e-avisos.md), [roadmap](docs/roadmap.md).
+Documentos de apoio: [glossário](docs/dominio/glossario.md), [modelo de dados](docs/arquitetura/modelo-de-dados.md), [fontes de dados](docs/arquitetura/fontes-de-dados.md), [API](docs/arquitetura/api.md), [decisões (ADR)](docs/adr/), [estratégia de testes](docs/qa/estrategia-de-testes.md), [ambiente local](docs/operations/ambiente-local.md), [rotina mensal](docs/operations/rotina-mensal.md), [runbook de produção](docs/operations/runbook-producao.md), [reaproveitamento do sistema anterior](docs/arquitetura/reaproveitamento.md), [linguagem e avisos](docs/produto/linguagem-e-avisos.md), [roadmap](docs/roadmap.md).
+
+## Produção
+
+O app roda com Docker Compose (`deploy/compose.prod.yml`) atrás de um proxy com HTTPS, com cópias diárias cifradas do banco e jobs agendados. Imagem, primeira subida, atualização, cópias e restauração: [docs/operations/runbook-producao.md](docs/operations/runbook-producao.md).
 
 ## Protótipo
 

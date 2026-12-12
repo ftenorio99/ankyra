@@ -1,4 +1,4 @@
-# Postgres local para desenvolvimento e testes. O app web entra na issue do deploy.
+# Postgres local para desenvolvimento e testes. Produção: deploy/compose.prod.yml (SPEC-92).
 services:
   db:
     image: postgres:18-alpine

@@ -30,7 +30,7 @@ Monorepo TypeScript com três peças: um núcleo de domínio puro, um pacote de 
 | Testes       | Vitest (unidade e propriedade com fast-check); Playwright (ponta a ponta) |                                                            |
 | Gráfico      | SVG próprio, simples                                                      | Uma única visualização de linhas                           |
 | Conteúdo     | Markdown em `content/aprender/`                                           |                                                            |
-| Execução     | Docker Compose (web + Postgres); agendador do host chama `/api/jobs/*`    |                                                            |
+| Execução     | Docker Compose de produção (web, Postgres, cópias e `scheduler`, que chama `/api/jobs/*`); ver `docs/operations/runbook-producao.md` |                                                            |
 | Gerenciador  | npm workspaces                                                            |                                                            |
 
 ## Estrutura de pastas
