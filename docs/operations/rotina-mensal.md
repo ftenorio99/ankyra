@@ -2,11 +2,16 @@
 
 O que acontece a cada mês, do ponto de vista do sistema e do usuário.
 
+Os horários dos jobs ficam em `apps/web/scripts/scheduler.mjs`, disparados pelo serviço `scheduler` em produção ([runbook](runbook-producao.md#jobs)).
+
 | Quando | Quem | O quê |
 |---|---|---|
 | Todo dia, 20h | Job `selic` | Atualiza a meta Selic. Se mudou, registra para o aviso de RN-21. |
 | Segunda, 10h | Job `focus` | Atualiza as expectativas. |
-| Dia 3 e dia 6 | Job `series-mensais` | Grava CDI, índices e câmbio do mês fechado. |
+| Dia 3 e dia 6, 9h | Job `series-mensais` | Grava CDI, índices e câmbio do mês fechado. |
+| Todo dia, 7h | Job `open-finance` | Reconcilia as conexões do Open Finance. |
+| Todo dia, 3h | Serviço `backup` | Copia o banco, cifrado, para o Cloudflare R2. |
+| Uma vez por mês | Autor | Teste de restauração (`restore.sh latest`, [runbook](runbook-producao.md#cópias)). |
 | Primeiro dia em que a Selic cobre o mês fechado | Sistema | O plano do mês fica disponível; lembrete enviado (Épico 8). |
 | Primeiros dias úteis | Usuário | Abre Hoje, confere posições, define o aporte, executa na corretora, conclui o mês. |
 | Fechamento de mar, jun, set e dez | Sistema | O plano seguinte é de rebalanceamento integral. |

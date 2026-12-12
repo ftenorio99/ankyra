@@ -60,3 +60,12 @@ Nenhuma.
 - **Agendador como serviço do Compose, não `crontab` do host.** A agenda fica versionada no repositório, sobe junto com o app e não depende do fuso nem da configuração do servidor. Alternativa descartada: `crontab` do host, como a arquitetura previa, que exige passo manual em todo servidor novo e some numa troca de máquina.
 - **`supercronic`** em vez do `cron` do sistema: feito para contêiner, loga na saída padrão e respeita `TZ`. É a mesma ferramenta do serviço `backup` da SPEC-92.
 - **Chamada pela rede interna.** O segredo dos jobs nunca passa pela internet, e as rotas de job ficam bloqueadas de fora pela *custom location* do Nginx Proxy Manager descrita no runbook da SPEC-92.
+
+## Ajustes na implementação
+
+Registrados depois da aprovação, sem mudar horários, tentativas nem o que aparece no log:
+
+- **Agendador em Node, na imagem do app**, em vez de imagem própria com `supercronic`, `crontab` e `run-job.sh`. O serviço `scheduler` roda `node apps/web/scripts/scheduler.mjs` com a mesma imagem do `web`: não ocupa disco extra no servidor, usa `fetch` com tempo limite e é testado com Vitest (`apps/web/scripts/scheduler.test.ts`). A agenda fica na constante `SCHEDULE` do script, com o fuso lido por `Intl` (dados de ICU do Node). Limite de memória de 96 MB.
+- **Disparo manual:** `docker compose exec scheduler node apps/web/scripts/scheduler.mjs run <job>`.
+- **CA1 a CA6** ficam nos testes do script; **CA2** e **CA7** em `deploy/test-restore.sh` (job `producao` do CI), que sobe o Compose e dispara a Selic pela rede interna (aceita 200 ou 502, conforme o BCB responda).
+- **CA9:** o bloqueio de `/api/jobs/` é a *custom location* `deny all` do Nginx Proxy Manager (403), verificada no runbook depois da publicação.

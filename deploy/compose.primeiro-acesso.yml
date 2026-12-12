@@ -1,0 +1,12 @@
+# Só para a primeira subida (SPEC-92, item 7). Publica, apenas em 127.0.0.1 do servidor:
+#   - o app em 3010, para criar a conta por túnel SSH antes de o site ficar público;
+#   - o banco em 5433, para rodar a carga histórica (`npm run dados:semente`) do seu computador.
+# Depois disso, suba de novo sem este arquivo: nenhuma porta fica publicada.
+#   docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d
+services:
+  web:
+    ports:
+      - "127.0.0.1:3010:3000"
+  db:
+    ports:
+      - "127.0.0.1:5433:5432"

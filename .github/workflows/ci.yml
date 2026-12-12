@@ -46,3 +46,17 @@ jobs:
       - run: make e2e
         env:
           E2E_DATABASE_URL: postgres://ankyra:ankyra@localhost:5432/ankyra
+
+  # Imagem de produção, Compose de produção e teste de restauração das cópias (SPEC-92, SPEC-93).
+  producao:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Constrói a imagem do app
+        run: docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -t ankyra:ci .
+      - name: Confere usuário e conteúdo da imagem
+        run: |
+          test "$(docker run --rm ankyra:ci id -u)" != "0"
+          docker run --rm ankyra:ci sh -c 'test ! -e .env && test ! -e .git && test -z "$(find /app -name "*.test.*" -not -path "*/node_modules/*")"'
+      - name: Compose de produção, cópia e restauração
+        run: deploy/test-restore.sh ankyra:ci

@@ -1,0 +1,17 @@
+# Nada de segredo, dependência local nem artefato de build na imagem (SPEC-92).
+.git
+.github
+**/node_modules
+**/.next
+.env*
+!.env.example
+screenshots
+test-results
+playwright-report
+coverage
+tests
+deploy
+docs
+!docs/dominio/glossario.md
+specs
+*.log

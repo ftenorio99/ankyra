@@ -1,0 +1,11 @@
+# Hosts e literais de produção (CLAUDE.md, seção Segredos). As etapas de agente não rodam comando que os cite.
+ankyra.blackboxinovacao.com.br
+r2.cloudflarestorage.com
+POSTGRES_PASSWORD
+BETTER_AUTH_SECRET
+JOBS_SECRET
+RESTIC_PASSWORD
+AWS_SECRET_ACCESS_KEY
+PLUGGY_CLIENT_SECRET
+PLUGGY_WEBHOOK_SECRET
+TELEGRAM_BOT_TOKEN

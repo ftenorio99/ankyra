@@ -109,3 +109,14 @@ Nenhuma tela nova ou alterada.
 - Destino das cópias: recomendado o Cloudflare R2, que o Fernando já usa para outro app, com bucket e credencial só do Ankyra (o `restic` usa o endpoint S3 do R2). A confirmar pelo Fernando; não muda código.
 
 Nenhuma delas muda o código desta spec; entram no `.env.production` e no runbook.
+
+## Ajustes na implementação
+
+Registrados depois da aprovação, sem mudar o comportamento pedido:
+
+- **Agendador das cópias:** o `crond` do BusyBox da própria imagem `postgres:18-alpine`, em vez do `supercronic`. A base já tem `pg_dump` 18 e os dados de fuso, compartilha camadas com o `db` no servidor e evita baixar binários de fora; o `restic` vem da imagem oficial `restic/restic:0.20.0`. Como o `crond` não repassa o ambiente, o `entrypoint.sh` grava as variáveis num arquivo só do root (`/run/backup.env`). O arquivo da agenda é `deploy/backup/crontab`.
+- **Imagem das cópias publicada:** o workflow `imagem.yml` também publica `ghcr.io/ftenorio99/ankyra-backup`, para o servidor não construir nada.
+- **Arquivo de ambiente:** no servidor, o arquivo se chama `.env` (ao lado do `compose.prod.yml`), para o Compose ler as variáveis sem opção extra. O modelo continua em `deploy/.env.production.example`.
+- **Primeiro acesso:** além do app em `127.0.0.1:3010`, o `compose.primeiro-acesso.yml` publica o banco em `127.0.0.1:5433`, para rodar a carga histórica (`npm run dados:semente`) pelo túnel, já que a imagem não leva `tsx`.
+- **Bloqueio de `/api/jobs/`** no Nginx Proxy Manager responde 403 (`deny all`).
+- **Teste do Compose e da restauração:** `deploy/test-restore.sh`, chamado pelo job `producao` do `ci.yml`, cobre CA2, CA4 e CA6 a CA9 e o disparo real do agendador (SPEC-93 CA7).

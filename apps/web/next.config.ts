@@ -10,9 +10,23 @@ const QUIZ_FILES = [
   "../../content/aprender/quiz.json",
 ];
 
+// Cabeçalhos de segurança em todas as rotas (RNF-04, SPEC-92). Ficam no app para valer atrás de qualquer proxy.
+const SECURITY_HEADERS = [
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=31536000; includeSubDomains",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "X-Frame-Options", value: "DENY" },
+];
+
 // As variáveis ficam no .env da raiz; os scripts `dev`, `build` e `start` o carregam por `scripts/next-with-env.mjs`.
 const nextConfig: NextConfig = {
   agentRules: false,
+  // Pacote enxuto para a imagem Docker de produção (SPEC-92). Só no build da imagem
+  // (NEXT_OUTPUT=standalone no Dockerfile): `next start`, usado em dev e no e2e, não serve esse formato.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   // O rastreamento parte da raiz do monorepo, para o build levar os `.md` das lições.
   outputFileTracingRoot: path.join(__dirname, "../../"),
   outputFileTracingIncludes: {
@@ -31,6 +45,7 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
       {
         // O service worker nunca pode ficar em cache, senão uma versão antiga continua no controle.
         source: "/sw.js",
