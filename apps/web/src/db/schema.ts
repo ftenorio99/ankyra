@@ -114,27 +114,41 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 // Preferências: uma linha por usuário. Dinheiro em centavos (ADR 0007).
-export const preferences = pgTable("preferences", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  theme: text("theme").notNull().default("system"),
-  defaultContributionCents: bigint("default_contribution_cents", {
-    mode: "number",
-  })
-    .notNull()
-    .default(500000),
-  minOrderCents: bigint("min_order_cents", { mode: "number" })
-    .notNull()
-    .default(10000),
-  roundLotCents: bigint("round_lot_cents", { mode: "number" })
-    .notNull()
-    .default(1000),
-  methodologyVersion: text("methodology_version").notNull().default("v1"),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const preferences = pgTable(
+  "preferences",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    theme: text("theme").notNull().default("system"),
+    defaultContributionCents: bigint("default_contribution_cents", {
+      mode: "number",
+    })
+      .notNull()
+      .default(500000),
+    minOrderCents: bigint("min_order_cents", { mode: "number" })
+      .notNull()
+      .default(10000),
+    roundLotCents: bigint("round_lot_cents", { mode: "number" })
+      .notNull()
+      .default(1000),
+    methodologyVersion: text("methodology_version").notNull().default("v1"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // Reserva (SPEC-114): valor que fica na conta e sai do aporte sugerido
+    // pelo saldo (RN-27). Negativa aumentaria a sugestão, por isso o CHECK.
+    reserveCents: bigint("reserve_cents", { mode: "number" })
+      .notNull()
+      .default(0),
+  },
+  (table) => [
+    check(
+      "preferences_reserve_cents_non_negative",
+      sql`${table.reserveCents} >= 0`,
+    ),
+  ],
+);
 
 // Meta Selic diária (série 432 do SGS). O valor é `numeric(6,2)` e trafega como
 // texto do começo ao fim, sem passar por ponto flutuante.
