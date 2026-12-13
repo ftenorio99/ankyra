@@ -366,3 +366,45 @@ export async function setLoansStatus(
     );
   });
 }
+
+export type SeedWebhookEvent = {
+  eventId: string;
+  itemId: string;
+  event?: string;
+  status: "processing" | "processed" | "failed";
+  attempts?: number;
+  lastError?: string | null;
+  receivedAt?: Date;
+};
+
+/** Semeia eventos do webhook (SPEC-119) no banco de e2e. */
+export async function seedWebhookEvents(
+  events: SeedWebhookEvent[],
+): Promise<void> {
+  await withClient(async (client) => {
+    for (const event of events) {
+      const receivedAt = event.receivedAt ?? new Date();
+      await client.query(
+        `INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, claimed_at, received_at, processed_at, attempts, last_error)
+         VALUES ($1, $2, $3, $4, gen_random_uuid(), $5, $5, $6, $7, $8)`,
+        [
+          event.eventId,
+          event.event ?? "item/updated",
+          event.itemId,
+          event.status,
+          receivedAt,
+          event.status === "processed" ? receivedAt : null,
+          event.attempts ?? 1,
+          event.lastError ?? null,
+        ],
+      );
+    }
+  });
+}
+
+/** Remove todos os eventos do webhook do banco de e2e. */
+export async function clearWebhookEvents(): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(`DELETE FROM open_finance_webhook_events`);
+  });
+}

@@ -64,6 +64,21 @@ describe("Perfil (SPEC-50 CA6, CA12)", () => {
     );
   });
 
+  it("SPEC-119 CA12: a seção Open Finance, antes de Avisos, leva aos eventos", async () => {
+    await renderWith();
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings.indexOf("Open Finance")).toBe(
+      headings.indexOf("Avisos") - 1,
+    );
+    const link = screen.getByRole("link", {
+      name: /Eventos do Open Finance/,
+    });
+    expect(link).toHaveAttribute("href", "/perfil/eventos");
+    expect(link).toHaveTextContent("Eventos do Open Finance →");
+  });
+
   it("SPEC-81 CA7: não tem link 'por quê?'", async () => {
     await renderWith();
     expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
