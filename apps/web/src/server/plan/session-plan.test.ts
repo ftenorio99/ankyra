@@ -36,6 +36,7 @@ const AVAILABLE: ContributionSuggestionDto = {
   reserveCents: 200_000,
   dueObligationsCents: null,
   obligationsConsidered: false,
+  obligationsIncomplete: false,
   syncedAt: "2026-11-22T10:00:00.000Z",
 };
 

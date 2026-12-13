@@ -165,6 +165,7 @@ describe("loadContributionSuggestion (SPEC-114 CA8)", () => {
       reserveCents: 200_000,
       dueObligationsCents: null,
       obligationsConsidered: false,
+      obligationsIncomplete: false,
       syncedAt: at.toISOString(),
     });
   });
@@ -207,6 +208,7 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
       reserveCents: 50_000,
       dueObligationsCents: 50_000,
       obligationsConsidered: true,
+      obligationsIncomplete: false,
       syncedAt: at.toISOString(),
     });
   });
@@ -220,6 +222,7 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
       suggestedCents: 150_000,
       dueObligationsCents: null,
       obligationsConsidered: false,
+      obligationsIncomplete: false,
     });
   });
 });
@@ -243,7 +246,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
     accounts: 1,
   };
 
-  it("RN-28: obrigações não consideradas devolvem null", () => {
+  it("RN-28: obrigações não consideradas devolvem total null e não incompletas", () => {
     const finances: FinancesDto = {
       caixa,
       cartoes: { items: [] },
@@ -255,7 +258,10 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
         items: [],
       },
     };
-    expect(dueObligationsFrom(finances)).toBeNull();
+    expect(dueObligationsFrom(finances)).toEqual({
+      cents: null,
+      incomplete: false,
+    });
   });
 
   it("RN-28: devolve o total das obrigações vencidas e próximas", () => {
@@ -270,10 +276,13 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
         items: [],
       },
     };
-    expect(dueObligationsFrom(finances)).toBe(12_345);
+    expect(dueObligationsFrom(finances)).toEqual({
+      cents: 12_345,
+      incomplete: false,
+    });
   });
 
-  it("RN-28: obrigação vencida ou próxima sem valor devolve null em vez de um total parcial", () => {
+  it("RN-30: obrigação vencida ou próxima sem valor mantém o total conhecido e marca incompleto", () => {
     const finances: FinancesDto = {
       caixa,
       cartoes: { items: [] },
@@ -285,6 +294,9 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
         items: [],
       },
     };
-    expect(dueObligationsFrom(finances)).toBeNull();
+    expect(dueObligationsFrom(finances)).toEqual({
+      cents: 12_345,
+      incomplete: true,
+    });
   });
 });
