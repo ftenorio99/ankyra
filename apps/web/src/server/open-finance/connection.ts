@@ -1,5 +1,7 @@
 import { classifyAggregatorInvestment } from "@ankyra/core";
+import { count } from "drizzle-orm";
 import type { Database } from "../../db/client";
+import { user } from "../../db/schema";
 import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
 import { convertInvestmentMoney } from "./money";
@@ -59,6 +61,29 @@ function environmentFromConnector(
 }
 
 /**
+ * Dono do item. O `clientUserId` é a prova de dono que a Pluggy devolve; o MeuPluggy,
+ * porém, espelha a conta do titular e não propaga nem aceita o valor (o `PATCH` do item
+ * responde `MEU_PLUGGY_ITEM_UPDATE_NOT_ALLOWED`). Como o app é de usuário único (RNF-05),
+ * item sem dono é adotado quando existe exatamente um usuário; com mais de um, continua
+ * recusado — a regra vale para conexão e reconexão.
+ */
+export async function assertItemOwnership(
+  item: PluggyResource,
+  userId: string,
+  db: Database,
+): Promise<void> {
+  const owner = resourceString(item, "clientUserId");
+  if (owner === userId) return;
+  if (owner === null && (await countUsers(db)) === 1) return;
+  throw new ItemNotAuthorizedError();
+}
+
+async function countUsers(db: Database): Promise<number> {
+  const [row] = await db.select({ total: count() }).from(user);
+  return row?.total ?? 0;
+}
+
+/**
  * Valida a propriedade e a origem de um item antes de emitir um Connect Token
  * escopado (reconexão). Lança `ItemNotFoundError`, `ItemNotAuthorizedError` ou
  * `EnvironmentIncompatibleError`.
@@ -68,6 +93,7 @@ export async function validateItemForToken(
   config: PluggyConfig,
   userId: string,
   itemId: string,
+  db: Database,
 ): Promise<void> {
   let item: PluggyResource;
   try {
@@ -86,9 +112,7 @@ export async function validateItemForToken(
         : undefined;
     throw new AcquisitionFailedError(status);
   }
-  if (resourceString(item, "clientUserId") !== userId) {
-    throw new ItemNotAuthorizedError();
-  }
+  await assertItemOwnership(item, userId, db);
   const environment = environmentFromConnector(
     nestedResource(item, "connector"),
   );
@@ -309,9 +333,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
         : undefined;
     throw new AcquisitionFailedError(status);
   }
-  if (resourceString(item, "clientUserId") !== userId) {
-    throw new ItemNotAuthorizedError();
-  }
+  await assertItemOwnership(item, userId, db);
   const connector = nestedResource(item, "connector");
   const environment = environmentFromConnector(connector);
   if (environment !== config.environment) {

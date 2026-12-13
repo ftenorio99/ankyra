@@ -100,6 +100,38 @@ describe("handlers de Open Finance", () => {
     expect(body.erro.codigo).toBe("item-nao-autorizado");
   });
 
+  it("reconexão de item sem dono com mais de um usuário responde 422 (CA4)", async () => {
+    const db = getDb();
+    await db.execute(sql`DROP INDEX IF EXISTS "single_user"`);
+    await db.execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES ('user', 'Teste', 'of-handlers@example.test'), ('segundo', 'Segundo', 'segundo@example.test') ON CONFLICT DO NOTHING`,
+    );
+    try {
+      const d = deps({
+        createClient: () =>
+          ({
+            getItem: async () => ({
+              clientUserId: null,
+              connector: { isSandbox: true },
+            }),
+            createConnectToken: async () => "token",
+          }) as unknown as PluggyClient,
+      });
+      const response = await handleCreateToken(
+        jsonRequest({ itemId: "11111111-1111-4111-8111-111111111111" }),
+        d,
+      );
+      expect(response.status).toBe(422);
+      const body = (await response.json()) as { erro: { codigo: string } };
+      expect(body.erro.codigo).toBe("item-nao-autorizado");
+    } finally {
+      await db.execute(sql`DELETE FROM "user" WHERE id = 'segundo'`);
+      await db.execute(
+        sql`CREATE UNIQUE INDEX IF NOT EXISTS "single_user" ON "user" ((true))`,
+      );
+    }
+  });
+
   it("reconexão de item em ambiente incompatível responde 422 (ressalva 1)", async () => {
     const incompatible = deps({
       createClient: () =>

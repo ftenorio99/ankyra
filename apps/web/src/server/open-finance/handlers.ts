@@ -116,7 +116,7 @@ export async function handleCreateToken(
   const client = deps.createClient(config);
   if (itemId !== undefined) {
     try {
-      await validateItemForToken(client, config, userId, itemId);
+      await validateItemForToken(client, config, userId, itemId, deps.db);
     } catch (error) {
       return mapSyncError(error);
     }
