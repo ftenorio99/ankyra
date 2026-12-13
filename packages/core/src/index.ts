@@ -168,3 +168,11 @@ export {
   nextInstallmentDueDate,
   summarizeLoans,
 } from "./loans";
+export {
+  type CashFlowTotals,
+  type CashFlowTransaction,
+  type MonthCashFlow,
+  cashFlowByCompetence,
+  countsInCashFlow,
+  monthCashFlow,
+} from "./cash-flow";
