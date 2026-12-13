@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAccount } from "./accounts";
+import type { PluggyBill } from "./client";
+import {
+  BillRejectedError,
+  normalizeAccount,
+  normalizeBill,
+  withBill,
+} from "./accounts";
 
 const AT = new Date("2026-12-10T10:00:00.000Z");
 
@@ -47,6 +53,7 @@ describe("normalizeAccount (SPEC-113 CA5)", () => {
       balanceCents: 5000,
       creditLimitCents: null,
       balanceDueDate: null,
+      bill: null,
       currencyCode: "BRL",
       observedAt: AT,
     });
@@ -178,5 +185,97 @@ describe("normalizeAccount (SPEC-113 CA5)", () => {
     expect(serialized).not.toContain("98765");
     expect(serialized).not.toContain("Beltrano");
     expect(serialized).not.toContain("111.222");
+  });
+});
+
+describe("normalizeBill e withBill (SPEC-115, RN-28)", () => {
+  function pluggyBill(overrides: Partial<PluggyBill> = {}): PluggyBill {
+    return {
+      id: "bill-1",
+      dueDate: "2026-12-20T00:00:00.000Z",
+      billClosingDate: "2026-12-10T00:00:00.000Z",
+      totalAmount: 307.8891,
+      totalAmountCurrencyCode: "BRL",
+      payments: [
+        { amount: 100, paymentDate: "2026-12-12T00:00:00.000Z" },
+        { amount: 50.5, paymentDate: "2026-11-30T00:00:00.000Z" },
+      ],
+      ...overrides,
+    };
+  }
+
+  it("RN-28: converte a fatura para centavos e datas civis, sem mudar o dia pelo fuso", () => {
+    expect(
+      normalizeBill(pluggyBill({ dueDate: "2026-12-01T03:00:00.000Z" }), "BRL"),
+    ).toEqual({
+      totalCents: 30_789,
+      dueDate: "2026-12-01",
+      closingDate: "2026-12-10",
+      payments: [
+        { amountCents: 10_000, paymentDate: "2026-12-12" },
+        { amountCents: 5_050, paymentDate: "2026-11-30" },
+      ],
+    });
+  });
+
+  it("RN-28: moeda estrangeira deixa o valor não informado; sem moeda usa a do cartão", () => {
+    expect(
+      normalizeBill(pluggyBill({ totalAmountCurrencyCode: "USD" }), "BRL"),
+    ).toMatchObject({ totalCents: null, payments: [] });
+    expect(
+      normalizeBill(pluggyBill({ totalAmountCurrencyCode: null }), "EUR")
+        .totalCents,
+    ).toBeNull();
+    expect(
+      normalizeBill(pluggyBill({ totalAmountCurrencyCode: undefined }), "BRL")
+        .totalCents,
+    ).toBe(30_789);
+  });
+
+  it("RN-28: recusa vencimento ou fechamento inválido, moeda inválida e pagamento negativo", () => {
+    for (const bad of [
+      pluggyBill({ dueDate: "20/12/2026" }),
+      pluggyBill({ billClosingDate: "2026-02-30" }),
+      pluggyBill({ totalAmountCurrencyCode: "real" }),
+      pluggyBill({ payments: [{ amount: -1, paymentDate: "2026-12-12" }] }),
+    ]) {
+      expect(() => normalizeBill(bad, "BRL")).toThrow(BillRejectedError);
+    }
+    expect(new BillRejectedError().message).not.toMatch(/\d/);
+  });
+
+  it("RN-28: withBill grava a fatura relevante com os pagamentos desde o fechamento", () => {
+    const card = normalizeAccount(
+      {
+        id: "card-1",
+        type: "CREDIT",
+        subtype: "CREDIT_CARD",
+        name: "Cartão",
+        balance: 9170.89,
+        currencyCode: "BRL",
+        creditData: { creditLimit: 10000 },
+      },
+      AT,
+    );
+    const value = withBill(
+      card!,
+      [
+        pluggyBill(),
+        pluggyBill({
+          id: "bill-0",
+          dueDate: "2026-11-20T00:00:00.000Z",
+          billClosingDate: "2026-11-10T00:00:00.000Z",
+        }),
+      ],
+      "2026-12-13",
+    );
+    expect(value.balanceCents).toBe(917_089);
+    expect(value.bill).toEqual({
+      totalCents: 30_789,
+      paidCents: 10_000,
+      dueDate: "2026-12-20",
+      closingDate: "2026-12-10",
+    });
+    expect(withBill(card!, [], "2026-12-13").bill).toBeNull();
   });
 });

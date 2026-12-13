@@ -29,6 +29,7 @@ function deposit(
     availableBalanceCents: cents,
     creditLimitCents: null,
     balanceDueDate: null,
+    bill: null,
     currencyCode: "BRL",
     observedAt,
     ...overrides,
@@ -350,7 +351,13 @@ describe("replaceAccounts por tipo de conta (SPEC-115 CA8)", () => {
       balanceCents: cents,
       availableBalanceCents: null,
       creditLimitCents: 100_000,
-      balanceDueDate: "2026-12-20",
+      balanceDueDate: "2026-11-20",
+      bill: {
+        totalCents: 40_000,
+        paidCents: 1_000,
+        dueDate: "2026-12-20",
+        closingDate: "2026-12-10",
+      },
       currencyCode: "BRL",
       observedAt,
       ...overrides,
@@ -515,6 +522,7 @@ describe("replaceAccounts por tipo de conta (SPEC-115 CA8)", () => {
           name: "Black",
           creditLimitCents: null,
           balanceDueDate: null,
+          bill: null,
         }),
       ],
     });
@@ -532,17 +540,23 @@ describe("replaceAccounts por tipo de conta (SPEC-115 CA8)", () => {
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         name: "Black",
-        balanceCents: -100,
+        usedLimitCents: -100,
         creditLimitCents: null,
-        dueDate: null,
+        bill: null,
         observedAt: T1,
       },
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         name: "Visa",
-        balanceCents: 500,
+        usedLimitCents: 500,
         creditLimitCents: 100_000,
-        dueDate: "2026-12-20",
+        // A fatura gravada (SPEC-115), não o `balanceDueDate` da conta.
+        bill: {
+          totalCents: 40_000,
+          paidCents: 1_000,
+          dueDate: "2026-12-20",
+          closingDate: "2026-12-10",
+        },
         observedAt: T1,
       },
     ]);
