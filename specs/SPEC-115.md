@@ -1,7 +1,7 @@
 # SPEC-115: feat: mostra os cartões de crédito e as faturas como obrigações
 
 **Issue:** #115 · **PRD:** RF-71 (RN-28; RN-27 e RN-30 como consumidoras; RNF-04, RNF-05) · **Fonte do escopo:** `docs/stories/9.3.cartoes-de-credito-e-faturas.story.md` · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** pronta · **Atualizada em:** 2026-12-13 · **Depende de:** #113 (contas, `loadFinances`, `/api/financas` e falha parcial por recurso); usa também #114 (aporte sugerido), que entra antes no merge
+**Status:** pronta (revista: fatura de `GET /bills`) · **Atualizada em:** 2026-12-13 · **Depende de:** #113 (contas, `loadFinances`, `/api/financas` e falha parcial por recurso); usa também #114 (aporte sugerido), que entra antes no merge
 
 ## Contexto
 
@@ -15,7 +15,8 @@ Pelo contrato, a página `/financas` nasce na SPEC-118. Esta spec entrega o núc
 
 ### O que a documentação da Pluggy diz (consultada em 13/12/2026, `docs.pluggy.ai/docs/accounts`)
 
-- **`balance` de conta `CREDIT`:** "o valor do saldo atual da fatura aberta ainda não paga". O valor devido é **positivo** ("o saldo do cartão é o valor devido à instituição"). Fica **negativo** quando a fatura anterior foi paga a mais. Nos conectores de Open Finance, o `balance` do cartão é o "limite usado" do cartão.
+- **Revisão (13/12/2026, decisão do dono a partir do estudo do projeto Cata-Centavo):** nos conectores de Open Finance, o `balance` do cartão é o **limite usado**, que inclui as parcelas futuras, e não a fatura. Medição real: `balance` de R$ 9.170,89 contra fatura real de R$ 6.042,44. `creditData.balanceDueDate` e `minimumPayment` referem-se ao ciclo já fechado, e `balanceCloseDate` veio nulo nos testes reais. A fatura vem de `GET /bills?accountId=` (`docs.pluggy.ai/reference/bills-list`): `totalAmount`, `dueDate`, `billClosingDate`, `totalAmountCurrencyCode`, `payments[]`. Nos conectores reais, `/bills` só traz ciclos **fechados**, do mais novo para o mais antigo, e os `payments` da fatura N quitam a N−1. O texto abaixo já reflete a revisão; a leitura original do `balance` ficou no histórico.
+- **`balance` de conta `CREDIT` (documentação geral):** "o valor do saldo atual da fatura aberta ainda não paga". O valor devido é **positivo** ("o saldo do cartão é o valor devido à instituição"). Fica **negativo** quando a fatura anterior foi paga a mais. Nos conectores de Open Finance, o `balance` do cartão é o "limite usado" do cartão.
 - **`creditData.balanceDueDate`:** vencimento da fatura, `yyyy-mm-dd`, "normalmente só devolvido enquanto há fatura aberta". `minimumPayment` segue a mesma ressalva. Nenhum dos dois é obrigatório.
 - **Relação documentada:** `creditLimit = availableCreditLimit + balance + dívida da fatura anterior`.
 - **Produto:** os cartões vêm do mesmo `GET /accounts` (filtro `type=CREDIT`), mas o produto da Pluggy é `CREDIT_CARDS`, separado de `ACCOUNTS`, com chave própria `creditCards` no `statusDetail` (já citados na SPEC-113). O Connect Token da SPEC-113 já pede `CREDIT_CARDS` em `REQUESTED_PRODUCTS`.
@@ -27,7 +28,7 @@ Pelo contrato, a página `/financas` nasce na SPEC-118. Esta spec entrega o núc
 
 ## Objetivo
 
-Para cada cartão das conexões do ambiente configurado, calcular a fatura aberta, o limite, o uso do limite e o estado do vencimento (RN-28). Reunir as faturas num bloco de obrigações que a SPEC-116 vai ampliar com as parcelas de empréstimo, e fazer o aporte sugerido (RN-27, SPEC-114) descontar as faturas vencidas e próximas. Tratar o produto `CREDIT_CARDS` não autorizado ou não coletado pelo mesmo mecanismo de falha parcial da SPEC-113.
+Para cada cartão das conexões do ambiente configurado, mostrar o limite usado, o limite, o uso do limite (limite usado ÷ limite) e a fatura a vencer (a fechada relevante de `GET /bills`), com o estado do vencimento (RN-28). Reunir as faturas num bloco de obrigações que a SPEC-116 vai ampliar com as parcelas de empréstimo, e fazer o aporte sugerido (RN-27, SPEC-114) descontar as faturas vencidas e próximas. Tratar o produto `CREDIT_CARDS` não autorizado ou não coletado pelo mesmo mecanismo de falha parcial da SPEC-113.
 
 ## Comportamento esperado
 
@@ -46,13 +47,18 @@ Para cada cartão das conexões do ambiente configurado, calcular a fatura abert
    - `dueObligationsIncomplete(obligations, today) → boolean`: `true` quando alguma obrigação `overdue` ou `upcoming` tem `amountCents === null`. É o "falta valor de alguma obrigação próxima" de RN-30, que a SPEC-118 usa.
    - **Validação:** `today` ou `dueDate` que não passa em `isCivilDate` lança `RangeError`. `amountCents` negativo ou que não é inteiro seguro também lança `RangeError` (`assertCents`).
 2. **Núcleo: cartões (`packages/core/src/credit-cards.ts`, novo; RF-71).**
-   - `type CreditCard = { balanceCents: Cents | null; creditLimitCents: Cents | null; dueDate: CivilDate | null }`. São os campos da linha de `accounts`.
-   - `summarizeCreditCard(card, today) → CreditCardSummary`, com `CreditCardSummary = { openBillCents: Cents | null; creditLimitCents: Cents | null; usageBasisPoints: number | null; dueDate: CivilDate | null; state: ObligationState }`:
-     - **`openBillCents` (fatura aberta):** `max(0, balanceCents)`. Saldo negativo (pago a mais) dá 0. `balanceCents` nulo dá `null`.
+   - `type CreditCardBillInput = { totalCents: Cents | null; dueDate: CivilDate; closingDate: CivilDate | null; payments: { amountCents: Cents | null; paymentDate: CivilDate | null }[] }`: uma fatura fechada como chega da Pluggy, em centavos. `totalCents` tem sinal; `null` = não informado (moeda estrangeira).
+   - `type CreditCardBill = { totalCents: Cents | null; paidCents: Cents | null; dueDate: CivilDate; closingDate: CivilDate | null }`: a fatura relevante, como é gravada.
+   - `selectCreditCardBill(bills, today) → CreditCardBill | null` (RN-28): a fatura de vencimento mais próximo a partir de `today` (inclusive); sem nenhuma a vencer, a de vencimento mais recente; lista vazia dá `null`. `paidCents` soma os pagamentos com valor e com `paymentDate >= closingDate` (os anteriores pagam o ciclo anterior); sem fechamento, 0; com `totalCents` nulo, `null`. Datas inválidas, valores não inteiros e pagamento negativo lançam `RangeError`.
+   - `type CreditCard = { usedLimitCents: Cents | null; creditLimitCents: Cents | null; bill: CreditCardBill | null }`. `usedLimitCents` é o `balance` da conta (`balance_cents`), com sinal.
+   - `summarizeCreditCard(card, today) → CreditCardSummary`, com `CreditCardSummary = { usedLimitCents; creditLimitCents; usageBasisPoints; billCents; billTotalCents; dueDate; closingDate; state }`:
+     - **`usedLimitCents` (limite usado):** `max(0, usedLimitCents)`. Negativo (crédito) dá 0; nulo dá `null`.
      - **`creditLimitCents`:** o limite como vem. Limite negativo lança `RangeError`, mas a SPEC-113 já rejeita esse caso na coleta.
-     - **`usageBasisPoints` (uso do limite):** `floor(openBillCents × 10000 ÷ creditLimitCents)`, em pontos-base inteiros (`8000` = 80,00%), calculado com `BigInt` para não perder precisão. É `null` ("não informado") quando o limite é nulo ou zero, ou quando a fatura é nula. Pode passar de `10000`, porque a fatura pode ser maior que o limite.
-     - **`state`:** `classifyObligation(creditCardObligation(card) ?? { source: "credit_card", amountCents: 0, dueDate }, today)`. Uma fatura zerada recebe o estado pela mesma regra.
-   - `creditCardObligation(card) → Obligation | null`: `{ source: "credit_card", amountCents: openBillCents, dueDate }`. Devolve `null` quando a fatura aberta é 0, porque fatura zerada não é obrigação (RN-28: "a fatura aberta de um cartão"). Fatura `null` (valor não informado) é obrigação, com `amountCents: null`.
+     - **`usageBasisPoints` (uso do limite):** `floor(limite usado × 10000 ÷ limite)`, em pontos-base inteiros (`8000` = 80,00%), com `BigInt`. `null` com limite nulo ou zero, ou limite usado nulo. Pode passar de `10000`.
+     - **`billCents` (fatura a vencer):** o valor ainda devido, `max(0, totalCents − paidCents)`; `null` sem fatura ou com valor não informado. **`billTotalCents`:** `max(0, totalCents)`.
+     - **`dueDate`/`closingDate`:** os da fatura; `null` sem fatura.
+     - **`state`:** sem fatura, `no_date`; fatura quitada (valor devido 0: zerada, negativa ou paga), `settled`, vencida ou não; senão `classifyObligation(creditCardObligation(card), today)`.
+   - `creditCardObligation(card) → Obligation | null`: `{ source: "credit_card", amountCents: billCents, dueDate: bill.dueDate }`. Devolve `null` sem fatura e com fatura quitada. Fatura de valor não informado é obrigação, com `amountCents: null`. O limite usado nunca entra na obrigação.
 3. **Núcleo: data civil (`competence.ts`).** `addDays(date: CivilDate, days: number) → CivilDate`, aritmética de calendário sem `Date`, como o resto do arquivo. Dias não inteiros ou data inválida lançam `RangeError`. O `classifyObligation` a usa para `today + 30`.
 4. **Exportação.** Todos os nomes dos itens 1 a 3 saem por `packages/core/src/index.ts`.
 5. **Coleta: produto `CREDIT_CARDS` com o mecanismo da SPEC-113.** Cartões e contas de depósito vêm da mesma chamada `GET /accounts`, mas de produtos diferentes na Pluggy. Esta spec separa os dois na gravação, sem chamada nova:
@@ -65,6 +71,7 @@ Para cada cartão das conexões do ambiente configurado, calcular a fatura abert
         - Produto `not_authorized`: o status vai para `not_authorized`, e as linhas daquele `kind` não mudam. As contas daquele `kind` que vierem na resposta são ignoradas.
         - Senão, se `productCollected` é falso (por exemplo, `PARTIAL_SUCCESS` com `statusDetail.creditCards.isUpdated = false`) ou `productSyncedAt` é nulo: `failed`, e as linhas daquele `kind` não mudam.
         - Senão, as linhas daquele `kind` são trocadas pelo conjunto novo, com a data `productSyncedAt` daquele produto e a monotonicidade da coluna daquele `kind`.
+   - **Faturas (`GET /bills`).** `PluggyClient.listBills(accountId, page = 1, pageSize = 500)` devolve uma página validada com Zod (`id` e `dueDate` obrigatórios; `billClosingDate`, `totalAmount`, `totalAmountCurrencyCode` e `payments[].{amount, paymentDate, currencyCode}` opcionais). Depois da busca de `/accounts` e antes da troca do conjunto dos cartões, `collectResources` chama um passo `prepare` só para `credit_cards`: para cada cartão, em sequência, busca todas as páginas de `/bills` (`fetchAllPages`), normaliza cada fatura (`normalizeBill` em `accounts.ts`: datas pela parte `AAAA-MM-DD`, sem fuso; valores por `signedCentsFrom`/`centsFrom`; moeda `totalAmountCurrencyCode ?? moeda do cartão`, só `BRL` converte, estrangeira válida dá valor nulo, inválida recusa) e grava a escolhida por `selectCreditCardBill` com `today = civilDateInSaoPaulo(now())`. Um erro nesse passo vale **só para os cartões**, com o mesmo tratamento da busca: `403` dá `not_authorized`; `429` dá `failed` com `rateLimited` e interrompe as buscas seguintes; outro erro, página incompleta ou fatura recusada dá `failed`. Em todos, o conjunto de cartões gravado não muda, e contas de depósito e investimentos seguem normalmente.
    - `deposit` usa `accounts_status`/`accounts_synced_at` (SPEC-113) e o produto `ACCOUNTS`. `credit_card` usa as colunas novas `credit_cards_status`/`credit_cards_synced_at` e o produto `CREDIT_CARDS`.
    - **Mudança na SPEC-113:**
      - `replaceAccounts` passa a receber o `kind` e só apaga e regrava as linhas daquele `kind`. A monotonicidade (`stale` / `unchanged` / troca) passa a ser pela coluna `*_synced_at` daquele `kind`, sob a mesma trava por `itemId`.
@@ -73,14 +80,14 @@ Para cada cartão das conexões do ambiente configurado, calcular a fatura abert
      - O comportamento das contas de depósito não muda em nenhum outro caso.
    - `SyncResult` ganha `creditCards: ResourceOutcome`. O job periódico trata `creditCards.rateLimited` como trata `accounts.rateLimited`.
    - `ConnectionDto` ganha `creditCardsStatus: "ok" | "not_authorized" | "failed" | null` e `creditCardsSyncedAt: string | null`.
-6. **Leitura (`accounts-repository.ts`).** `listCreditCards(db, userId, environment)` devolve as linhas `kind = 'credit_card'` do usuário em conexões do ambiente configurado (o mesmo filtro de `listCashAccounts`): `id`, `name`, `balanceCents`, `creditLimitCents`, `dueDate` (`AAAA-MM-DD` ou nulo) e `observedAt`. A ordem é `name` e depois `id`. Também devolve se existe alguma conexão do ambiente com `credit_cards_synced_at` preenchido (`cardsKnown`).
+6. **Leitura (`accounts-repository.ts`).** `listCreditCards(db, userId, environment)` devolve as linhas `kind = 'credit_card'` do usuário em conexões do ambiente configurado (o mesmo filtro de `listCashAccounts`): `id`, `name`, `usedLimitCents` (`balance_cents`), `creditLimitCents`, `bill` (das colunas `bill_*`, ou `null` sem `bill_due_date`) e `observedAt`. A ordem é `name` e depois `id`. Também devolve se existe alguma conexão do ambiente com `credit_cards_synced_at` preenchido (`cardsKnown`).
 7. **Serviço (`loadFinances`).** `today = civilDateInSaoPaulo(now)` (`apps/web/src/lib/civil-date.ts`, já existente). O `FinancesDto` ganha dois blocos (tipos em `contracts/finances.ts`):
-   - **`cartoes: CardsDto = { items: CardDto[] }`**, com `CardDto = { id; name; openBillCents: number | null; creditLimitCents: number | null; usageBasisPoints: number | null; dueDate: string | null; state: ObligationState; observedAt: string }`.
+   - **`cartoes: CardsDto = { items: CardDto[] }`**, com `CardDto = { id; name; usedLimitCents: number | null; creditLimitCents: number | null; usageBasisPoints: number | null; billCents: number | null; billTotalCents: number | null; dueDate: string | null; closingDate: string | null; state: ObligationState; observedAt: string }`.
      - `id` é o `uuid` interno de `accounts`, nunca o id da Pluggy.
      - Os valores vêm de `summarizeCreditCard`, e `observedAt` vai em ISO.
      - Sem cartão, a lista vem vazia.
    - **`obrigacoes: ObligationsDto = { considered: boolean; dueTotalCents: number | null; incomplete: boolean; items: ObligationItemDto[] }`**, com `ObligationItemDto = { source: ObligationSource; name: string; amountCents: number | null; dueDate: string | null; state: ObligationState }`:
-     - **`items`:** as obrigações de todas as fontes (nesta spec, `creditCardObligation` de cada cartão que não é `null`), todos os estados exceto `settled`. A ordem é por `dueDate` crescente, com as sem data no fim, e depois por `name`.
+     - **`items`:** as obrigações de todas as fontes (nesta spec, `creditCardObligation` de cada cartão que não é `null`: a fatura a vencer, nunca o limite usado), todos os estados exceto `settled`. A ordem é por `dueDate` crescente, com as sem data no fim, e depois por `name`.
      - **`considered`:** `true` quando alguma fonte de obrigações é conhecida. Nesta spec, é `cardsKnown`: ao menos uma conexão do ambiente já teve um conjunto válido de cartões (`credit_cards_synced_at` preenchido), **mesmo que vazio**. Uma conexão sem cartão nenhum já informa que não há fatura.
      - **`dueTotalCents`:** `dueObligationsTotal` de todas as obrigações quando `considered`. É `null` quando não.
      - **`incomplete`:** `dueObligationsIncomplete`.
@@ -98,10 +105,10 @@ Para cada cartão das conexões do ambiente configurado, calcular a fatura abert
 10. **Sigilo.** Nenhum valor de fatura, limite, vencimento ou nome de cartão vai para log, mensagem de erro ou serviço externo. A rota devolve só o nome do produto do cartão (já filtrado pela SPEC-113), nunca o número.
 11. **Documentação.**
     - `docs/arquitetura/api.md`: os blocos `cartoes` e `obrigacoes` de `GET /api/financas` e os campos novos do `ConnectionDto`.
-    - `docs/arquitetura/modelo-de-dados.md`: as colunas `credit_cards_status`/`credit_cards_synced_at` e a troca por `kind`.
-    - `docs/arquitetura/fontes-de-dados.md`: o sinal do `balance` do cartão, o `balanceDueDate` e o produto `CREDIT_CARDS` separado de `ACCOUNTS`.
-    - `docs/dominio/glossario.md`: `Obligation`, `ObligationState` com os estados em português (vencida, próxima, futura, sem data, quitada), `classifyObligation`, `dueObligationsTotal`, `dueObligationsIncomplete`, `OBLIGATION_HORIZON_DAYS`, `CreditCard`, `summarizeCreditCard`, `creditCardObligation`, "fatura aberta" (`openBillCents`), "uso do limite" (`usageBasisPoints`), `credit_cards_status` e "precisa autorizar cartões".
-    - `docs/dominio/regras-de-negocio.md`: nenhuma mudança. O estado `settled` é a leitura da condição "valor maior que zero" de RN-28, registrada no glossário.
+    - `docs/arquitetura/modelo-de-dados.md`: as colunas `credit_cards_status`/`credit_cards_synced_at`, as colunas `bill_*` de `accounts` e a troca por `kind`.
+    - `docs/arquitetura/fontes-de-dados.md`: o `balance` do cartão como limite usado, o `balanceDueDate` do ciclo fechado, o produto `CREDIT_CARDS` separado de `ACCOUNTS` e a seção "faturas de cartão" (`GET /bills`).
+    - `docs/dominio/glossario.md`: `Obligation`, `ObligationState` com os estados em português (vencida, próxima, futura, sem data, quitada), `classifyObligation`, `dueObligationsTotal`, `dueObligationsIncomplete`, `OBLIGATION_HORIZON_DAYS`, `CreditCard`, `summarizeCreditCard`, `creditCardObligation`, "limite usado" (`usedLimitCents`), "fatura a vencer" (`billCents`), `selectCreditCardBill`, `listBills`, "uso do limite" (`usageBasisPoints`), `credit_cards_status` e "precisa autorizar cartões".
+    - `docs/dominio/regras-de-negocio.md`: RN-28 passa de "fatura aberta" para "fatura a vencer (a última fechada, com o valor ainda devido; não o limite usado)", e fatura zerada ou paga não é obrigação. O estado `settled` é a leitura da condição "valor maior que zero", registrada no glossário. `docs/produto/prd.md` (RF-71) e `docs/ux/telas-e-navegacao.md` (seção Cartões) trocam "fatura aberta" por "fatura a vencer" e "limite usado".
     - Story 9.3: o checklist, as tarefas, os arquivos alterados e as evidências. O critério "cada cartão aparece..." fica marcado como "dados entregues; tela na #118".
 
 ## Telas
@@ -115,7 +122,7 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 | CA1 | RN-28: com `today = 2026-12-13`, as obrigações recebem estes estados: vencimento `2026-12-13` é `upcoming`; `2026-12-12` com valor 100 é `overdue`; `2027-01-12` (hoje + 30) é `upcoming`; `2027-01-13` (hoje + 31) é `future`; sem data é `no_date` | unitário (`packages/core/test/obligations.test.ts`, nomes citando RN-28) |
 | CA2 | RN-28: fatura zerada vencida (`amountCents: 0`, `2026-12-12`) é `settled` e não entra em `dueObligationsTotal`. Valor não informado com data passada é `overdue`, fica fora da soma e faz `dueObligationsIncomplete` dar `true` | unitário (`obligations.test.ts`) |
 | CA3 | RN-28: `dueObligationsTotal` soma só `overdue` e `upcoming` (ex.: vencida 100, próxima 250, futura 900, sem data 400 dão 350). Lista vazia dá 0. `today` ou `dueDate` inválidos e valor negativo ou não inteiro lançam `RangeError`. A virada de mês e de ano (ex.: `2026-12-31` + 30 = `2027-01-30`) e os anos bissextos estão certos | unitário (`obligations.test.ts`, `competence.test.ts`) |
-| CA4 | RF-71: `summarizeCreditCard` dá fatura `max(0, saldo)` (saldo −50,00 dá 0), uso `floor(fatura × 10000 ÷ limite)` em pontos-base (800,00 de 1.000,00 dá 8000; 1.050,00 dá 10500), uso `null` sem limite ou com limite 0, e tudo `null` com saldo nulo. `creditCardObligation` dá `null` para fatura 0 e `amountCents: null` para fatura não informada | unitário (`packages/core/test/credit-cards.test.ts`, nomes citando RN-28 onde há estado) |
+| CA4 | RF-71/RN-28: `summarizeCreditCard` separa o limite usado (`max(0, balance)`; −50,00 dá 0) da fatura a vencer (`max(0, total − pago)`); uso = `floor(limite usado × 10000 ÷ limite)` (800,00 de 1.000,00 dá 8000; 1.050,00 dá 10500; 9.170,89 de 10.000,00 dá 9170 com fatura de 6.042,44), `null` sem limite, com limite 0 ou sem limite usado. Sem fatura: `no_date` e tudo da fatura `null`. Fatura zerada, negativa ou paga: `settled`, sem obrigação. `creditCardObligation` usa a fatura, nunca o limite usado, e dá `amountCents: null` para fatura não informada | unitário (`packages/core/test/credit-cards.test.ts`, nomes citando RN-28) |
 | CA5 | Um item com `CREDIT_CARDS` no `products` e `ACCOUNTS` fora grava só os cartões: `credit_cards_status = 'ok'`, `accounts_status = 'not_authorized'`, e as contas de depósito anteriores ficam intactas | integração (`connection.test.ts`, Pluggy falsa, banco de teste) |
 | CA6 | Precisa autorizar cartões: com `ACCOUNTS` no `products` e `CREDIT_CARDS` fora, as contas de depósito são trocadas normalmente, `credit_cards_status = 'not_authorized'`, e os cartões anteriores e o `credit_cards_synced_at` não mudam, mesmo que a resposta não traga cartão nenhum | integração (`connection.test.ts`) |
 | CA7 | Falha parcial: `PARTIAL_SUCCESS` com `statusDetail.creditCards.isUpdated = false` dá `credit_cards_status = 'failed'`, sem apagar os cartões, enquanto as contas de depósito são trocadas. `/accounts` com 500 dá `failed` para os dois. Em nenhum caso os investimentos são afetados ou `syncConnection` lança | integração (`connection.test.ts`) |
@@ -127,11 +134,17 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 | CA13 | `today` é a data civil de São Paulo: com `now = 2026-12-14T01:30:00Z` (22:30 de 13/12 em São Paulo), uma fatura que vence em `2026-12-13` é `upcoming`, não `overdue` | integração (`finances/service.test.ts`) |
 | CA14 | A lista de conexões mostra "precisa autorizar cartões" (com um só "Reautorizar") e "cartões não atualizados na última tentativa", conforme `creditCardsStatus` | unitário (`connect-institution.test.tsx`) |
 | CA15 | Nenhum log, mensagem ou resposta de erro contém valor de fatura, limite, vencimento ou nome de cartão | unitário (busca nos logs e erros gerados com cartões de valores marcados) |
-| CA16 | Migração `0019` acrescenta `credit_cards_status` (`CHECK IN ('ok','not_authorized','failed')`, nulo) e `credit_cards_synced_at` (`timestamptz`, nulo) em `connections` | integração (`schema.test.ts`) |
+| CA16 | Migração `0019` acrescenta `credit_cards_status` (`CHECK IN ('ok','not_authorized','failed')`, nulo) e `credit_cards_synced_at` (`timestamptz`, nulo) em `connections`, e `bill_total_cents`, `bill_paid_cents` (`bigint`), `bill_due_date`, `bill_closing_date` (`date`), todos nulos, em `accounts`, com `CHECK` de fatura só em cartão e sempre com vencimento | integração (`schema.test.ts`) |
+| CA18 | RN-28: `selectCreditCardBill` escolhe a de vencimento mais próximo a partir de hoje (hoje conta) e, sem nenhuma a vencer, a mais recente; só os pagamentos a partir do fechamento contam; lista vazia dá `null` | unitário (`credit-cards.test.ts`) |
+| CA19 | `listBills` chama `/bills?accountId=&page=&pageSize=500` e recusa (Zod) fatura sem `dueDate` ou com valor não numérico. A coleta grava por cartão a fatura escolhida (total em centavos com 4 casas arredondadas, pago, vencimento e fechamento pela data UTC do texto) separada do `balance`; sem fatura, colunas nulas; moeda estrangeira, valor nulo | unitário (`client.test.ts`, `accounts.test.ts`) + integração (`connection.test.ts`) |
+| CA20 | Falha em `/bills` vale só para os cartões e preserva o conjunto anterior: `403` dá `not_authorized`; `429` dá `failed` com `rateLimited` e não busca os cartões seguintes; `500`, página incompleta, data ou moeda inválida dão `failed`. Contas de depósito e investimentos são gravados normalmente, e nenhum valor da fatura vai para log ou erro | integração (`connection.test.ts`, `finances/handlers.test.ts`) |
 | CA17 | `make lint`, `make test` e `make e2e` verdes | comando |
 
 **Casos adversariais:**
-- **Fatura paga a mais** (saldo negativo): vira fatura 0, sem obrigação (CA4). O sistema anterior a transformava em dívida com `abs`.
+- **Saldo negativo do cartão** (crédito): limite usado 0 (CA4). O sistema anterior o transformava em dívida com `abs`.
+- **Limite usado tratado como fatura:** o `balance` inclui parcelas futuras; a obrigação vem só de `/bills` (CA4, CA10, CA11).
+- **Pagamento de outra fatura:** os `payments` da fatura N pagam a N−1; só contam os feitos a partir do fechamento (CA18).
+- **Vencimento à meia-noite UTC:** a data é a parte `AAAA-MM-DD` do texto, sem conversão de fuso (CA19).
 - **Fatura zerada com data passada:** não conta como vencida (CA2).
 - **Virada de dia em UTC:** o vencimento de hoje não vira vencido à noite (CA13).
 - **Consentimento sem `CREDIT_CARDS`:** não apaga os cartões e mostra "precisa autorizar cartões" (CA6, CA14).
@@ -146,7 +159,8 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 - A tela Finanças (`/financas`) e a seção "Cartões" com formato brasileiro: ficam na SPEC-118, que lê o bloco `cartoes`.
 - Alertas de RN-30 ("Cartão com uso alto", "Fatura a vencer", "Liquidez não calculada"): ficam na SPEC-118. Esta spec só entrega os dados (`usageBasisPoints`, `state`, `incomplete`).
 - Aviso de dado de cartão antigo: o `observedAt` de cada cartão já vai no DTO, e a regra de frescor é da SPEC-118.
-- Lançamentos do cartão, categorias, parcelamento de compras, pagamento mínimo (`minimumPayment`) e limite disponível (`availableCreditLimit`): não são gravados.
+- Lançamentos do cartão, categorias, parcelamento de compras, pagamento mínimo (`minimumPayment`, `minimumPaymentAmount`), encargos (`financeCharges`), limite disponível (`availableCreditLimit`) e o histórico de faturas: não são gravados (só a fatura relevante).
+- **Fatura aberta (ciclo corrente):** não é estimada. Seria derivada das transações do cartão (compras ainda sem `billId`), e o estudo do Cata-Centavo mostra que nenhuma regra simples fecha para os dois estilos de instituição (parcelas futuras materializadas ou não). Possível story futura.
 - Parcelas de empréstimo como obrigação: SPEC-116.
 
 ## Desenho técnico
@@ -155,7 +169,8 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 - `packages/core/src/obligations.ts`, `credit-cards.ts`, `competence.ts` (`addDays`) e `index.ts`. Os testes em `packages/core/test/obligations.test.ts`, `credit-cards.test.ts` e `competence.test.ts`.
 - `apps/web/src/db/schema.ts`, a migração `apps/web/drizzle/0019_credit_cards_status.sql` e o `drizzle/meta`, mais `apps/web/src/db/schema.test.ts`.
 - Em `apps/web/src/server/open-finance/`:
-  - `resource-sync.ts`: `credit_cards` em `SyncedResource` e nas tabelas.
+  - `client.ts`: `listBills` (Zod); `accounts.ts`: `normalizeBill` e `withBill`.
+  - `resource-sync.ts`: `credit_cards` em `SyncedResource` e nas tabelas; o passo `prepare` de `collectResources`.
   - `connection.ts`: a etapa de contas com os dois sub-recursos e `SyncResult.creditCards`.
   - `accounts-repository.ts`: `replaceAccounts` por `kind` e `listCreditCards`.
   - `repository.ts` e `handlers.ts`: as colunas novas e o `ConnectionDto`.
@@ -171,7 +186,12 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 - **Quinto estado `settled` ("quitada").** RN-28 só chama de "vencida" a obrigação com valor maior que zero, e a story pede que a fatura zerada vencida não conte. Nenhum dos quatro estados do contrato serve para "data passada e nada devido". Um estado explícito evita devolver `null` ou forçar um estado errado. Isso **amplia o tipo do contrato**, e as SPEC-116 e 118 precisam tratar `settled` (ver dúvidas). As alternativas descartadas foram estas: classificar como `future` ou `no_date`, que seria falso; ou mudar a assinatura para `ObligationState | null`.
 - **Valor não informado conta como possivelmente devido.** Uma obrigação sem valor e com data passada ou próxima recebe o estado pela data, fica fora da soma e marca `incomplete`. É mais seguro que ignorá-la, e alimenta o alerta "Liquidez não calculada" de RN-30.
 - **Fatura zerada não é obrigação.** `creditCardObligation` devolve `null`, e a lista `obrigacoes.items` não a mostra. O cartão continua em `cartoes`, com o seu estado.
-- **Fatura aberta = `max(0, balance)`.** Segue o sinal documentado pela Pluggy (positivo é devido; negativo é crédito de pagamento a mais).
+- **Fatura de `GET /bills`, não do `balance` (revisão de 13/12/2026, aprovada pelo dono).** O `balance` do cartão no Open Finance é o limite usado (inclui parcelas futuras): vira `usedLimitCents` e só alimenta o uso do limite. A obrigação de RN-28 é a fatura fechada relevante. A alternativa de estimar a fatura aberta pelas transações ficou fora de escopo.
+- **Fatura relevante = vencimento mais próximo a partir de hoje; senão a mais recente.** Nos conectores reais só há ciclos fechados, e a mais recente é a que vence (ou venceu) agora; no sandbox, que traz faturas futuras, a regra evita pegar a do mês seguinte. A escolha é feita na coleta (com a data de São Paulo daquele momento) e só ela é gravada.
+- **Colunas em `accounts`, não tabela nova.** É uma fatura por cartão, com o mesmo ciclo de vida da linha do cartão (troca do conjunto, monotonicidade e cascade); uma tabela pediria outra troca de conjunto sem ganho. As colunas entram na migração `0019` desta branch, que ainda não foi para a `main`.
+- **Pago = pagamentos a partir do fechamento.** Atende aos dois sentidos observados: na documentação, o pagamento aparece na própria fatura (data depois do fechamento); nos conectores reais, na fatura seguinte (data antes do fechamento dela). `bill_paid_cents` é gravado à parte para que a regra fique no núcleo.
+- **Fatura quitada é `settled` mesmo antes do vencimento** no resumo do cartão: nada devido não é obrigação próxima.
+- **Sem fatura não é obrigação.** Um cartão sem fatura fechada (cartão novo) fica `no_date`, sem entrar em `obrigacoes`.
 - **Uso em pontos-base inteiros, arredondado para baixo.** Não há ponto flutuante no cálculo, e o uso nunca aparece como 80% quando é 79,99%. A SPEC-118 compara "≥ 80%" com `usageBasisPoints >= 8000`.
 - **Datas civis por parâmetro.** `today` vem de `civilDateInSaoPaulo(now)` no servidor. O núcleo compara textos `AAAA-MM-DD` e soma dias sem `Date`, como `competence.ts`. Isso corrige o vencimento "vencido à tarde" do sistema anterior.
 - **Migração `0019` com `credit_cards_status`/`credit_cards_synced_at`.** O contrato esperava que esta spec não precisasse de migração. Mas `CREDIT_CARDS` é um produto separado de `ACCOUNTS` na Pluggy, com chave própria no `statusDetail`. Sem um estado próprio, um consentimento sem cartões ou uma coleta parcial **apagaria os cartões** na troca do conjunto da SPEC-113, e o usuário não teria como saber que precisa reautorizar. As colunas seguem o padrão `<recurso>_status`/`<recurso>_synced_at` da SPEC-113. A alternativa de uma busca separada com `type=CREDIT` gastaria uma chamada a mais por sincronização sem ganho.
@@ -186,7 +206,7 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 
 - **Unitários do núcleo (`make test`):**
   - `obligations.test.ts`: CA1–CA3, com nomes como "RN-28: vencimento hoje é próxima", "RN-28: vencimento ontem com valor é vencida", "RN-28: vencimento em 31 dias é futura", "RN-28: sem data é sem data" e "RN-28: fatura zerada vencida não conta como vencida".
-  - `credit-cards.test.ts`: CA4.
+  - `credit-cards.test.ts`: CA4 e CA18.
   - `competence.test.ts`: `addDays`.
 - **Integração (banco de teste, Pluggy sempre falsa):**
   - `connection.test.ts`, `accounts-repository.test.ts` e `sync-job.test.ts`: CA5–CA9.
@@ -204,11 +224,13 @@ Nenhuma tela nova. A seção "Cartões" da tela Finanças (`docs/ux/telas-e-nave
 
 ## Riscos e dúvidas
 
-- **`balance` em Open Finance é o "limite usado".** Pode incluir parcelas futuras de compras parceladas, e então ficar maior que a fatura do mês. Se o teste no sandbox ou numa conta real mostrar diferença, a fatura aberta precisará de outra fonte (por exemplo, `GET /bills`), numa spec nova. Por ora, a spec segue a documentação: `balance` é a fatura aberta.
+- **Fatura paga só aparece no fechamento seguinte (conectores reais).** Como os `payments` da fatura N chegam na N+1, uma fatura paga depois do vencimento continua sem pagamento registrado até o próximo fechamento, e fica `overdue` com o valor total nesse intervalo (que entra em `dueTotalCents` e reduz o aporte sugerido). A leitura literal de RN-28 foi mantida; mitigar (por exemplo, pelo lançamento "pagamento de fatura" nas transações, SPEC-117, ou tratando a vencida sem evidência como valor não informado) pede decisão do dono.
+- **Uma chamada a `/bills` por cartão a cada sincronização.** Para poucos cartões não pesa; o `429` interrompe as buscas e o lote.
+- **Fatura escolhida com a data da coleta:** se a conexão ficar dias sem sincronizar, a fatura gravada pode já ter vencido, e aparece como vencida até a próxima coleta.
 - **Unidade dos valores:** a mesma dúvida da SPEC-113.
-- **Vencimento só com fatura aberta:** um cartão com fatura fechada e não paga pode chegar sem `balanceDueDate`, e fica como "sem data", com valor. A SPEC-118 decide o alerta.
 - **Ampliação do tipo do contrato (`settled`)** e **migração não prevista (`0019`):** são as duas mudanças no contrato do épico, e precisam do aval do dono.
 
 ## Histórico
 
 - 2026-12-13: criação, seguindo o contrato comum do épico 9 e as decisões finais da SPEC-113.
+- 2026-12-13: revisão aprovada pelo dono (Fernando) a partir do estudo do projeto Cata-Centavo (`docs/research` e a integração com a Pluggy) e da documentação de Bills da Pluggy: o `balance` do cartão é o limite usado; a fatura a vencer vem de `GET /bills` (`listBills`), gravada nas colunas `bill_*` de `accounts` (migração `0019` ajustada); o resumo separa limite usado e fatura; RN-28 passa a falar em "fatura a vencer"; a fatura aberta fica fora de escopo. Antes, a fatura aberta era `max(0, balance)`.

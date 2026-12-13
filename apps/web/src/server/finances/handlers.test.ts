@@ -52,6 +52,11 @@ function markedAccounts(): PluggyResource[] {
 
 function client(
   listAccounts: PluggyClient["listAccounts"],
+  listBills: PluggyClient["listBills"] = async () => ({
+    results: [],
+    total: 0,
+    totalPages: 1,
+  }),
   listLoans: PluggyClient["listLoans"] = async () => ({
     results: [],
     total: 0,
@@ -69,6 +74,7 @@ function client(
     }),
     listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
     listAccounts,
+    listBills,
     listLoans,
   } as unknown as PluggyClient;
 }
@@ -137,10 +143,14 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
           {
             id: expect.stringMatching(/^[0-9a-f-]{36}$/),
             name: "Cartão",
-            openBillCents: 1_000,
+            usedLimitCents: 1_000,
             creditLimitCents: 1_357_924,
             usageBasisPoints: 7,
+            // Sem fatura fechada em `GET /bills`: sem fatura e sem obrigação.
+            billCents: null,
+            billTotalCents: null,
             dueDate: null,
+            closingDate: null,
             state: "no_date",
             observedAt: "2026-12-12T12:00:00.000Z",
           },
@@ -161,15 +171,7 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
         considered: true,
         dueTotalCents: 0,
         incomplete: false,
-        items: [
-          {
-            source: "credit_card",
-            name: "Cartão",
-            amountCents: 1_000,
-            dueDate: null,
-            state: "no_date",
-          },
-        ],
+        items: [],
       },
     });
   });
@@ -289,7 +291,27 @@ describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
   const CARD_BALANCE = 2468.13;
   const CARD_LIMIT = 9753.11;
   const CARD_DUE = "2026-12-19";
+  const CARD_CLOSING = "2026-12-09";
+  const CARD_BILL = 1864.29;
   const CARD_NUMBER = "5555444433331111";
+
+  function markedBill(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "bill-pluggy-id",
+      dueDate: `${CARD_DUE}T00:00:00.000Z`,
+      billClosingDate: `${CARD_CLOSING}T00:00:00.000Z`,
+      totalAmount: CARD_BILL,
+      totalAmountCurrencyCode: "BRL",
+      payments: [],
+      ...overrides,
+    };
+  }
+
+  const okBills: PluggyClient["listBills"] = async () => ({
+    results: [markedBill()],
+    total: 1,
+    totalPages: 1,
+  });
 
   function markedCard(): PluggyResource {
     return {
@@ -318,23 +340,31 @@ describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
       "975311",
       CARD_DUE,
       "19/12",
+      CARD_CLOSING,
+      "1864",
+      "186429",
+      "bill-pluggy-id",
       CARD_NUMBER,
       "1111",
       SECRET_OWNER,
     ].some((secret) => text.includes(secret));
   }
 
-  it("CA10: devolve cada cartão com fatura, limite, uso, vencimento e estado, sem id da Pluggy nem número", async () => {
+  it("CA10: devolve cada cartão com limite usado, fatura, limite, uso, vencimento e estado, sem id da Pluggy nem número", async () => {
     await syncConnection({
       userId: USER,
       itemId: ITEM,
       config: CONFIG,
       db,
-      client: client(async () => ({
-        results: [markedCard()],
-        total: 1,
-        totalPages: 1,
-      })),
+      now: () => NOW,
+      client: client(
+        async () => ({
+          results: [markedCard()],
+          total: 1,
+          totalPages: 1,
+        }),
+        okBills,
+      ),
     });
     const response = await handleGetFinances(deps());
     expect(response.status).toBe(200);
@@ -347,20 +377,25 @@ describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         name: CARD_NAME,
-        openBillCents: 246_813,
+        usedLimitCents: 246_813,
         creditLimitCents: 975_311,
         usageBasisPoints: 2_530,
+        billCents: 186_429,
+        billTotalCents: 186_429,
         dueDate: CARD_DUE,
+        closingDate: CARD_CLOSING,
         state: "upcoming",
         observedAt: "2026-12-12T12:00:00.000Z",
       },
     ]);
+    // RN-28: a obrigação é a fatura de `GET /bills`, não o limite usado.
     expect(body.obrigacoes).toMatchObject({
       considered: true,
-      dueTotalCents: 246_813,
+      dueTotalCents: 186_429,
       incomplete: false,
     });
     expect(text).not.toContain("card-pluggy-id");
+    expect(text).not.toContain("bill-pluggy-id");
     expect(text).not.toContain(CARD_NUMBER);
     expect(text).not.toContain(SECRET_OWNER);
     expect(text).not.toContain("VISA");
@@ -374,28 +409,66 @@ describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
       });
     }
     const outcomes: unknown[] = [];
-    const listers: PluggyClient["listAccounts"][] = [
-      async () => ({ results: [markedCard()], total: 1, totalPages: 1 }),
-      async () => {
-        throw new PluggyApiError("list accounts", 500);
-      },
-      async () => {
-        throw new PluggyApiError("list accounts", 429);
-      },
-      async () => ({ results: [markedCard()], total: 2, totalPages: 1 }),
-      async () => ({
-        results: [{ ...markedCard(), currencyCode: undefined }],
-        total: 1,
-        totalPages: 1,
-      }),
+    const cards: PluggyClient["listAccounts"] = async () => ({
+      results: [markedCard()],
+      total: 1,
+      totalPages: 1,
+    });
+    const listers: Array<
+      [PluggyClient["listAccounts"], PluggyClient["listBills"]]
+    > = [
+      [cards, okBills],
+      [
+        async () => {
+          throw new PluggyApiError("list accounts", 500);
+        },
+        okBills,
+      ],
+      [
+        async () => {
+          throw new PluggyApiError("list accounts", 429);
+        },
+        okBills,
+      ],
+      [
+        async () => ({ results: [markedCard()], total: 2, totalPages: 1 }),
+        okBills,
+      ],
+      [
+        async () => ({
+          results: [{ ...markedCard(), currencyCode: undefined }],
+          total: 1,
+          totalPages: 1,
+        }),
+        okBills,
+      ],
+      // SPEC-115: falhas em `GET /bills`.
+      [
+        cards,
+        async () => {
+          throw new PluggyApiError("list bills", 403);
+        },
+      ],
+      [
+        cards,
+        async () => ({
+          results: [markedBill({ dueDate: `${CARD_BILL}` })],
+          total: 1,
+          totalPages: 1,
+        }),
+      ],
+      [
+        cards,
+        async () => ({ results: [markedBill()], total: 2, totalPages: 1 }),
+      ],
     ];
-    for (const listAccounts of listers) {
+    for (const [listAccounts, listBills] of listers) {
       const result = await syncConnection({
         userId: USER,
         itemId: ITEM,
         config: CONFIG,
         db,
-        client: client(listAccounts),
+        client: client(listAccounts, listBills),
       });
       outcomes.push(result.creditCards, result.accounts);
     }
@@ -486,7 +559,7 @@ describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
       itemId: ITEM,
       config: CONFIG,
       db,
-      client: client(noAccounts, async () => ({
+      client: client(noAccounts, undefined, async () => ({
         results: [markedLoan()],
         total: 1,
         totalPages: 1,
@@ -542,7 +615,7 @@ describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
       itemId: ITEM,
       config: CONFIG,
       db,
-      client: client(noAccounts, async () => ({
+      client: client(noAccounts, undefined, async () => ({
         results: [markedLoan({ payments: {} })],
         total: 1,
         totalPages: 1,
@@ -599,7 +672,7 @@ describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
         itemId: ITEM,
         config: CONFIG,
         db,
-        client: client(noAccounts, listLoans),
+        client: client(noAccounts, undefined, listLoans),
       });
       outcomes.push(result.loans);
     }

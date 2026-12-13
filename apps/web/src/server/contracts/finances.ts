@@ -25,13 +25,26 @@ export type CardDto = {
   id: string;
   /** Nome do produto (ex.: "Cartão de crédito"). */
   name: string;
-  /** Fatura aberta, nunca negativa; `null` = não informada. */
-  openBillCents: number | null;
+  /**
+   * Limite usado (o `balance` do cartão no Open Finance), nunca negativo; inclui
+   * as parcelas futuras, por isso não é a fatura. `null` = não informado.
+   */
+  usedLimitCents: number | null;
   creditLimitCents: number | null;
-  /** Uso do limite em pontos-base (8000 = 80,00%); `null` = não informado. */
+  /** Uso do limite (limite usado ÷ limite) em pontos-base (8000 = 80,00%). */
   usageBasisPoints: number | null;
-  /** Vencimento da fatura, `AAAA-MM-DD`; `null` = sem data. */
+  /**
+   * Fatura a vencer (a fechada relevante, de `GET /bills`): valor ainda devido,
+   * nunca negativo. `null` = sem fatura ou valor não informado.
+   */
+  billCents: number | null;
+  /** Valor total dessa fatura, nunca negativo; `null` = sem fatura ou não informado. */
+  billTotalCents: number | null;
+  /** Vencimento da fatura, `AAAA-MM-DD`; `null` = sem fatura. */
   dueDate: string | null;
+  /** Fechamento da fatura, `AAAA-MM-DD`; `null` = sem fatura ou não informado. */
+  closingDate: string | null;
+  /** Estado da fatura (RN-28); `no_date` sem fatura, `settled` quitada. */
   state: ObligationState;
   /** Data da origem do cartão (ISO). */
   observedAt: string;

@@ -30,6 +30,7 @@ function deposit(
     availableBalanceCents: cents,
     creditLimitCents: null,
     balanceDueDate: null,
+    bill: null,
     currencyCode: "BRL",
     observedAt,
   };
@@ -69,23 +70,39 @@ async function seed(
   }
 }
 
+/**
+ * Cartão com a fatura relevante (`GET /bills`): `billTotalCents` vence em
+ * `billDueDate` (sem data = sem fatura). O limite usado (`balance`) é, por
+ * padrão, o mesmo valor da fatura.
+ */
 function card(
   id: string,
   name: string,
-  balanceCents: number | null,
-  balanceDueDate: string | null,
+  billTotalCents: number | null,
+  billDueDate: string | null,
   observedAt: Date,
   creditLimitCents: number | null = 1_000_000,
+  usedLimitCents: number | null = billTotalCents,
+  billPaidCents: number | null = billTotalCents === null ? null : 0,
 ): AccountValues {
   return {
     sourceAccountId: id,
     kind: "credit_card",
     subtype: "CREDIT_CARD",
     name,
-    balanceCents,
+    balanceCents: usedLimitCents,
     availableBalanceCents: null,
     creditLimitCents,
-    balanceDueDate,
+    balanceDueDate: null,
+    bill:
+      billDueDate === null
+        ? null
+        : {
+            totalCents: billTotalCents,
+            paidCents: billPaidCents,
+            dueDate: billDueDate,
+            closingDate: "2026-12-01",
+          },
     currencyCode: "BRL",
     observedAt,
   };
@@ -190,9 +207,10 @@ describe("loadFinances (SPEC-113)", () => {
 describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
   const at = new Date(NOW.getTime() - DAY);
 
-  it("CA10: cada cartão do ambiente com fatura, limite, uso, vencimento, estado e observedAt", async () => {
+  it("CA10: cada cartão do ambiente com limite usado, fatura, limite, uso, vencimento, estado e observedAt", async () => {
     await seed("item-sbx", "sandbox", at, [
-      card("c1", "Cartão B", 80_000, "2026-12-20", at, 100_000),
+      // Limite usado (90.000) maior que a fatura (80.000): parcelas futuras.
+      card("c1", "Cartão B", 80_000, "2026-12-20", at, 100_000, 90_000),
       card("c2", "Cartão A", -5_000, null, at, null),
     ]);
     await seed("item-prod", "production", at, [
@@ -207,20 +225,26 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         name: "Cartão A",
-        openBillCents: 0,
+        usedLimitCents: 0,
         creditLimitCents: null,
         usageBasisPoints: null,
+        billCents: null,
+        billTotalCents: null,
         dueDate: null,
+        closingDate: null,
         state: "no_date",
         observedAt: at.toISOString(),
       },
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
         name: "Cartão B",
-        openBillCents: 80_000,
+        usedLimitCents: 90_000,
         creditLimitCents: 100_000,
-        usageBasisPoints: 8_000,
+        usageBasisPoints: 9_000,
+        billCents: 80_000,
+        billTotalCents: 80_000,
         dueDate: "2026-12-20",
+        closingDate: "2026-12-01",
         state: "upcoming",
         observedAt: at.toISOString(),
       },
@@ -271,6 +295,44 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
     expect(
       finances.cartoes.items.find((item) => item.name === "Zerado")?.state,
     ).toBe("settled");
+  });
+
+  it("RN-28: a obrigação é a fatura a vencer, não o limite usado; fatura paga é quitada", async () => {
+    await seed("item-1", "sandbox", at, [
+      card("c1", "Parcelado", 60_000, "2026-12-20", at, 1_000_000, 917_089),
+      card("c2", "Pago", 40_000, "2026-12-10", at, 1_000_000, 40_000, 40_000),
+      card("c3", "Sem fatura", null, null, at, 1_000_000, 30_000),
+    ]);
+    const finances = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(finances.obrigacoes).toMatchObject({
+      considered: true,
+      dueTotalCents: 60_000,
+      incomplete: false,
+    });
+    expect(finances.obrigacoes.items.map((item) => item.name)).toEqual([
+      "Parcelado",
+    ]);
+    const byName = Object.fromEntries(
+      finances.cartoes.items.map((item) => [item.name, item]),
+    );
+    expect(byName["Parcelado"]).toMatchObject({
+      usedLimitCents: 917_089,
+      usageBasisPoints: 9_170,
+      billCents: 60_000,
+    });
+    expect(byName["Pago"]).toMatchObject({
+      billCents: 0,
+      billTotalCents: 40_000,
+      state: "settled",
+    });
+    expect(byName["Sem fatura"]).toMatchObject({
+      usedLimitCents: 30_000,
+      billCents: null,
+      state: "no_date",
+    });
   });
 
   it("CA11: conexão com cartões conhecidos e nenhum cartão considera obrigações zeradas", async () => {

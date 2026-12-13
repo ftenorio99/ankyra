@@ -466,6 +466,11 @@ describe("tabela accounts e estado por recurso (SPEC-113 CA17)", () => {
       available_balance_cents: ["bigint", "YES"],
       credit_limit_cents: ["bigint", "YES"],
       balance_due_date: ["date", "YES"],
+      // SPEC-115: a fatura relevante de `GET /bills`.
+      bill_total_cents: ["bigint", "YES"],
+      bill_paid_cents: ["bigint", "YES"],
+      bill_due_date: ["date", "YES"],
+      bill_closing_date: ["date", "YES"],
       currency_code: ["text", "YES"],
       observed_at: ["timestamp with time zone", "NO"],
       created_at: ["timestamp with time zone", "NO"],
@@ -652,6 +657,20 @@ describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
     ).rejects.toThrow();
   });
 
+  it("CA16: a fatura só existe em cartão e sempre com vencimento", async () => {
+    const connectionId = await seedConnection();
+    const insert = (kind: string, total: number | null, due: string | null) =>
+      getDb().execute(
+        sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, bill_total_cents, bill_due_date, observed_at)
+            VALUES (${connectionId}, ${user}, ${`acc-${kind}-${total}-${due}`}, ${kind}, 'Conta', ${total}, ${due}, now())`,
+      );
+    await insert("credit_card", 1_000, "2026-12-20");
+    await insert("credit_card", null, null);
+    await expect(insert("deposit", 1_000, "2026-12-20")).rejects.toThrow();
+    await expect(insert("deposit", null, "2026-12-20")).rejects.toThrow();
+    await expect(insert("credit_card", 1_000, null)).rejects.toThrow();
+  });
+
   it("CA16: a migração 0019 só acrescenta as colunas e o CHECK", () => {
     const migration = readFileSync(
       resolve(__dirname, "../../drizzle/0019_credit_cards_status.sql"),
@@ -664,6 +683,16 @@ describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
       /ADD COLUMN "credit_cards_synced_at" timestamp with time zone/,
     );
     expect(migration).toMatch(/connections_credit_cards_status_values/);
+    for (const column of [
+      /ADD COLUMN "bill_total_cents" bigint/,
+      /ADD COLUMN "bill_paid_cents" bigint/,
+      /ADD COLUMN "bill_due_date" date/,
+      /ADD COLUMN "bill_closing_date" date/,
+      /accounts_bill_only_on_cards/,
+      /accounts_bill_needs_due_date/,
+    ]) {
+      expect(migration).toMatch(column);
+    }
   });
 });
 

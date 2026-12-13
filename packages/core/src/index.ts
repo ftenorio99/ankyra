@@ -152,8 +152,12 @@ export {
 } from "./obligations";
 export {
   type CreditCard,
+  type CreditCardBill,
+  type CreditCardBillInput,
+  type CreditCardBillPayment,
   type CreditCardSummary,
   creditCardObligation,
+  selectCreditCardBill,
   summarizeCreditCard,
 } from "./credit-cards";
 export {

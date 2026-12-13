@@ -4,8 +4,8 @@ import type { PluggyConfig } from "./config";
 /**
  * Cliente HTTP da Pluggy, portado e adaptado do sistema anterior, com `fetch`
  * injetável para os testes. Só as operações necessárias: autenticar (API key),
- * criar Connect Token, ler um item e listar investimentos, contas e empréstimos
- * (paginados).
+ * criar Connect Token, ler um item e listar investimentos, contas, faturas de
+ * cartão e empréstimos (paginados).
  */
 
 /**
@@ -38,6 +38,34 @@ export type ResourcePage = {
 export type InvestmentPage = ResourcePage;
 export type AccountPage = ResourcePage;
 export type LoanPage = ResourcePage;
+
+/**
+ * Uma fatura fechada de cartão (`GET /bills`, produto `CREDIT_CARDS`), validada
+ * com Zod. Só os campos que as regras usam; os demais passam sem validação. Os
+ * valores vêm em reais com casas decimais (a conversão para centavos é de
+ * `money.ts`); as datas, em ISO (`AAAA-MM-DDT...`).
+ */
+const billPaymentSchema = z.looseObject({
+  amount: z.number().finite().nullish(),
+  paymentDate: z.string().nullish(),
+  currencyCode: z.string().nullish(),
+});
+const billSchema = z.looseObject({
+  id: z.string().min(1),
+  dueDate: z.string().min(1),
+  billClosingDate: z.string().nullish(),
+  totalAmount: z.number().finite().nullish(),
+  totalAmountCurrencyCode: z.string().nullish(),
+  payments: z.array(billPaymentSchema).nullish(),
+});
+const billPageSchema = z.object({
+  results: z.array(billSchema),
+  total: z.number().int().nonnegative(),
+  totalPages: z.number().int().nonnegative(),
+});
+
+export type PluggyBill = z.infer<typeof billSchema>;
+export type BillPage = z.infer<typeof billPageSchema>;
 
 export class PluggyApiError extends Error {
   readonly code = "PLUGGY_API_ERROR";
@@ -186,6 +214,28 @@ export class PluggyClient {
       { method: "GET" },
       resourcePageSchema,
     )) as AccountPage;
+  }
+
+  /**
+   * Lista uma página das faturas fechadas de um cartão (SPEC-115). A Pluggy só
+   * devolve ciclos fechados, do mais novo para o mais antigo, sem filtro de mês.
+   */
+  async listBills(
+    accountId: string,
+    page = 1,
+    pageSize = 500,
+  ): Promise<BillPage> {
+    const query = new URLSearchParams({
+      accountId,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    return (await this.request(
+      "list bills",
+      `/bills?${query.toString()}`,
+      { method: "GET" },
+      billPageSchema,
+    )) as BillPage;
   }
 
   /** Lista uma página de empréstimos de um item (SPEC-116). */

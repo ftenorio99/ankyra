@@ -171,7 +171,7 @@ O caixa disponível é a soma dos saldos das contas de depósito (conta corrente
 `aporte sugerido = max(0, caixa disponível (RN-26) − reserva − obrigações próximas (RN-28))`, em centavos, arredondado para baixo ao real inteiro. A reserva é um valor fixo das preferências (padrão R$ 0). Enquanto não houver dados de obrigações, o termo vale zero e a tela diz que obrigações não foram consideradas. A sugestão só preenche o campo do aporte quando o usuário a aceita; nunca substitui um valor digitado e não muda o cálculo das ordens.
 
 ### RN-28 Obrigações próximas
-Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um empréstimo. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
+Uma obrigação é a fatura a vencer de um cartão (a última fatura fechada, com o valor ainda devido; não o limite usado, que inclui parcelas futuras) ou a próxima parcela de um empréstimo. Fatura zerada ou já paga não é obrigação. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
 
 | Estado | Condição |
 |---|---|

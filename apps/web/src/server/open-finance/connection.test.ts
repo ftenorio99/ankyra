@@ -73,6 +73,7 @@ function makeClient(overrides: Partial<PluggyClient> = {}): PluggyClient {
   return {
     getItem: async () => itemResource(),
     listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
+    listBills: async () => ({ results: [], total: 0, totalPages: 1 }),
     ...overrides,
   } as unknown as PluggyClient;
 }
@@ -1424,9 +1425,32 @@ describe("syncConnection: contas (SPEC-113)", () => {
     };
   }
 
+  /** Fatura fechada da Pluggy (`GET /bills`), em reais. */
+  function billResource(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "bill-1",
+      dueDate: "2026-12-20T00:00:00.000Z",
+      billClosingDate: "2026-12-10T00:00:00.000Z",
+      totalAmount: 250.4,
+      totalAmountCurrencyCode: "BRL",
+      minimumPaymentAmount: 50,
+      payments: [],
+      ...overrides,
+    };
+  }
+
+  function okBills(results: ReturnType<typeof billResource>[]) {
+    return vi.fn(async () => ({
+      results,
+      total: results.length,
+      totalPages: 1,
+    }));
+  }
+
   function accountsClient(
     item: Record<string, unknown>,
     listAccounts: PluggyClient["listAccounts"],
+    listBills: PluggyClient["listBills"] = okBills([billResource()]),
   ): PluggyClient {
     return makeClient({
       getItem: async () => itemResource({ lastUpdatedAt: T1, ...item }),
@@ -1436,6 +1460,7 @@ describe("syncConnection: contas (SPEC-113)", () => {
         totalPages: 1,
       }),
       listAccounts,
+      listBills,
     });
   }
 
@@ -1513,6 +1538,11 @@ describe("syncConnection: contas (SPEC-113)", () => {
       availableBalanceCents: null,
       creditLimitCents: 1_000_000,
       balanceDueDate: "2026-12-20",
+      // SPEC-115: a fatura vem de `GET /bills`, não do `balance`.
+      billTotalCents: 25_040,
+      billPaidCents: 0,
+      billDueDate: "2026-12-20",
+      billClosingDate: "2026-12-10",
     });
     // Nada de número, titular ou CPF gravado.
     const serialized = JSON.stringify(await storedAccounts());
@@ -1903,6 +1933,169 @@ describe("syncConnection: contas (SPEC-113)", () => {
     expect(listAccounts).not.toHaveBeenCalled();
     expect(result.accounts).toEqual({ status: "not_authorized" });
     expect(result.creditCards).toEqual({ status: "not_authorized" });
+  });
+
+  // --- SPEC-115: faturas dos cartões (`GET /bills`) ----------------------
+
+  async function cardBill() {
+    const [row] = await rowsOf("credit_card");
+    return {
+      balanceCents: row?.balanceCents,
+      billTotalCents: row?.billTotalCents,
+      billPaidCents: row?.billPaidCents,
+      billDueDate: row?.billDueDate,
+      billClosingDate: row?.billClosingDate,
+    };
+  }
+
+  it("SPEC-115 RN-28: grava a fatura a vencer de /bills separada do limite usado", async () => {
+    const listBills = okBills([
+      billResource({
+        id: "b-old",
+        dueDate: "2026-11-20T00:00:00.000Z",
+        billClosingDate: "2026-11-10T00:00:00.000Z",
+        totalAmount: 999,
+      }),
+      billResource({
+        id: "b-new",
+        // Sandbox: meia-noite de São Paulo em UTC; a data é a mesma.
+        dueDate: "2026-12-20T03:00:00.000Z",
+        billClosingDate: "2026-12-10T03:00:00.000Z",
+        totalAmount: 6042.4444,
+        payments: [
+          // Antes do fechamento: paga o ciclo anterior.
+          { amount: 999, paymentDate: "2026-11-18T00:00:00.000Z" },
+          { amount: 100, paymentDate: "2026-12-12T00:00:00.000Z" },
+        ],
+      }),
+    ]);
+    const result = await syncConnection({
+      ...input(
+        accountsClient(
+          {},
+          okAccounts([checking(), card({ balance: 9170.89 })]),
+          listBills,
+        ),
+      ),
+      now: () => new Date("2026-12-13T12:00:00Z"),
+    });
+    expect(result.creditCards).toEqual({ status: "ok", count: 1 });
+    expect(listBills).toHaveBeenCalledWith("acc-card", 1);
+    expect(await cardBill()).toEqual({
+      balanceCents: 917_089,
+      billTotalCents: 604_244,
+      billPaidCents: 10_000,
+      billDueDate: "2026-12-20",
+      billClosingDate: "2026-12-10",
+    });
+  });
+
+  it("SPEC-115 RN-28: cartão sem fatura fechada fica sem fatura; moeda estrangeira fica sem valor", async () => {
+    await syncConnection(
+      input(accountsClient({}, okAccounts([card()]), okBills([]))),
+    );
+    expect(await cardBill()).toMatchObject({
+      billTotalCents: null,
+      billDueDate: null,
+    });
+    await syncConnection(
+      input(
+        accountsClient(
+          { lastUpdatedAt: T2 },
+          okAccounts([card()]),
+          okBills([billResource({ totalAmountCurrencyCode: "USD" })]),
+        ),
+      ),
+    );
+    expect(await cardBill()).toMatchObject({
+      billTotalCents: null,
+      billPaidCents: null,
+      billDueDate: "2026-12-20",
+    });
+  });
+
+  it("SPEC-115: 403 em /bills dá not_authorized aos cartões, preserva o conjunto e não afeta contas nem investimentos", async () => {
+    await seedValidSet();
+    const cardsBefore = await rowsOf("credit_card");
+    const result = await syncConnection(
+      input(
+        accountsClient(
+          { lastUpdatedAt: T2 },
+          okAccounts([checking({ balance: 5000 }), card({ balance: 1 })]),
+          async () => {
+            throw new PluggyApiError("list bills", 403);
+          },
+        ),
+      ),
+    );
+    expect(result.accounts).toEqual({ status: "ok", count: 1 });
+    expect(result.creditCards).toEqual({ status: "not_authorized" });
+    expect(result.acquired).toBe(true);
+    expect(result.investments).toBe(1);
+    expect((await rowsOf("deposit"))[0]?.availableBalanceCents).toBe(500_000);
+    expect(await rowsOf("credit_card")).toEqual(cardsBefore);
+    expect(await cardState()).toEqual({
+      status: "not_authorized",
+      syncedAt: new Date(T1),
+    });
+  });
+
+  it("SPEC-115 CA9: 429 em /bills marca rateLimited nos cartões e para as buscas", async () => {
+    const listBills = vi.fn(async () => {
+      throw new PluggyApiError("list bills", 429);
+    });
+    const result = await syncConnection(
+      input(
+        accountsClient(
+          {},
+          okAccounts([
+            checking(),
+            card({ id: "card-a" }),
+            card({ id: "card-b" }),
+          ]),
+          listBills,
+        ),
+      ),
+    );
+    expect(result.accounts).toEqual({ status: "ok", count: 1 });
+    expect(result.creditCards).toEqual({
+      status: "failed",
+      rateLimited: true,
+    });
+    expect(listBills).toHaveBeenCalledTimes(1);
+    expect(await rowsOf("credit_card")).toEqual([]);
+  });
+
+  it("SPEC-115: fatura recusada ou paginação incompleta em /bills falha os cartões sem trocar o conjunto", async () => {
+    await seedValidSet();
+    const cardsBefore = await rowsOf("credit_card");
+    for (const listBills of [
+      okBills([billResource({ dueDate: "data inválida" })]),
+      okBills([billResource({ totalAmountCurrencyCode: "real" })]),
+      vi.fn(async () => ({
+        results: [billResource()],
+        total: 2,
+        totalPages: 1,
+      })),
+      vi.fn(async () => {
+        throw new PluggyApiError("list bills", 500);
+      }),
+    ]) {
+      const result = await syncConnection(
+        input(
+          accountsClient(
+            { lastUpdatedAt: T2 },
+            okAccounts([checking(), card({ balance: 7 })]),
+            listBills as PluggyClient["listBills"],
+          ),
+        ),
+      );
+      expect(result.creditCards).toEqual({ status: "failed" });
+      expect(result.accounts.status).toMatch(/^(ok|unchanged)$/);
+      expect(await rowsOf("credit_card")).toEqual(cardsBefore);
+    }
+    // A mensagem de erro gravada não existe: só o estado.
+    expect((await cardState())?.status).toBe("failed");
   });
 
   it("SPEC-115: item pendente pula contas e cartões", async () => {

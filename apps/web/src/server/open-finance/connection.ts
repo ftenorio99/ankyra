@@ -9,7 +9,9 @@ import {
   type AccountValues,
   accountResource,
   normalizeAccount,
+  withBill,
 } from "./accounts";
+import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import { replaceAccounts } from "./accounts-repository";
 import { normalizeLoan } from "./loans";
 import { replaceLoans } from "./loans-repository";
@@ -389,8 +391,11 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   // 6. Contas de depósito (SPEC-113) e cartões (SPEC-115), depois dos
   // investimentos e com a conexão gravada: uma só busca em `/accounts`, com
-  // estado e troca do conjunto por produto. `collectResources` nunca lança: a
+  // estado e troca do conjunto por produto. Os cartões levam a fatura relevante
+  // de `GET /bills`, buscada cartão a cartão antes da troca do conjunto: uma
+  // falha nela vale só para os cartões. `collectResources` nunca lança: a
   // falha fica em `accounts_status` / `credit_cards_status`.
+  const today = civilDateInSaoPaulo(now());
   const outcomes = await collectResources<AccountValues>({
     db,
     item,
@@ -404,6 +409,18 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
       return value && ACCOUNT_KIND_RESOURCE[value.kind] === resource
         ? value
         : null;
+    },
+    prepare: async (resource, values) => {
+      if (resource !== "credit_cards") return values;
+      const cards: AccountValues[] = [];
+      // Em sequência: um `429` interrompe as demais buscas.
+      for (const card of values) {
+        const bills = await fetchAllPages((page) =>
+          client.listBills(card.sourceAccountId, page),
+        );
+        cards.push(withBill(card, bills, today));
+      }
+      return cards;
     },
     save: (resource, values, observedAt) =>
       replaceAccounts(db, {
