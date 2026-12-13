@@ -45,3 +45,9 @@
   font-size: 13px;
   color: var(--soft);
 }
+
+/* Nota de um campo (SPEC-114: reserva). */
+.note {
+  font-size: 13px;
+  color: var(--mute);
+}

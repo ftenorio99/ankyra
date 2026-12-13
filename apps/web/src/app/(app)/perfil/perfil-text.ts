@@ -4,6 +4,9 @@ export const PERFIL_TEXT = {
   heading: "Perfil",
   planLegend: "Plano",
   contribution: "Aporte padrão",
+  reserve: "Reserva",
+  reserveNote:
+    "Valor que fica na conta e não entra no aporte sugerido pelo saldo.",
   minOrder: "Ordem mínima",
   roundLot: "Múltiplo de arredondamento",
   invalid: "Valor inválido. Use números, com vírgula para os centavos.",
