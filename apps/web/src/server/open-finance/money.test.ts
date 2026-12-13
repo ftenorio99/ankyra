@@ -159,22 +159,70 @@ describe("signedCentsFrom (SPEC-113 CA5)", () => {
 describe("convertAccountMoney (SPEC-113 CA5)", () => {
   it("CA5: converte BRL com saldo negativo, contábil e limite", () => {
     expect(
-      convertAccountMoney({
-        balance: -200.5,
-        currencyCode: "BRL",
-        bankData: { closingBalance: -150 },
-        creditData: { creditLimit: 5000 },
-      }),
+      convertAccountMoney(
+        {
+          balance: -200.5,
+          currencyCode: "BRL",
+          bankData: { closingBalance: -150 },
+        },
+        "deposit",
+      ),
     ).toEqual({
       balanceCents: -20050,
       closingBalanceCents: -15000,
+      creditLimitCents: null,
+      rejected: false,
+    });
+    expect(
+      convertAccountMoney(
+        { balance: 10, currencyCode: "BRL", creditData: { creditLimit: 5000 } },
+        "credit_card",
+      ),
+    ).toEqual({
+      balanceCents: 1000,
+      closingBalanceCents: null,
       creditLimitCents: 500000,
       rejected: false,
     });
   });
 
+  it("CA5: só lê o campo do tipo da conta; o irrelevante malformado não rejeita", () => {
+    expect(
+      convertAccountMoney(
+        {
+          balance: 10,
+          currencyCode: "BRL",
+          creditData: { creditLimit: "abc" },
+        },
+        "deposit",
+      ),
+    ).toEqual({
+      balanceCents: 1000,
+      closingBalanceCents: null,
+      creditLimitCents: null,
+      rejected: false,
+    });
+    expect(
+      convertAccountMoney(
+        {
+          balance: 10,
+          currencyCode: "BRL",
+          bankData: { closingBalance: "abc" },
+        },
+        "credit_card",
+      ),
+    ).toEqual({
+      balanceCents: 1000,
+      closingBalanceCents: null,
+      creditLimitCents: null,
+      rejected: false,
+    });
+  });
+
   it("CA5: moeda estrangeira válida fica com valores nulos, sem rejeitar", () => {
-    expect(convertAccountMoney({ balance: 10, currencyCode: "USD" })).toEqual({
+    expect(
+      convertAccountMoney({ balance: 10, currencyCode: "USD" }, "deposit"),
+    ).toEqual({
       balanceCents: null,
       closingBalanceCents: null,
       creditLimitCents: null,
@@ -183,22 +231,23 @@ describe("convertAccountMoney (SPEC-113 CA5)", () => {
   });
 
   it("CA5: moeda ausente ou inválida rejeita", () => {
-    expect(convertAccountMoney({ balance: 10 }).rejected).toBe(true);
+    expect(convertAccountMoney({ balance: 10 }, "deposit").rejected).toBe(true);
     expect(
-      convertAccountMoney({ balance: 10, currencyCode: "R$" }).rejected,
+      convertAccountMoney({ balance: 10, currencyCode: "R$" }, "deposit")
+        .rejected,
     ).toBe(true);
   });
 
   it("CA5: limite negativo ou valor malformado rejeita", () => {
     expect(
-      convertAccountMoney({
-        balance: 10,
-        currencyCode: "BRL",
-        creditData: { creditLimit: -1 },
-      }).rejected,
+      convertAccountMoney(
+        { balance: 10, currencyCode: "BRL", creditData: { creditLimit: -1 } },
+        "credit_card",
+      ).rejected,
     ).toBe(true);
     expect(
-      convertAccountMoney({ balance: "abc", currencyCode: "BRL" }).rejected,
+      convertAccountMoney({ balance: "abc", currencyCode: "BRL" }, "deposit")
+        .rejected,
     ).toBe(true);
   });
 });

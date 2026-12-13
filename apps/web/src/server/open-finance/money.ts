@@ -102,13 +102,16 @@ export function convertInvestmentMoney(resource: {
 export type ConvertedAccountMoney = {
   /** `balance`, com sinal: disponível na conta de depósito, fatura no cartão. */
   balanceCents: number | null;
-  /** `bankData.closingBalance`, com sinal: saldo contábil da conta de depósito. */
+  /** `bankData.closingBalance`, com sinal: saldo contábil; só na conta de depósito. */
   closingBalanceCents: number | null;
-  /** `creditData.creditLimit`, nunca negativo. */
+  /** `creditData.creditLimit`, nunca negativo; só no cartão. */
   creditLimitCents: number | null;
   /** Algum valor presente não pôde ser convertido, ou a moeda é ausente/inválida. */
   rejected: boolean;
 };
+
+/** Campo que não se aplica ao tipo da conta: não é lido nem rejeita. */
+const NOT_READ: CentsResult = { ok: true, cents: null };
 
 function nested(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -120,14 +123,19 @@ function nested(value: unknown): Record<string, unknown> {
  * Converte os valores de uma conta (depósito ou cartão) com a mesma política de
  * moeda dos investimentos: só BRL explícito vira centavos; estrangeira válida
  * fica com os valores nulos; ausente ou inválida rejeita. Saldos aceitam sinal
- * (cheque especial, fatura com crédito); limite negativo rejeita.
+ * (cheque especial, fatura com crédito); limite negativo rejeita. Só os campos
+ * do tipo da conta são lidos: `closingBalance` na de depósito e `creditLimit` no
+ * cartão, para que um campo irrelevante malformado não rejeite a conta.
  */
-export function convertAccountMoney(resource: {
-  balance?: unknown;
-  currencyCode?: unknown;
-  bankData?: unknown;
-  creditData?: unknown;
-}): ConvertedAccountMoney {
+export function convertAccountMoney(
+  resource: {
+    balance?: unknown;
+    currencyCode?: unknown;
+    bankData?: unknown;
+    creditData?: unknown;
+  },
+  kind: "deposit" | "credit_card",
+): ConvertedAccountMoney {
   const currency =
     typeof resource.currencyCode === "string"
       ? resource.currencyCode.trim().toUpperCase()
@@ -141,8 +149,14 @@ export function convertAccountMoney(resource: {
     };
   }
   const balance = signedCentsFrom(resource.balance);
-  const closing = signedCentsFrom(nested(resource.bankData).closingBalance);
-  const limit = centsFrom(nested(resource.creditData).creditLimit);
+  const closing =
+    kind === "deposit"
+      ? signedCentsFrom(nested(resource.bankData).closingBalance)
+      : NOT_READ;
+  const limit =
+    kind === "credit_card"
+      ? centsFrom(nested(resource.creditData).creditLimit)
+      : NOT_READ;
   return {
     balanceCents: balance.ok ? balance.cents : null,
     closingBalanceCents: closing.ok ? closing.cents : null,

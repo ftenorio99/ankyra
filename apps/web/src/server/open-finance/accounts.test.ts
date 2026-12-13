@@ -61,6 +61,24 @@ describe("normalizeAccount (SPEC-113 CA5)", () => {
     expect(value?.availableBalanceCents).toBe(10_000);
   });
 
+  it("CA5: depósito em BRL sem balance mas com closingBalance é aceito", () => {
+    const value = normalizeAccount(
+      bank({ balance: null, bankData: { closingBalance: 30 } }),
+      AT,
+    );
+    expect(value?.balanceCents).toBe(3000);
+    expect(value?.availableBalanceCents).toBeNull();
+  });
+
+  it("CA5: campo do outro tipo de conta malformado não rejeita", () => {
+    expect(
+      normalizeAccount(bank({ creditData: { creditLimit: "abc" } }), AT),
+    ).not.toBeNull();
+    expect(
+      normalizeAccount(credit({ bankData: { closingBalance: "abc" } }), AT),
+    ).not.toBeNull();
+  });
+
   it("CA5: CREDIT vira credit_card com limite e vencimento", () => {
     expect(normalizeAccount(credit(), AT)).toMatchObject({
       kind: "credit_card",
@@ -107,6 +125,11 @@ describe("normalizeAccount (SPEC-113 CA5)", () => {
     ["conta sem id", bank({ id: undefined })],
     ["saldo malformado", bank({ balance: "1,00" })],
     ["saldo com overflow", bank({ balance: "99999999999999999" })],
+    ["depósito em BRL sem saldo", bank({ balance: null })],
+    [
+      "depósito em BRL sem balance nem closingBalance",
+      bank({ balance: undefined, bankData: { closingBalance: null } }),
+    ],
   ])("CA5: rejeita %s", (_, resource) => {
     expect(normalizeAccount(resource, AT)).toBeNull();
   });
