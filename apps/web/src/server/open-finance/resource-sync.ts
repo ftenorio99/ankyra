@@ -184,9 +184,11 @@ export class IncompletePagesError extends Error {
  * `total`/`totalPages` divergentes entre páginas, `id` duplicado ou um total de
  * registros diferente do informado lançam `IncompletePagesError`.
  */
-export async function fetchAllPages(
-  fetchPage: (page: number) => Promise<ResourcePage>,
-): Promise<PluggyResource[]> {
+export async function fetchAllPages<R extends PluggyResource = PluggyResource>(
+  fetchPage: (
+    page: number,
+  ) => Promise<{ results: R[]; total: number; totalPages: number }>,
+): Promise<R[]> {
   const first = await fetchPage(1);
   const { total, totalPages } = first;
   if (!Number.isInteger(total) || total < 0) throw new IncompletePagesError();
@@ -329,6 +331,13 @@ export type CollectResourcesInput<T> = {
     record: PluggyResource,
     observedAt: Date,
   ) => T | null | typeof IGNORED_RECORD;
+  /**
+   * Completa o conjunto de um sub-recurso antes da gravação (ex.: as faturas
+   * de cada cartão, SPEC-115). Pode buscar na Pluggy: um erro tem o mesmo
+   * tratamento do erro da busca, só para aquele sub-recurso, e o conjunto dele
+   * não é trocado. Ausente, o conjunto vai como está.
+   */
+  prepare?: (resource: SyncedResource, values: T[]) => Promise<T[]>;
   /** Grava o conjunto completo de um sub-recurso, sob a trava do item. */
   save: (
     resource: SyncedResource,
@@ -348,7 +357,9 @@ export type CollectResourcesInput<T> = {
  * - sem nenhum sub-recurso a gravar, a busca não acontece;
  * - erro da busca: `403` dá `not_authorized` e os demais erros `failed` para os
  *   que iam ser gravados (`429` marca `rateLimited`); um registro rejeitado dá
- *   `failed` para todos eles.
+ *   `failed` para todos eles;
+ * - erro em `prepare` (ex.: faturas do cartão): o mesmo tratamento, só para
+ *   aquele sub-recurso.
  */
 export async function collectResources<T>(
   input: CollectResourcesInput<T>,
@@ -415,21 +426,27 @@ export async function collectResources<T>(
   }
   if (pending.length === 0) return outcomes;
 
+  // Erro de uma busca na Pluggy: `403` dá `not_authorized`; os demais, `failed`
+  // (`429` marca `rateLimited`).
+  const failFetch = (
+    resources: readonly SyncedResource[],
+    error: unknown,
+  ): Promise<void> => {
+    const status = apiStatus(error);
+    if (status === 403) return fail(resources, { status: "not_authorized" });
+    return fail(
+      resources,
+      status === 429
+        ? { status: "failed", rateLimited: true }
+        : { status: "failed" },
+    );
+  };
+
   let records: PluggyResource[];
   try {
     records = await fetchAllPages(input.fetchPage);
   } catch (error) {
-    const status = apiStatus(error);
-    if (status === 403) {
-      await fail(pending, { status: "not_authorized" });
-    } else {
-      await fail(
-        pending,
-        status === 429
-          ? { status: "failed", rateLimited: true }
-          : { status: "failed" },
-      );
-    }
+    await failFetch(pending, error);
     return outcomes;
   }
 
@@ -468,10 +485,19 @@ export async function collectResources<T>(
   }
 
   for (const resource of pending) {
+    let set = values.get(resource) ?? [];
+    if (input.prepare) {
+      try {
+        set = await input.prepare(resource, set);
+      } catch (error) {
+        await failFetch([resource], error);
+        continue;
+      }
+    }
     try {
       const saved = await input.save(
         resource,
-        values.get(resource) ?? [],
+        set,
         observedAt.get(resource) as Date,
       );
       outcomes[resource] = { status: saved.status, count: saved.count };

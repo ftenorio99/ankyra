@@ -88,6 +88,10 @@ export function replaceAccounts(
             availableBalanceCents: account.availableBalanceCents,
             creditLimitCents: account.creditLimitCents,
             balanceDueDate: account.balanceDueDate,
+            billTotalCents: account.bill?.totalCents ?? null,
+            billPaidCents: account.bill?.paidCents ?? null,
+            billDueDate: account.bill?.dueDate ?? null,
+            billClosingDate: account.bill?.closingDate ?? null,
             currencyCode: account.currencyCode,
             observedAt: account.observedAt,
             updatedAt: now,
@@ -103,6 +107,10 @@ export function replaceAccounts(
             availableBalanceCents: sql`excluded.available_balance_cents`,
             creditLimitCents: sql`excluded.credit_limit_cents`,
             balanceDueDate: sql`excluded.balance_due_date`,
+            billTotalCents: sql`excluded.bill_total_cents`,
+            billPaidCents: sql`excluded.bill_paid_cents`,
+            billDueDate: sql`excluded.bill_due_date`,
+            billClosingDate: sql`excluded.bill_closing_date`,
             currencyCode: sql`excluded.currency_code`,
             observedAt: sql`excluded.observed_at`,
             updatedAt: sql`excluded.updated_at`,
@@ -156,7 +164,8 @@ export type CreditCardRow = CreditCard & {
 
 /**
  * Cartões do usuário, só de conexões do ambiente pedido (o mesmo filtro de
- * `listCashAccounts`), por nome e `id`. `cardsKnown` diz se alguma conexão do
+ * `listCashAccounts`), por nome e `id`, com a fatura relevante gravada (ou
+ * `null`). `cardsKnown` diz se alguma conexão do
  * ambiente já teve um conjunto válido de cartões (`credit_cards_synced_at`),
  * mesmo vazio.
  */
@@ -173,9 +182,12 @@ export async function listCreditCards(
     .select({
       id: accounts.id,
       name: accounts.name,
-      balanceCents: accounts.balanceCents,
+      usedLimitCents: accounts.balanceCents,
       creditLimitCents: accounts.creditLimitCents,
-      dueDate: accounts.balanceDueDate,
+      billTotalCents: accounts.billTotalCents,
+      billPaidCents: accounts.billPaidCents,
+      billDueDate: accounts.billDueDate,
+      billClosingDate: accounts.billClosingDate,
       observedAt: accounts.observedAt,
     })
     .from(accounts)
@@ -192,5 +204,25 @@ export async function listCreditCards(
     .select({ total: count() })
     .from(connections)
     .where(and(ofUser, isNotNull(connections.creditCardsSyncedAt)));
-  return { cards: rows, cardsKnown: (known?.total ?? 0) > 0 };
+  const cards = rows.map(
+    ({
+      billTotalCents,
+      billPaidCents,
+      billDueDate,
+      billClosingDate,
+      ...row
+    }) => ({
+      ...row,
+      bill:
+        billDueDate === null
+          ? null
+          : {
+              totalCents: billTotalCents,
+              paidCents: billPaidCents,
+              dueDate: billDueDate,
+              closingDate: billClosingDate,
+            },
+    }),
+  );
+  return { cards, cardsKnown: (known?.total ?? 0) > 0 };
 }

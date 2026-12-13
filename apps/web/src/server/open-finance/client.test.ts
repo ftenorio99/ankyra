@@ -408,4 +408,83 @@ describe("PluggyClient", () => {
       expect(String(error.message)).not.toMatch(/SEGREDO|acc-secreta/);
     });
   });
+
+  it("SPEC-115: listBills chama /bills com accountId, page e pageSize e valida a fatura", async () => {
+    const calls: FetchCall[] = [];
+    const bill = {
+      id: "bill-1",
+      dueDate: "2026-12-20T00:00:00.000Z",
+      billClosingDate: "2026-12-10T00:00:00.000Z",
+      totalAmount: 604.2444,
+      totalAmountCurrencyCode: "BRL",
+      minimumPaymentAmount: 120,
+      payments: [{ amount: 10, paymentDate: "2026-12-12", valueType: "X" }],
+    };
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({
+          page: 1,
+          results: [bill],
+          total: 1,
+          totalPages: 1,
+        });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const page = await client.listBills("card-1");
+    expect(page).toEqual({ results: [bill], total: 1, totalPages: 1 });
+    const call = calls.find((c) => c.url.includes("/bills"));
+    const url = new URL(call!.url);
+    expect(url.pathname).toBe("/bills");
+    expect(url.searchParams.get("accountId")).toBe("card-1");
+    expect(url.searchParams.get("page")).toBe("1");
+    expect(url.searchParams.get("pageSize")).toBe("500");
+    expect(call!.init?.method).toBe("GET");
+  });
+
+  it("SPEC-115: fatura sem vencimento ou com valor não numérico vira PluggyResponseError", async () => {
+    for (const bad of [
+      { id: "b", totalAmount: 1 },
+      { id: "b", dueDate: "2026-12-20", totalAmount: "1" },
+      { id: "b", dueDate: "2026-12-20", payments: [{ amount: "x" }] },
+    ]) {
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({ results: [bad], total: 1, totalPages: 1 });
+      });
+      const client = new PluggyClient(
+        config,
+        fetchImpl as unknown as typeof fetch,
+        () => 0,
+      );
+      await expect(client.listBills("card")).rejects.toBeInstanceOf(
+        PluggyResponseError,
+      );
+    }
+  });
+
+  it("SPEC-115: listBills lança PluggyApiError com o status", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({}, 429);
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await expect(client.listBills("card")).rejects.toMatchObject({
+      status: 429,
+      operation: "list bills",
+    });
+  });
 });

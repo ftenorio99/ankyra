@@ -127,7 +127,7 @@ SPEC-119. Os 50 eventos mais recentes do webhook, um por linha: tipo em portugu�
 | Abertura | Estado (Estável, Atenção, Incompleto) e a frase do alerta mais grave (RN-30) |
 | Caixa | Caixa disponível e a data da sincronização (RN-26) |
 | A vencer | Obrigações vencidas e próximas, por data (RN-28) |
-| Cartões | Por cartão: fatura aberta, limite, uso do limite, vencimento |
+| Cartões | Por cartão: fatura a vencer, vencimento, limite usado, limite e uso do limite |
 | Empréstimos | Saldo devedor, parcela, próximo vencimento; aviso de dados incompletos |
 | O mês | Entradas, saídas e resultado da competência (RN-29) |
 
