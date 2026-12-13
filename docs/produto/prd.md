@@ -1,6 +1,6 @@
 # PRD: Ankyra
 
-Versão 1.0 · 11/11/2026 · Estado: aprovado para início do desenvolvimento
+Versão 1.1 · 13/12/2026 · Estado: aprovado para início do desenvolvimento (1.1 acrescenta a fase Saúde financeira, ADR 0011)
 
 ## 1. Objetivo
 
@@ -13,6 +13,7 @@ Entregar um PWA que opere a Carteira Âncora v1 de ponta a ponta para um usuári
 | **MVP** | Posições informadas à mão, sinal dos juros automático, plano do mês, fechamento, telas Hoje, Carteira, Plano e Sinais, tema claro e escuro | 1 a 4 |
 | **Acompanhamento** | Tela Evolução com séries em base 100, termômetros informativos, tela Aprender | 5 e 6 |
 | **Integrações** | Sincronização por Open Finance, notificações, publicação | 7 e 8 |
+| **Saúde financeira** | Caixa, cartões, empréstimos, fluxo de caixa e obrigações pelo Open Finance; aporte sugerido pelo saldo; eventos do webhook | 9 |
 
 ## 3. Requisitos funcionais
 
@@ -48,6 +49,7 @@ Prioridade: **M** obrigatório no MVP, **S** fase seguinte, **C** desejável.
 | RF-24 | Lista de conferência e botão para concluir o mês | M | RN-24 |
 | RF-25 | Consultar meses concluídos | M | RN-24 |
 | RF-26 | Guardar o valor padrão do aporte e os parâmetros de arredondamento | M | RN-09 |
+| RF-27 | Sugerir o aporte a partir do saldo em conta, descontadas a reserva e as obrigações próximas; o usuário aceita ou ignora | S | RN-26, RN-27 |
 
 ### Sinais
 | ID | Requisito | Prior. | Regras |
@@ -85,6 +87,16 @@ Prioridade: **M** obrigatório no MVP, **S** fase seguinte, **C** desejável.
 | RF-64 | Lembrete mensal quando o plano estiver disponível | S | |
 | RF-65 | Exportar os fechamentos em CSV | C | |
 
+### Saúde financeira
+| ID | Requisito | Prior. | Regras |
+|---|---|---|---|
+| RF-70 | Sincronizar contas de depósito e mostrar o caixa disponível, com a data | S | RN-26 |
+| RF-71 | Mostrar cartões: fatura aberta, limite, uso do limite e vencimento | S | RN-28 |
+| RF-72 | Mostrar empréstimos: saldo devedor, parcela, próximo vencimento e dados incompletos | S | RN-28 |
+| RF-73 | Mostrar o fluxo de caixa do mês: entradas, saídas e resultado | S | RN-29 |
+| RF-74 | Mostrar as obrigações próximas e o estado da saúde financeira com os alertas | S | RN-28, RN-30 |
+| RF-75 | Listar os eventos do webhook do Open Finance, com o erro de cada falha, e reprocessar um evento que falhou | C | |
+
 ## 4. Requisitos não funcionais
 
 | ID | Requisito |
@@ -102,7 +114,7 @@ Prioridade: **M** obrigatório no MVP, **S** fase seguinte, **C** desejável.
 
 ## 5. Fora de escopo
 
-Execução de ordens; vários usuários ou perfis de risco; backtests dentro do app; aplicativo nativo; controle de gastos, cartões e empréstimos; edição dos pesos pelo usuário.
+Execução de ordens; vários usuários ou perfis de risco; backtests dentro do app; aplicativo nativo; controle de gastos (categorias, orçamento, metas); edição dos pesos pelo usuário. Cartões e empréstimos entram só para leitura, na fase Saúde financeira (ADR 0011).
 
 ## 6. Premissas e riscos
 

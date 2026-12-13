@@ -13,7 +13,7 @@ Regra geral: **portar por cópia seletiva, story a story**, sem dependência ent
 | Rebalancear quando houver desvio | Calendário trimestral e mudança de estado (RN-06); demais meses só aporte |
 | Nove ETFs com cotação a cada 8 minutos | Seis classes; valor informado ou sincronizado; sem cotação em tempo real |
 | Painel escuro com destaque verde | Sistema visual novo, claro e escuro (`DESIGN.md`) |
-| Saúde financeira, cartões, empréstimos | Fora de escopo |
+| Saúde financeira, cartões, empréstimos | Só leitura, no épico 9 (ADR 0011); sem controle de gastos |
 
 ## Trazer e adaptar
 
@@ -31,10 +31,14 @@ Regra geral: **portar por cópia seletiva, story a story**, sem dependência ent
 | CLI, MCP local e remoto, chave de API com escopo | Clientes da API | Trocar as operações pelas rotas de `api.md` | 8 |
 | Bot de mensagens | Lembrete mensal e aviso de mudança da Selic | Só notificação, sem comandos de escrita | 8 |
 | Compose, deploy e runbook de release | `deploy/`, `docs/operations/` | Ajustar nomes e portas | 8 |
+| `apps/api/src/lib/pluggy/financial-overview-rules.ts` (caixa, cartões, obrigações, fluxo de caixa) | `packages/core` | Reescrever sobre RN-26, RN-28 e RN-29, em centavos; guardar totais por competência em vez de transações | 9 |
+| `apps/api/src/lib/pluggy/financial-health-rules.ts` e `loan-normalizer.ts` (estado, alertas, empréstimos) | `packages/core` | Reescrever sobre RN-30; textos dos alertas segundo `linguagem-e-avisos.md` | 9 |
+| `apps/api/src/lib/pluggy/rebalance-rules.ts` (caixa para ordens, reserva) | `packages/core` | Só a ideia do caixa limitado ao observado; a regra é RN-27 | 9 |
+| Eventos do webhook com tentativas, último erro e reprocessamento (`pluggy_webhook_events`, rota `retry`, tela `pluggy-eventos`) | `apps/web/src/server/open-finance/` e `/perfil/eventos` | Erro sem dado pessoal | 9 |
 
 ## Não trazer
 
-- Cestas e alocações editáveis, telas de cestas, transações manuais, saúde financeira, perfil de investidor.
+- Cestas e alocações editáveis, telas de cestas, transações manuais, perfil de investidor.
 - Coletor de cotações a cada 8 minutos e a lista fixa de nove ETFs.
 - Temas, componentes e textos de interface.
 - O framework de agentes instalado naquele repositório: aqui valem `AGENTS.md` e o formato de stories deste repositório. Se o autor decidir instalá-lo, ele se adapta a estas regras.
