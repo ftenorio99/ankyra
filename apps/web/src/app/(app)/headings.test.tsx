@@ -35,6 +35,7 @@ vi.mock("../../server/plan/session-plan", () => ({
   loadSessionPlan: async () => ({
     status: "ready",
     defaultContributionCents: 500_000,
+    suggestion: null,
     simulation: {
       competence: "2026-11",
       planType: "contribution",
