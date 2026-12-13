@@ -33,7 +33,10 @@ function createAuth() {
           // Usuário único (RNF-05): depois do primeiro, o cadastro é recusado.
           before: async () => {
             if (await hasUser()) {
-              throw new APIError("FORBIDDEN", { message: messageFor(403) });
+              throw new APIError("FORBIDDEN", {
+                code: "SIGN_UP_CLOSED",
+                message: messageFor(403, "SIGN_UP_CLOSED"),
+              });
             }
           },
           after: async (created) => {

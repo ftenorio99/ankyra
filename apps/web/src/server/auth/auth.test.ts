@@ -105,6 +105,15 @@ describe("autenticação de usuário único", () => {
     expect(await total()).toBe(0);
   });
 
+  it("CA4: o segundo cadastro responde 403 com a mensagem de cadastro encerrado", async () => {
+    expect((await signUp()).status).toBe(200);
+    const second = await signUp({ email: "outra@exemplo.com" });
+    expect(second.status).toBe(403);
+    const body = await second.json();
+    expect(body.code).toBe("SIGN_UP_CLOSED");
+    expect(body.message).toBe("O cadastro está encerrado.");
+  });
+
   it("CA6: credencial errada responde 401 com a mesma mensagem para e-mail inexistente e senha errada", async () => {
     await signUp();
     const wrongPassword = await signIn({ password: "outra-senha-errada" });

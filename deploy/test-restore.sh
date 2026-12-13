@@ -59,18 +59,22 @@ echo "$config" | jq -e '[.services[] | select(.memswap_limit != .mem_limit or .o
 echo "$config" | jq -e '([.services[].mem_limit | tonumber] | add) <= 850000000' > /dev/null || fail "soma dos limites de memória acima de 850 MB"
 echo "$config" | jq -e '.services.scheduler.environment.TZ == "America/Sao_Paulo"' > /dev/null || fail "scheduler sem TZ"
 first="$(docker compose -p "$project" --project-directory "$work" -f "$work/compose.prod.yml" -f "$work/compose.primeiro-acesso.yml" config --format json)"
-echo "$first" | jq -e '[.services[] | (.ports // [])[] | "\(.host_ip):\(.published)"] | sort == ["127.0.0.1:3010", "127.0.0.1:5433"]' > /dev/null \
-  || fail "primeiro acesso deveria publicar só 127.0.0.1:3010 (app) e 127.0.0.1:5433 (banco)"
+echo "$first" | jq -e '[.services[] | (.ports // [])[] | "\(.host_ip):\(.published)"] | sort == ["127.0.0.1:3020", "127.0.0.1:5433"]' > /dev/null \
+  || fail "primeiro acesso deveria publicar só 127.0.0.1:3020 (app) e 127.0.0.1:5433 (banco)"
+first_custom="$(ANKYRA_FIRST_ACCESS_PORT=3030 ANKYRA_FIRST_ACCESS_DB_PORT=5434 docker compose -p "$project" --project-directory "$work" \
+  -f "$work/compose.prod.yml" -f "$work/compose.primeiro-acesso.yml" config --format json)"
+echo "$first_custom" | jq -e '[.services[] | (.ports // [])[] | "\(.host_ip):\(.published)"] | sort == ["127.0.0.1:3030", "127.0.0.1:5434"]' > /dev/null \
+  || fail "as variáveis ANKYRA_FIRST_ACCESS_PORT e ANKYRA_FIRST_ACCESS_DB_PORT não foram respeitadas"
 
 echo "== CA2: sobe o Compose e o app responde /api/saude"
 compose -f "$work/compose.primeiro-acesso.yml" up -d --build --wait db web backup > /dev/null 2>&1
-code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3010/api/saude)"
+code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3020/api/saude)"
 [ "$code" = "200" ] || fail "/api/saude respondeu $code"
 
 echo "== dados de exemplo: usuário pela API, posição e fechamento por SQL"
-code="$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -H 'origin: https://ankyra.teste.invalid' \
+code="$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -H 'origin: http://localhost:3000' \
   -d '{"email":"teste@example.com","password":"senha-de-teste-123","name":"Teste"}' \
-  http://127.0.0.1:3010/api/auth/sign-up/email)"
+  http://127.0.0.1:3020/api/auth/sign-up/email)"
 [ "$code" = "200" ] || fail "cadastro respondeu $code"
 psql_db -d ankyra > /dev/null <<'SQL'
 INSERT INTO positions (user_id, code, mapping, asset_class, value_cents)
