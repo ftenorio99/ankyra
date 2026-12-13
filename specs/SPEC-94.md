@@ -1,7 +1,7 @@
 # SPEC-94: feat: adiciona o lembrete mensal e o aviso de mudança da Selic
 
 **Issue:** #94 · **PRD:** F12 (RF-64 lembrete mensal; RF-35/RN-21 aviso de mudança da Selic) · **Fonte do escopo:** `docs/stories/8.3.lembrete-mensal-e-aviso-da-selic.story.md` · **Classe:** implementacao-complexa · **Tamanho:** M
-**Status:** rascunho · **Atualizada em:** 2026-12-13 · **Depende de:** #93 (agendador)
+**Status:** aprovada · **Atualizada em:** 2026-12-13 · **Depende de:** #93 (agendador)
 
 ## Contexto
 

@@ -153,6 +153,7 @@ O serviço `scheduler` usa a imagem do app e chama as rotas `/api/jobs/*` pela r
 | `focus` | segunda, 10:00 |
 | `series-mensais` | dias 3 e 6, 09:00 |
 | `open-finance` | todo dia, 07:00 |
+| `lembretes` | todo dia, 08:00 e 20:10 |
 
 Erro de rede, 502 e 503 são repetidos até 3 vezes (esperas de 30 s e 2 min); 401 não. Cada execução vira uma linha no log, sem segredo nem corpo da resposta:
 
@@ -168,6 +169,18 @@ docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/schedule
 | 502 | A fonte externa falhou; o último dado continua valendo e o erro fica no frescor |
 | 503 | `JOBS_SECRET` ausente ou curto no `web` |
 | erro-de-rede | O `web` não respondeu |
+
+## Lembretes pelo Telegram
+
+O job `lembretes` manda, uma vez por evento, o lembrete "o plano de {mês} está disponível" e o aviso "a meta Selic mudou" (SPEC-94). As mensagens não levam valores da carteira. Sem as duas variáveis abaixo, o job roda sem enviar nada.
+
+1. No Telegram, abra uma conversa com **@BotFather**, envie `/newbot`, escolha um nome e um usuário terminado em `bot`. Ele responde com o **token**: guarde no gerenciador de senhas.
+2. Abra a conversa com o seu bot novo e mande qualquer mensagem (por exemplo, `/start`). Sem isso o bot não consegue escrever para você.
+3. Descubra o seu **chat_id**: no seu computador, abra `https://api.telegram.org/bot<TOKEN>/getUpdates` e procure `"chat":{"id": ...}` (um número).
+4. No `.env` do servidor, preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` e recrie o `web` e o `scheduler`: `docker compose -f compose.prod.yml up -d --wait web scheduler`.
+5. Teste: `docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/scheduler.mjs run lembretes`. Responde `status=200`; só chega mensagem se houver evento pendente (plano do mês ainda não concluído ou mudança recente da Selic).
+
+O registro dos envios fica na tabela `notification_log`. Para mandar de novo um aviso, apague a linha dele.
 
 O lugar de conferir se os jobs estão em dia é `GET /api/saude` (frescor de cada fonte). Um job perdido (servidor desligado no horário) roda na próxima janela.
 

@@ -22,7 +22,7 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `POST /api/aprender/:licao/lida`                                 | Corpo: `{ read }`. Marca ou desmarca; idempotente                                                                                                                                                                                                                                          | RF-50                |
 | `GET /api/preferencias` · `PUT /api/preferencias`                | Tema, aporte padrão, arredondamento                                                                                                                                                                                                                                                        | RN-09                |
 | `GET /api/exportar`                                              | CSV dos fechamentos                                                                                                                                                                                                                                                                        |                      |
-| `POST /api/jobs/selic` · `focus` · `series-mensais` · `lembrete` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
+| `POST /api/jobs/selic` · `focus` · `series-mensais` · `open-finance` · `lembretes` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
 | `GET /api/saude`                                                 | Estado do app e frescor por fonte (`source_freshness`), sem dados pessoais nem texto de erro; 503 `banco-indisponivel` sem banco                                                                                                                                                           | RN-23                |
 
 ## Contratos
@@ -111,6 +111,8 @@ Exemplo do `tax` de uma venda:
   "missingData": [{ "code": "BOVA11", "missing": ["quantity", "averagePrice"] }]
 }
 ```
+
+Resposta de `POST /api/jobs/lembretes` (SPEC-94). Envia pelo Telegram o lembrete do plano (`plan-available`, chave `alvo`) e o aviso de mudança da Selic (`selic-change`, chave = data da mudança, RN-21) que ainda não saíram. 200 `{ "canal": "telegram", "enviados": [{ "tipo", "chave" }], "pendentes": [] }`; sem `TELEGRAM_BOT_TOKEN` ou `TELEGRAM_CHAT_ID`, 200 `{ "canal": "desligado", "pendentes": [...] }` sem enviar nada; falha do Telegram, 502 `telegram-indisponivel` com `enviados` e `pendentes` (o que falhou sai na próxima execução); falha inesperada, 500 `erro-interno`.
 
 Resposta de `POST /api/jobs/selic` (200). `mudanca` (RN-21) é a primeira mudança depois do último ponto gravado antes da carga, ou `null`; na carga inicial é sempre `null`. Falha do SGS responde 502 `fonte-indisponivel`; falha inesperada, 500 `erro-interno`.
 

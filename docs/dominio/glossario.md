@@ -697,3 +697,15 @@ Arquivos: em `apps/web/src`, `server/contracts/open-finance.ts`, `server/open-fi
 | sincronização desatualizada (> 7 dias) | `isSyncStale`                                                                  |
 
 Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0014_open_finance_freshness.sql`, `server/market-data/freshness.ts`, `server/open-finance/` (`config.ts`, `client.ts`, `repository.ts`, `connection.ts`, `handlers.ts`, `webhook.ts`, `sync-job.ts`), `app/api/jobs/open-finance/route.ts`, `app/api/open-finance/webhook/route.ts`, `proxy.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-sync.spec.ts` e `tests/e2e/telas/open-finance-freshness.spec.ts`.
+
+### Lembrete mensal e aviso da Selic (SPEC-94)
+
+| Português                         | Inglês                                                     |
+| --------------------------------- | ---------------------------------------------------------- |
+| lembretes                         | `reminders` (`pendingReminders`, `runRemindersJob`)        |
+| registro de avisos enviados       | `notification_log` (`notificationLog` no Drizzle)          |
+| lembrete "plano disponível"       | `"plan-available"`                                         |
+| aviso "a Selic mudou"             | `"selic-change"`                                           |
+| canal do Telegram                 | `TelegramConfig` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) |
+
+Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0016_notification_log.sql`, `server/notifications/` (`telegram.ts`, `reminders.ts`, `reminders-job.ts`), `app/api/jobs/lembretes/`; agenda em `apps/web/scripts/scheduler.mjs`.
