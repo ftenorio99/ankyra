@@ -48,6 +48,7 @@ describe("Plano", () => {
       status: "ready",
       simulation: SIMULATION,
       defaultContributionCents: 800_000,
+      suggestion: null,
     });
     expect(screen.getByLabelText("Quanto você vai aplicar?")).toHaveValue(
       "8.000,00",
@@ -71,6 +72,7 @@ describe("Plano", () => {
         warnings: ["stale-positions", "pending-positions"],
       },
       defaultContributionCents: 500_000,
+      suggestion: null,
     });
     expect(
       screen.getByText(
@@ -130,6 +132,51 @@ describe("Plano", () => {
   });
 });
 
+describe("Plano: aporte sugerido pelo saldo (SPEC-114)", () => {
+  it("CA14: sem conexão (suggestion null), nenhuma linha nova", async () => {
+    await renderPage({
+      status: "ready",
+      simulation: SIMULATION,
+      defaultContributionCents: 500_000,
+      suggestion: null,
+    });
+    expect(screen.queryByText(/Sugerido pelo saldo/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Sem sugestão pelo saldo/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Usar/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("CA11/CA12: com sugestão, mostra a linha e o campo continua com o aporte padrão", async () => {
+    await renderPage({
+      status: "ready",
+      simulation: SIMULATION,
+      defaultContributionCents: 500_000,
+      suggestion: {
+        status: "available",
+        suggestedCents: 600_000,
+        availableCashCents: 800_000,
+        reserveCents: 200_000,
+        dueObligationsCents: null,
+        obligationsConsidered: false,
+        obligationsIncomplete: false,
+        syncedAt: new Date().toISOString(),
+      },
+    });
+    expect(
+      screen.getByText(/^Sugerido pelo saldo: R\$ 6\.000/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Usar R$ 6.000 como aporte" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Quanto você vai aplicar?")).toHaveValue(
+      "5.000,00",
+    );
+  });
+});
+
 describe("Plano: link 'por quê?' (SPEC-81 CA4)", () => {
   it.each<[string, SessionPlan]>([
     [
@@ -138,6 +185,7 @@ describe("Plano: link 'por quê?' (SPEC-81 CA4)", () => {
         status: "ready",
         simulation: SIMULATION,
         defaultContributionCents: 500_000,
+        suggestion: null,
       },
     ],
     [

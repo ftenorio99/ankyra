@@ -54,6 +54,22 @@ export type ConnectionDto = {
   lastAcquired: boolean;
   lastRejected: number;
   lastSyncedAt: string | null;
+  /** Estado da coleta das contas (SPEC-113); nulo = ainda não tentada. */
+  accountsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de contas (ISO). */
+  accountsSyncedAt: string | null;
+  /** Estado da coleta dos cartões (SPEC-115); nulo = ainda não tentada. */
+  creditCardsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de cartões (ISO). */
+  creditCardsSyncedAt: string | null;
+  /** Estado da coleta dos empréstimos (SPEC-116); nulo = ainda não tentada. */
+  loansStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de empréstimos (ISO). */
+  loansSyncedAt: string | null;
+  /** Estado da coleta das transações (SPEC-117); nulo = ainda não tentada. */
+  transactionsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem dos últimos totais do fluxo de caixa (ISO). */
+  transactionsSyncedAt: string | null;
 };
 
 export const pluggyWebhookPayloadSchema = z.object({
@@ -135,5 +151,51 @@ export type MappingErrorCode =
   | "mapeamento-invalido";
 
 export type OpenFinanceError = {
-  erro: { codigo: OpenFinanceErrorCode | MappingErrorCode; mensagem: string };
+  erro: {
+    codigo: OpenFinanceErrorCode | MappingErrorCode | WebhookEventsErrorCode;
+    mensagem: string;
+  };
 };
+
+/** `eventId` da rota de reprocessamento (SPEC-119). */
+export const webhookEventIdParamSchema = z.uuid();
+
+/**
+ * Motivo de um evento que falhou: os códigos gravados em `last_error` e
+ * `processing-timeout`, que só existe na leitura (evento preso, SPEC-119).
+ */
+export type WebhookEventErrorCode =
+  | "rate-limited"
+  | "provider-error"
+  | "item-not-found"
+  | "item-rejected"
+  | "sync-failed"
+  | "processing-timeout";
+
+/** Evento do webhook como sai da API: sem `itemId`, `claimToken` nem payload. */
+export type WebhookEventDto = {
+  eventId: string;
+  event: string;
+  connectorName: string | null;
+  receivedAt: string;
+  /** Estado efetivo: `processing` há 15 min ou mais conta como `failed`. */
+  status: "processing" | "processed" | "failed";
+  attempts: number;
+  /** Motivo da falha; `null` fora de `failed`. */
+  lastError: WebhookEventErrorCode | null;
+};
+
+export type WebhookEventsResponse = {
+  events: WebhookEventDto[];
+};
+
+export type WebhookEventReprocessedResponse = {
+  event: WebhookEventDto;
+};
+
+export type WebhookEventsErrorCode =
+  | "nao-autenticado"
+  | "evento-invalido"
+  | "agregador-nao-configurado"
+  | "evento-nao-encontrado"
+  | "evento-nao-reprocessavel";

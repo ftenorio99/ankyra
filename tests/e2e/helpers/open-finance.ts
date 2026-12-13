@@ -199,3 +199,218 @@ export async function seedOpenFinancePosition(
     return res.rows[0]!.id;
   });
 }
+
+export type SeedAccount = {
+  sourceAccountId: string;
+  kind?: "deposit" | "credit_card";
+  subtype?: string | null;
+  name?: string;
+  balanceCents: number | null;
+  availableBalanceCents?: number | null;
+  /** Só cartão (SPEC-115): a fatura de `GET /bills`, total e vencimento. */
+  billTotalCents?: number | null;
+  billDueDate?: string | null;
+};
+
+/**
+ * Semeia uma conexão com contas (SPEC-113) para o usuário de e2e, com
+ * `accounts_status = 'ok'` e a data da origem `observedAt` em todas as contas.
+ */
+export async function seedOpenFinanceAccounts(
+  email: string,
+  accounts: SeedAccount[],
+  observedAt: Date,
+  itemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+): Promise<void> {
+  await withClient(async (client) => {
+    const userRes = await client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    const userId = userRes.rows[0]?.id;
+    if (!userId) throw new Error("usuário de e2e inexistente");
+    const connRes = await client.query<{ id: string }>(
+      `INSERT INTO connections (user_id, item_id, environment, connector_id, connector_name, status, execution_status, imported, last_acquired, last_rejected, last_synced_at, accounts_status, accounts_synced_at)
+       VALUES ($1, $2, 'sandbox', '601', 'Banco de teste', 'UPDATED', 'SUCCESS', true, true, 0, $3, 'ok', $3)
+       ON CONFLICT (item_id) DO UPDATE SET accounts_status = 'ok', accounts_synced_at = $3, last_synced_at = $3, updated_at = now()
+       RETURNING id`,
+      [userId, itemId, observedAt],
+    );
+    const connectionId = connRes.rows[0]!.id;
+    await client.query(`DELETE FROM accounts WHERE connection_id = $1`, [
+      connectionId,
+    ]);
+    for (const account of accounts) {
+      await client.query(
+        `INSERT INTO accounts (connection_id, user_id, source_account_id, kind, subtype, name, balance_cents, available_balance_cents, currency_code, observed_at, bill_total_cents, bill_paid_cents, bill_due_date)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'BRL', $9, $10, $11, $12)`,
+        [
+          connectionId,
+          userId,
+          account.sourceAccountId,
+          account.kind ?? "deposit",
+          account.subtype === undefined ? "CHECKING_ACCOUNT" : account.subtype,
+          account.name ?? "Conta corrente",
+          account.balanceCents,
+          account.availableBalanceCents === undefined
+            ? account.balanceCents
+            : account.availableBalanceCents,
+          observedAt,
+          account.billTotalCents ?? null,
+          account.billDueDate ? 0 : null,
+          account.billDueDate ?? null,
+        ],
+      );
+    }
+  });
+}
+
+/** Muda `accounts_status` das conexões do usuário no banco de e2e. */
+export async function setAccountsStatus(
+  email: string,
+  status: "ok" | "not_authorized" | "failed" | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET accounts_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [status, email],
+    );
+  });
+}
+
+/** Muda `credit_cards_status` das conexões do usuário no banco de e2e (SPEC-115). */
+export async function setCreditCardsStatus(
+  email: string,
+  status: "ok" | "not_authorized" | "failed" | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET credit_cards_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [status, email],
+    );
+  });
+}
+
+/** Remove as conexões (e, em cascata, as contas) do usuário no banco de e2e. */
+export async function clearOpenFinanceAccounts(email: string): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `DELETE FROM connections WHERE user_id IN (SELECT id FROM "user" WHERE email = $1)`,
+      [email],
+    );
+  });
+}
+
+export type SeedLoan = {
+  sourceLoanId: string;
+  productName?: string;
+  outstandingBalanceCents: number | null;
+  installmentCents: number | null;
+  nextDueDate: string | null;
+  maturityDate?: string | null;
+  interestRate?: number | null;
+};
+
+/**
+ * Semeia empréstimos (SPEC-116) numa conexão do usuário de e2e, com
+ * `loans_status = 'ok'` e a data da origem `observedAt`.
+ */
+export async function seedOpenFinanceLoans(
+  email: string,
+  loans: SeedLoan[],
+  observedAt: Date,
+  itemId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+): Promise<void> {
+  await withClient(async (client) => {
+    const userRes = await client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    const userId = userRes.rows[0]?.id;
+    if (!userId) throw new Error("usuário de e2e inexistente");
+    const connRes = await client.query<{ id: string }>(
+      `INSERT INTO connections (user_id, item_id, environment, connector_id, connector_name, status, execution_status, imported, last_acquired, last_rejected, last_synced_at, loans_status, loans_synced_at)
+       VALUES ($1, $2, 'sandbox', '601', 'Banco de teste', 'UPDATED', 'SUCCESS', true, true, 0, $3, 'ok', $3)
+       ON CONFLICT (item_id) DO UPDATE SET loans_status = 'ok', loans_synced_at = $3, updated_at = now()
+       RETURNING id`,
+      [userId, itemId, observedAt],
+    );
+    const connectionId = connRes.rows[0]!.id;
+    await client.query(`DELETE FROM loans WHERE connection_id = $1`, [
+      connectionId,
+    ]);
+    for (const loan of loans) {
+      await client.query(
+        `INSERT INTO loans (connection_id, user_id, source_loan_id, product_name, outstanding_balance_cents, installment_cents, interest_rate, next_due_date, maturity_date, currency_code, observed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'BRL', $10)`,
+        [
+          connectionId,
+          userId,
+          loan.sourceLoanId,
+          loan.productName ?? "Crédito pessoal",
+          loan.outstandingBalanceCents,
+          loan.installmentCents,
+          loan.interestRate ?? null,
+          loan.nextDueDate,
+          loan.maturityDate ?? null,
+          observedAt,
+        ],
+      );
+    }
+  });
+}
+
+/** Muda `loans_status` das conexões do usuário no banco de e2e (SPEC-116). */
+export async function setLoansStatus(
+  email: string,
+  status: "ok" | "not_authorized" | "failed" | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET loans_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [status, email],
+    );
+  });
+}
+
+export type SeedWebhookEvent = {
+  eventId: string;
+  itemId: string;
+  event?: string;
+  status: "processing" | "processed" | "failed";
+  attempts?: number;
+  lastError?: string | null;
+  receivedAt?: Date;
+};
+
+/** Semeia eventos do webhook (SPEC-119) no banco de e2e. */
+export async function seedWebhookEvents(
+  events: SeedWebhookEvent[],
+): Promise<void> {
+  await withClient(async (client) => {
+    for (const event of events) {
+      const receivedAt = event.receivedAt ?? new Date();
+      await client.query(
+        `INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, claimed_at, received_at, processed_at, attempts, last_error)
+         VALUES ($1, $2, $3, $4, gen_random_uuid(), $5, $5, $6, $7, $8)`,
+        [
+          event.eventId,
+          event.event ?? "item/updated",
+          event.itemId,
+          event.status,
+          receivedAt,
+          event.status === "processed" ? receivedAt : null,
+          event.attempts ?? 1,
+          event.lastError ?? null,
+        ],
+      );
+    }
+  });
+}
+
+/** Remove todos os eventos do webhook do banco de e2e. */
+export async function clearWebhookEvents(): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(`DELETE FROM open_finance_webhook_events`);
+  });
+}

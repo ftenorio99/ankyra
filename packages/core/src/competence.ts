@@ -116,3 +116,64 @@ export function lastDay(competence: Competence): CivilDate {
 export function monthOfYear(competence: Competence): number {
   return toYearMonth(competence).month;
 }
+
+/** Número do dia desde uma origem fixa, para somar dias sem `Date`. */
+function toDayNumber(year: number, month: number, day: number): number {
+  // Algoritmo de dias civis (calendário gregoriano proléptico).
+  const y = month <= 2 ? year - 1 : year;
+  const era = Math.floor(y / 400);
+  const yearOfEra = y - era * 400;
+  const shiftedMonth = month > 2 ? month - 3 : month + 9;
+  const dayOfYear = Math.floor((153 * shiftedMonth + 2) / 5) + day - 1;
+  const dayOfEra =
+    yearOfEra * 365 +
+    Math.floor(yearOfEra / 4) -
+    Math.floor(yearOfEra / 100) +
+    dayOfYear;
+  return era * 146097 + dayOfEra;
+}
+
+function fromDayNumber(dayNumber: number): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  const era = Math.floor(dayNumber / 146097);
+  const dayOfEra = dayNumber - era * 146097;
+  const yearOfEra = Math.floor(
+    (dayOfEra -
+      Math.floor(dayOfEra / 1460) +
+      Math.floor(dayOfEra / 36524) -
+      Math.floor(dayOfEra / 146096)) /
+      365,
+  );
+  const dayOfYear =
+    dayOfEra -
+    (365 * yearOfEra + Math.floor(yearOfEra / 4) - Math.floor(yearOfEra / 100));
+  const shiftedMonth = Math.floor((5 * dayOfYear + 2) / 153);
+  const day = dayOfYear - Math.floor((153 * shiftedMonth + 2) / 5) + 1;
+  const month = shiftedMonth < 10 ? shiftedMonth + 3 : shiftedMonth - 9;
+  const year = yearOfEra + era * 400 + (month <= 2 ? 1 : 0);
+  return { year, month, day };
+}
+
+/** Soma dias a uma data civil (inclusive negativos e zero): `2026-12-31 + 1 = 2027-01-01`. */
+export function addDays(date: CivilDate, days: number): CivilDate {
+  if (!isCivilDate(date)) {
+    throw new RangeError(`data inválida: ${date}`);
+  }
+  if (!Number.isSafeInteger(days)) {
+    throw new RangeError(`quantidade de dias precisa ser inteira: ${days}`);
+  }
+  const result = fromDayNumber(
+    toDayNumber(
+      Number(date.slice(0, 4)),
+      Number(date.slice(5, 7)),
+      Number(date.slice(8, 10)),
+    ) + days,
+  );
+  if (!isValidYearMonth(result.year, result.month)) {
+    throw new RangeError(`data fora do intervalo: ${date} + ${days}`);
+  }
+  return `${pad(result.year, 4)}-${pad(result.month, 2)}-${pad(result.day, 2)}`;
+}

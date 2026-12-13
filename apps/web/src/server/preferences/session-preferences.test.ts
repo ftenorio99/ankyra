@@ -21,6 +21,7 @@ vi.mock("./repository", () => ({
         defaultContributionCents: 500_000,
         minOrderCents: 10_000,
         roundLotCents: 1_000,
+        reserveCents: 0,
       };
     },
     update: async () => {

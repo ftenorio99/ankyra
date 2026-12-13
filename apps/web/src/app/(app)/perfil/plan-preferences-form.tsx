@@ -6,10 +6,20 @@ import { formatBRL, parseBRL } from "../../../lib/format";
 import { PERFIL_TEXT } from "./perfil-text";
 import styles from "./perfil.module.css";
 
-type Field = "defaultContributionCents" | "minOrderCents" | "roundLotCents";
+type Field =
+  | "defaultContributionCents"
+  | "reserveCents"
+  | "minOrderCents"
+  | "roundLotCents";
 
-const FIELDS: ReadonlyArray<{ field: Field; label: string }> = [
+const FIELDS: ReadonlyArray<{ field: Field; label: string; note?: string }> = [
   { field: "defaultContributionCents", label: PERFIL_TEXT.contribution },
+  // Reserva (SPEC-114): sai do aporte sugerido pelo saldo, não das ordens.
+  {
+    field: "reserveCents",
+    label: PERFIL_TEXT.reserve,
+    note: PERFIL_TEXT.reserveNote,
+  },
   { field: "minOrderCents", label: PERFIL_TEXT.minOrder },
   { field: "roundLotCents", label: PERFIL_TEXT.roundLot },
 ];
@@ -19,20 +29,27 @@ const toText = (cents: number) => formatBRL(cents).replace(/^R\$\s?/, "");
 
 type Status = "idle" | "saved" | "failed";
 
+/** Os quatro campos em texto, a partir dos centavos. */
+const textsOf = (values: Record<Field, number>): Record<Field, string> => ({
+  defaultContributionCents: toText(values.defaultContributionCents),
+  reserveCents: toText(values.reserveCents),
+  minOrderCents: toText(values.minOrderCents),
+  roundLotCents: toText(values.roundLotCents),
+});
+
 /**
- * Aporte padrão, ordem mínima e múltiplo de arredondamento (RN-09). Valida no
- * cliente e envia só os três campos em centavos. O múltiplo não aceita zero.
+ * Aporte padrão, reserva (SPEC-114), ordem mínima e múltiplo de arredondamento
+ * (RN-09). Valida no cliente e envia só os quatro campos em centavos. O
+ * múltiplo não aceita zero.
  */
 export function PlanPreferencesForm({
   initial,
 }: {
   initial: Record<Field, number>;
 }) {
-  const [texts, setTexts] = useState<Record<Field, string>>(() => ({
-    defaultContributionCents: toText(initial.defaultContributionCents),
-    minOrderCents: toText(initial.minOrderCents),
-    roundLotCents: toText(initial.roundLotCents),
-  }));
+  const [texts, setTexts] = useState<Record<Field, string>>(() =>
+    textsOf(initial),
+  );
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [status, setStatus] = useState<Status>("idle");
 
@@ -63,11 +80,7 @@ export function PlanPreferencesForm({
         return;
       }
       const saved = (await response.json()) as Record<Field, number>;
-      setTexts({
-        defaultContributionCents: toText(saved.defaultContributionCents),
-        minOrderCents: toText(saved.minOrderCents),
-        roundLotCents: toText(saved.roundLotCents),
-      });
+      setTexts(textsOf(saved));
       setStatus("saved");
     } catch {
       setStatus("failed");
@@ -76,7 +89,7 @@ export function PlanPreferencesForm({
 
   return (
     <form onSubmit={submit} noValidate className={styles.form}>
-      {FIELDS.map(({ field, label }) => (
+      {FIELDS.map(({ field, label, note }) => (
         <div key={field} className={styles.field}>
           <label htmlFor={field} className={styles.label}>
             {label} (R$)
@@ -88,7 +101,14 @@ export function PlanPreferencesForm({
             inputMode="decimal"
             value={texts[field]}
             aria-invalid={errors[field] !== undefined}
-            aria-describedby={errors[field] ? `${field}-error` : undefined}
+            aria-describedby={
+              [
+                note ? `${field}-note` : null,
+                errors[field] ? `${field}-error` : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || undefined
+            }
             onChange={(event) =>
               setTexts((current) => ({
                 ...current,
@@ -96,6 +116,11 @@ export function PlanPreferencesForm({
               }))
             }
           />
+          {note ? (
+            <p id={`${field}-note`} className={styles.note}>
+              {note}
+            </p>
+          ) : null}
           {errors[field] ? (
             <p id={`${field}-error`} role="alert" className={styles.error}>
               {errors[field]}

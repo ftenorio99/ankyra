@@ -114,27 +114,41 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 // Preferências: uma linha por usuário. Dinheiro em centavos (ADR 0007).
-export const preferences = pgTable("preferences", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  theme: text("theme").notNull().default("system"),
-  defaultContributionCents: bigint("default_contribution_cents", {
-    mode: "number",
-  })
-    .notNull()
-    .default(500000),
-  minOrderCents: bigint("min_order_cents", { mode: "number" })
-    .notNull()
-    .default(10000),
-  roundLotCents: bigint("round_lot_cents", { mode: "number" })
-    .notNull()
-    .default(1000),
-  methodologyVersion: text("methodology_version").notNull().default("v1"),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const preferences = pgTable(
+  "preferences",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    theme: text("theme").notNull().default("system"),
+    defaultContributionCents: bigint("default_contribution_cents", {
+      mode: "number",
+    })
+      .notNull()
+      .default(500000),
+    minOrderCents: bigint("min_order_cents", { mode: "number" })
+      .notNull()
+      .default(10000),
+    roundLotCents: bigint("round_lot_cents", { mode: "number" })
+      .notNull()
+      .default(1000),
+    methodologyVersion: text("methodology_version").notNull().default("v1"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // Reserva (SPEC-114): valor que fica na conta e sai do aporte sugerido
+    // pelo saldo (RN-27). Negativa aumentaria a sugestão, por isso o CHECK.
+    reserveCents: bigint("reserve_cents", { mode: "number" })
+      .notNull()
+      .default(0),
+  },
+  (table) => [
+    check(
+      "preferences_reserve_cents_non_negative",
+      sql`${table.reserveCents} >= 0`,
+    ),
+  ],
+);
 
 // Meta Selic diária (série 432 do SGS). O valor é `numeric(6,2)` e trafega como
 // texto do começo ao fim, sem passar por ponto flutuante.
@@ -374,6 +388,25 @@ export const connections = pgTable(
     lastRejected: integer("last_rejected").notNull().default(0),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     consentExpiresAt: timestamp("consent_expires_at", { withTimezone: true }),
+    // Estado por recurso (SPEC-113): `<recurso>_status` é o resultado da última
+    // tentativa de coleta daquele recurso (nulo = ainda não tentado) e
+    // `<recurso>_synced_at`, a data da origem do último conjunto válido. Uma
+    // falha num recurso não derruba os investimentos nem os outros recursos.
+    accountsStatus: text("accounts_status"),
+    accountsSyncedAt: timestamp("accounts_synced_at", { withTimezone: true }),
+    /** Estado da coleta dos cartões (SPEC-115), como `accounts_status`. */
+    creditCardsStatus: text("credit_cards_status"),
+    creditCardsSyncedAt: timestamp("credit_cards_synced_at", {
+      withTimezone: true,
+    }),
+    /** Estado da coleta dos empréstimos (SPEC-116), como `accounts_status`. */
+    loansStatus: text("loans_status"),
+    loansSyncedAt: timestamp("loans_synced_at", { withTimezone: true }),
+    /** Estado da coleta das transações (SPEC-117), como `accounts_status`. */
+    transactionsStatus: text("transactions_status"),
+    transactionsSyncedAt: timestamp("transactions_synced_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -384,6 +417,22 @@ export const connections = pgTable(
   (table) => [
     uniqueIndex("connections_item_id_idx").on(table.itemId),
     index("connections_user_id_idx").on(table.userId),
+    check(
+      "connections_accounts_status_values",
+      sql`${table.accountsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_credit_cards_status_values",
+      sql`${table.creditCardsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_loans_status_values",
+      sql`${table.loansStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_transactions_status_values",
+      sql`${table.transactionsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
   ],
 );
 
@@ -447,6 +496,156 @@ export const investments = pgTable(
   ],
 );
 
+// Contas do Open Finance (SPEC-113): de depósito (`deposit`) e de cartão
+// (`credit_card`). Sem número de conta, agência nem titular (minimização): `name`
+// é o nome do produto. Dinheiro em centavos com sinal (ADR 0007); moeda não-BRL
+// fica com os valores nulos e `currency_code` preenchido. `observed_at` é a data
+// da origem, igual para todo o conjunto da conexão.
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceAccountId: text("source_account_id").notNull(),
+    kind: text("kind").notNull(),
+    subtype: text("subtype"),
+    name: text("name").notNull(),
+    balanceCents: bigint("balance_cents", { mode: "number" }),
+    availableBalanceCents: bigint("available_balance_cents", {
+      mode: "number",
+    }),
+    creditLimitCents: bigint("credit_limit_cents", { mode: "number" }),
+    balanceDueDate: date("balance_due_date", { mode: "string" }),
+    // Fatura relevante do cartão (SPEC-115, `GET /bills`): a fechada de
+    // vencimento mais próximo, ou a mais recente. `bill_total_cents` com sinal;
+    // `bill_paid_cents` soma os pagamentos feitos a partir do fechamento.
+    billTotalCents: bigint("bill_total_cents", { mode: "number" }),
+    billPaidCents: bigint("bill_paid_cents", { mode: "number" }),
+    billDueDate: date("bill_due_date", { mode: "string" }),
+    billClosingDate: date("bill_closing_date", { mode: "string" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("accounts_source_idx").on(
+      table.connectionId,
+      table.sourceAccountId,
+    ),
+    index("accounts_user_id_idx").on(table.userId),
+    check(
+      "accounts_kind_values",
+      sql`${table.kind} IN ('deposit', 'credit_card')`,
+    ),
+    check(
+      "accounts_card_fields_only_on_cards",
+      sql`${table.kind} = 'credit_card' OR (${table.creditLimitCents} IS NULL AND ${table.balanceDueDate} IS NULL)`,
+    ),
+    check(
+      "accounts_bill_only_on_cards",
+      sql`${table.kind} = 'credit_card' OR (${table.billTotalCents} IS NULL AND ${table.billPaidCents} IS NULL AND ${table.billDueDate} IS NULL AND ${table.billClosingDate} IS NULL)`,
+    ),
+    check(
+      "accounts_bill_needs_due_date",
+      sql`${table.billDueDate} IS NOT NULL OR (${table.billTotalCents} IS NULL AND ${table.billPaidCents} IS NULL AND ${table.billClosingDate} IS NULL)`,
+    ),
+  ],
+);
+
+// Empréstimos do Open Finance (SPEC-116). Só os campos que as regras usam:
+// nome do produto (nunca número de contrato), saldo devedor, parcela, taxa anual
+// (fração), próximo vencimento, vencimento final e data observada. Dinheiro em
+// centavos (ADR 0007); moeda não-BRL fica com os valores nulos e `currency_code`
+// preenchido. `observed_at` é a data da origem, igual para o conjunto da conexão.
+export const loans = pgTable(
+  "loans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceLoanId: text("source_loan_id").notNull(),
+    productName: text("product_name").notNull(),
+    outstandingBalanceCents: bigint("outstanding_balance_cents", {
+      mode: "number",
+    }),
+    installmentCents: bigint("installment_cents", { mode: "number" }),
+    interestRate: numeric("interest_rate", { mode: "number" }),
+    nextDueDate: date("next_due_date", { mode: "string" }),
+    maturityDate: date("maturity_date", { mode: "string" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("loans_source_idx").on(table.connectionId, table.sourceLoanId),
+    index("loans_user_id_idx").on(table.userId),
+    check(
+      "loans_non_negative_values",
+      sql`(${table.outstandingBalanceCents} IS NULL OR ${table.outstandingBalanceCents} >= 0) AND (${table.installmentCents} IS NULL OR ${table.installmentCents} >= 0) AND (${table.interestRate} IS NULL OR ${table.interestRate} >= 0)`,
+    ),
+  ],
+);
+
+// Fluxo de caixa do mês (SPEC-117, RN-29): só os totais de entradas e saídas
+// por conta de depósito e competência, calculados na memória a cada
+// sincronização (ADR 0011). Nenhuma transação, descrição, contraparte ou valor
+// individual é gravado. `observed_at` é a data da origem do conjunto. A
+// conexão vem pela junção com `accounts`; apagar a conta apaga os totais.
+export const cashFlowTotals = pgTable(
+  "cash_flow_totals",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    competence: text("competence").notNull(),
+    inflowCents: bigint("inflow_cents", { mode: "number" }).notNull(),
+    outflowCents: bigint("outflow_cents", { mode: "number" }).notNull(),
+    // Transações lançadas da competência e quantas vieram sem `categoryId`
+    // (enriquecimento de categoria ausente): só contagens, nunca transações.
+    postedCount: integer("posted_count").notNull().default(0),
+    uncategorizedCount: integer("uncategorized_count").notNull().default(0),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.competence] }),
+    index("cash_flow_totals_user_id_idx").on(table.userId),
+    check(
+      "cash_flow_totals_competence_format",
+      sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "cash_flow_totals_non_negative",
+      sql`${table.inflowCents} >= 0 AND ${table.outflowCents} >= 0`,
+    ),
+    check(
+      "cash_flow_totals_counts",
+      sql`${table.uncategorizedCount} >= 0 AND ${table.uncategorizedCount} <= ${table.postedCount}`,
+    ),
+  ],
+);
+
 // Eventos de webhook do Open Finance (SPEC-85): deduplicação persistente por
 // `event_id` com *fencing* por `claim_token` e recuperação de *claims* expirados.
 export const openFinanceWebhookEvents = pgTable(
@@ -464,12 +663,30 @@ export const openFinanceWebhookEvents = pgTable(
       .notNull()
       .defaultNow(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    // Quantas vezes o evento foi reivindicado para processamento (SPEC-119).
+    attempts: integer("attempts").notNull().default(1),
+    // Código curto da última falha (lista fechada); nunca a mensagem da exceção.
+    lastError: text("last_error"),
   },
   (table) => [
     check(
       "open_finance_webhook_events_status_values",
-      sql`${table.status} IN ('processing', 'processed')`,
+      sql`${table.status} IN ('processing', 'processed', 'failed')`,
     ),
+    check(
+      "open_finance_webhook_events_attempts_positive",
+      sql`${table.attempts} >= 1`,
+    ),
+    check(
+      "open_finance_webhook_events_last_error_values",
+      sql`${table.lastError} IN ('rate-limited', 'provider-error', 'item-not-found', 'item-rejected', 'sync-failed')`,
+    ),
+    // Todo evento `failed` tem motivo, e nenhum outro estado tem.
+    check(
+      "open_finance_webhook_events_failed_has_error",
+      sql`(${table.status} = 'failed') = (${table.lastError} IS NOT NULL)`,
+    ),
+    index("open_finance_webhook_events_received_at_idx").on(table.receivedAt),
   ],
 );
 

@@ -4,9 +4,14 @@ import { redirect } from "next/navigation";
 import { getDb } from "../../db/client";
 import { readSessionUserId } from "../auth/session";
 import type { MonthClose, MonthCloseList } from "../contracts/month-close";
-import type { PlanSimulation } from "../contracts/plan";
+import type {
+  ContributionSuggestionDto,
+  PlanSimulation,
+} from "../contracts/plan";
 import { readSelicSeries } from "../market-data/selic-target";
+import { readPluggyEnvironment } from "../open-finance/config";
 import { listPositions } from "../positions/repository";
+import { loadContributionSuggestion } from "./contribution-suggestion";
 import { createMonthCloseRepository } from "./month-close-repository";
 import { readPlanPreferences } from "./preferences";
 import { alvoOf, buildPlanSimulation } from "./simulation";
@@ -20,7 +25,32 @@ export type SessionPlan =
       simulation: PlanSimulation;
       /** Aporte padrão do usuário, que abre o campo (RF-26). */
       defaultContributionCents: number;
+      /** Aporte sugerido pelo saldo (SPEC-114); `null` sem conexão ou com falha. */
+      suggestion: ContributionSuggestionDto | null;
     };
+
+/**
+ * Sugestão pelo saldo, sem derrubar o Plano: qualquer falha vira `null`, e o
+ * log recebe só a classe do erro, nunca valores (SPEC-114).
+ */
+async function readSuggestion(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  now: Date,
+  log: (line: string) => void,
+): Promise<ContributionSuggestionDto | null> {
+  try {
+    return await loadContributionSuggestion(db, userId, {
+      environment: readPluggyEnvironment(),
+      now,
+    });
+  } catch (error) {
+    const name =
+      error instanceof Error ? error.constructor.name || "Error" : typeof error;
+    log(`plano sugestao=indisponivel classe=${name}`);
+    return null;
+  }
+}
 
 /** Sessão da página ou redireciona: o proxy já barra sem sessão. */
 async function requireSessionUserId(): Promise<string> {
@@ -37,6 +67,7 @@ async function requireSessionUserId(): Promise<string> {
  */
 export async function loadSessionPlan(
   now: Date = new Date(),
+  log: (line: string) => void = (line) => console.warn(line),
 ): Promise<SessionPlan> {
   const userId = await requireSessionUserId();
   const db = getDb();
@@ -65,6 +96,7 @@ export async function loadSessionPlan(
     status: "ready",
     simulation: result.simulation,
     defaultContributionCents: preferences.defaultContributionCents,
+    suggestion: await readSuggestion(db, userId, now, log),
   };
 }
 
