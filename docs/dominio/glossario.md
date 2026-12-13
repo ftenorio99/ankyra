@@ -790,15 +790,17 @@ Arquivos: `packages/core/src/loans.ts` e `obligations.ts` (`loanObligation`); em
 | Português                                          | Inglês                                                                                      |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | totais do fluxo de caixa (tabela)                  | `cash_flow_totals` (uma linha por conta de depósito e competência)                          |
-| transação (na memória)                             | `CashFlowTransaction` (`status`, `direction`, `amountCents`, `date`, `ownTransfer`)          |
+| transação (na memória)                             | `CashFlowTransaction` (`status`, `direction`, `amountCents`, `date`, `categoryId`)           |
 | entradas                                           | `inflow` (`inflowCents`, `inflow_cents`)                                                    |
 | saídas                                             | `outflow` (`outflowCents`, `outflow_cents`)                                                 |
 | resultado do mês                                   | `result` (`resultCents` = entradas − saídas)                                                |
-| totais de uma competência                          | `CashFlowTotals`                                                                            |
+| totais de uma competência                          | `CashFlowTotals` (com as contagens: `CompetenceCashFlow`)                                    |
 | transação conta no fluxo                           | `countsInCashFlow` (RN-29: lançada e sem transferência própria)                             |
 | entradas e saídas por competência                  | `cashFlowByCompetence`                                                                      |
 | fluxo de caixa do mês (várias contas)              | `monthCashFlow` (`MonthCashFlow`)                                                           |
-| transferência entre contas do próprio usuário      | `ownTransfer` (categoria "Same person transfer", `OWN_TRANSFER_CATEGORY_PREFIX`)            |
+| transferência entre contas do próprio usuário      | `isOwnTransferCategory` (`categoryId` do grupo `04`, `OWN_TRANSFER_CATEGORY_GROUP`)         |
+| transações lançadas / sem categoria                | `postedCount` / `uncategorizedCount` (`posted_count`, `uncategorized_count`; `CategoryCoverage`) |
+| categorias indisponíveis                           | `categoriesUnavailable` (`monthCategoryCoverage`: mais da metade das lançadas sem categoria) |
 | normalizar transação                               | `normalizeTransaction` (`transactions.ts`)                                                  |
 | janela de leitura                                  | `transactionWindow` (competência corrente e anterior, com um dia de folga)                  |
 | paginação por cursor                               | `fetchAllCursorPages`, `MAX_TRANSACTION_PAGES_PER_ACCOUNT`                                  |
