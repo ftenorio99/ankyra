@@ -1,6 +1,6 @@
 # ADR 0010: Agregador de Open Finance: Pluggy
 
-**Status:** aceito · **Data:** 2026-12-04 · **Origem:** issue #82
+**Status:** aceito, substituído em parte pelo ADR 0011 (escopo da conexão) · **Data:** 2026-12-04 · **Origem:** issue #82
 
 ## Contexto
 

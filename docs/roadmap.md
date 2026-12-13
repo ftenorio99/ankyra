@@ -10,6 +10,7 @@
 | 6 | [Aprender](epics/epic-6-aprender.md) | Acompanhamento | Lições no app |
 | 7 | [Open Finance](epics/epic-7-open-finance.md) | Integrações | Posições automáticas |
 | 8 | [Notificações, interfaces e publicação](epics/epic-8-notificacoes-interfaces-e-publicacao.md) | Integrações | Lembrete mensal, produção |
+| 9 | [Saúde financeira](epics/epic-9-saude-financeira.md) | Saúde financeira | Caixa, faturas, empréstimos e aporte sugerido |
 
 ## Paralelismo
 - Depois da story 1.1, os épicos 1 e 2 correm em paralelo (telas e núcleo não se tocam).

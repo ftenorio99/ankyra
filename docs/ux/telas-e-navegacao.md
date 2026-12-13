@@ -19,6 +19,8 @@ Referência visual: protótipo em <https://claude.ai/artifact/BSj4ArUxhqYf6y1PqD
 /aprender/glossario
 /aprender/quiz
 /perfil              Tema, aporte padrão, arredondamento, avisos legais, exportar, sair
+/financas            Saúde financeira (aberta a partir de Hoje e da Carteira)
+/perfil/eventos      Eventos do webhook do Open Finance
 ```
 
 Navegação principal (base da tela no celular, topo em telas largas): **Hoje · Carteira · Plano · Sinais · Aprender**. Evolução e Perfil são alcançados a partir de Hoje (link "Evolução →" e o nome do app no cabeçalho).
@@ -110,6 +112,21 @@ Lições previstas: 1 O desafio do investidor brasileiro · 2 Como testar sem se
 ## Perfil (`/perfil`)
 
 Tema (sistema, claro, escuro); aporte padrão; ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; avisos legais; exportar dados; sair.
+
+## Finanças (`/financas`)
+
+Épico 9, ADR 0011. Aberta pelo link "Finanças →" em Hoje e na Carteira; não entra na navegação principal.
+
+| Seção | Conteúdo |
+|---|---|
+| Abertura | Estado (Estável, Atenção, Incompleto) e a frase do alerta mais grave (RN-30) |
+| Caixa | Caixa disponível e a data da sincronização (RN-26) |
+| A vencer | Obrigações vencidas e próximas, por data (RN-28) |
+| Cartões | Por cartão: fatura aberta, limite, uso do limite, vencimento |
+| Empréstimos | Saldo devedor, parcela, próximo vencimento; aviso de dados incompletos |
+| O mês | Entradas, saídas e resultado da competência (RN-29) |
+
+Na tela Plano, abaixo do campo do aporte: "Sugerido pelo saldo: R$ X" com a conta (caixa − reserva − obrigações) e a ação "Usar" (RN-27).
 
 ## Fluxo mensal de referência
 

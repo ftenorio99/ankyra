@@ -159,3 +159,43 @@ A conclusão é montada a partir do plano:
 | Sinal mudou para dentro | "Recompor o bloco Brasil." |
 | Mês concluído | "Mês concluído. Nada a fazer." |
 | Bloqueado | A frase do bloqueio (RN-23) |
+
+## Saúde financeira
+
+Regras do épico 9 (ADR 0011). Os números abaixo são os valores iniciais, trazidos do sistema anterior; mudar um deles é decisão do autor, registrada aqui. Nenhuma destas regras altera o plano (RN-07 a RN-10) nem a metodologia: elas só informam (ADR 0008).
+
+### RN-26 Caixa disponível
+O caixa disponível é a soma dos saldos das contas de depósito (conta corrente e conta de pagamento) vindas do Open Finance, usando o saldo disponível quando a instituição o informa e o saldo contábil quando não. Conta com saldo negativo entra com o valor negativo; o total nunca fica abaixo de zero. Contas de cartão de crédito não entram. Saldo sincronizado há mais de 7 dias (o mesmo limite de RN-14) é mostrado com a data e não alimenta o aporte sugerido (RN-27).
+
+### RN-27 Aporte sugerido
+`aporte sugerido = max(0, caixa disponível (RN-26) − reserva − obrigações próximas (RN-28))`, em centavos, arredondado para baixo ao real inteiro. A reserva é um valor fixo das preferências (padrão R$ 0). Enquanto não houver dados de obrigações, o termo vale zero e a tela diz que obrigações não foram consideradas. A sugestão só preenche o campo do aporte quando o usuário a aceita; nunca substitui um valor digitado e não muda o cálculo das ordens.
+
+### RN-28 Obrigações próximas
+Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um empréstimo. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
+
+| Estado | Condição |
+|---|---|
+| Vencida | Vencimento antes de hoje e valor maior que zero |
+| Próxima | Vencimento entre hoje e hoje + 30 dias |
+| Futura | Vencimento depois de hoje + 30 dias |
+| Sem data | A instituição não informou o vencimento |
+
+As obrigações próximas de RN-27 são a soma das vencidas e das próximas.
+
+### RN-29 Fluxo de caixa do mês
+Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica, também não. Resultado do mês = entradas − saídas.
+
+### RN-30 Estado da saúde financeira e alertas
+Os alertas são fatos, nunca recomendações (`linguagem-e-avisos.md`):
+
+| Alerta | Condição | Gravidade |
+|---|---|---|
+| Caixa não cobre as obrigações | Caixa disponível < obrigações próximas | Alta |
+| Liquidez não calculada | Falta saldo ou valor de alguma obrigação próxima | Média |
+| Saídas maiores que entradas | Resultado do mês (RN-29) < 0 | Média |
+| Cartão com uso alto | Fatura aberta ≥ 80% do limite em algum cartão | Média |
+| Parcelas pesam nas entradas | Soma das parcelas mensais ≥ 30% das entradas do mês | Média |
+| Empréstimo com dados incompletos | Empréstimo sem saldo devedor, parcela ou vencimento | Média |
+| Fatura a vencer | Alguma obrigação de cartão no estado "próxima" | Informativa |
+
+O estado é **Atenção** com algum alerta alto ou médio, **Incompleto** quando não há conta de depósito sincronizada, e **Estável** nos demais casos.
