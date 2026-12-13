@@ -4,14 +4,32 @@ import type { Database } from "../../db/client";
 import { user } from "../../db/schema";
 import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
+import {
+  ACCOUNT_KIND_RESOURCE,
+  type AccountValues,
+  accountResource,
+  normalizeAccount,
+} from "./accounts";
+import { replaceAccounts } from "./accounts-repository";
 import { convertInvestmentMoney } from "./money";
 import {
   ConnectionConflictError,
+  findConnectionById,
   recordFailedAcquisition,
   saveAcquisition,
   type ConnectionRow,
   type InvestmentValues,
 } from "./repository";
+import {
+  collectResources,
+  detailCollected,
+  fetchAllPages,
+  nestedResource,
+  resourceBool,
+  resourceDate,
+  resourceString,
+  type ResourceOutcome,
+} from "./resource-sync";
 
 /**
  * Caso de uso da aquisição: valida a propriedade e a origem de um item, classifica
@@ -139,18 +157,11 @@ export type SyncResult = {
   syncedAt: Date | null;
   investments: number;
   rejected: number;
+  /** Coleta das contas de depósito (SPEC-113); nunca derruba os investimentos. */
+  accounts: ResourceOutcome;
+  /** Coleta dos cartões (SPEC-115), da mesma busca das contas. */
+  creditCards: ResourceOutcome;
 };
-
-function resourceString(
-  resource: PluggyResource,
-  ...keys: string[]
-): string | null {
-  for (const key of keys) {
-    const value = resource[key];
-    if (typeof value === "string" && value.trim()) return value;
-  }
-  return null;
-}
 
 /**
  * Identificador textual: aceita texto ou número (a API da Pluggy devolve
@@ -180,78 +191,6 @@ function resourceNumber(
   return null;
 }
 
-function resourceBool(
-  resource: PluggyResource,
-  ...keys: string[]
-): boolean | null {
-  for (const key of keys) {
-    const value = resource[key];
-    if (typeof value === "boolean") return value;
-  }
-  return null;
-}
-
-function resourceDate(
-  resource: PluggyResource,
-  ...keys: string[]
-): Date | null {
-  const value = resourceString(resource, ...keys);
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-function nestedResource(resource: PluggyResource, key: string): PluggyResource {
-  const value = resource[key];
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as PluggyResource)
-    : {};
-}
-
-/**
- * Todas as páginas de investimentos, do `page` 1 até `totalPages`, validando
- * metadados e consistência antes de devolver: totais não inteiros ou negativos,
- * `total`/`totalPages` divergentes entre páginas, identidades duplicadas ou um
- * total de registros diferente do informado indicam uma página incompleta e
- * lançam `AcquisitionFailedError`, preservando o último conjunto válido.
- */
-async function fetchAllInvestments(
-  client: PluggyClient,
-  itemId: string,
-): Promise<PluggyResource[]> {
-  const first = await client.listInvestments(itemId, 1);
-  const { total, totalPages } = first;
-  if (!Number.isInteger(total) || total < 0) {
-    throw new AcquisitionFailedError();
-  }
-  if (!Number.isInteger(totalPages) || totalPages < 0) {
-    throw new AcquisitionFailedError();
-  }
-
-  const results = [...first.results];
-  const seen = new Set<string>();
-  const register = (resource: PluggyResource): void => {
-    const id = resourceString(resource, "id");
-    if (id !== null) {
-      if (seen.has(id)) throw new AcquisitionFailedError();
-      seen.add(id);
-    }
-  };
-  first.results.forEach(register);
-
-  for (let page = 2; page <= totalPages; page += 1) {
-    const next = await client.listInvestments(itemId, page);
-    if (next.total !== total || next.totalPages !== totalPages) {
-      throw new AcquisitionFailedError();
-    }
-    next.results.forEach(register);
-    results.push(...next.results);
-  }
-
-  if (results.length !== total) throw new AcquisitionFailedError();
-  return results;
-}
-
 /**
  * Frescor efetivo dos investimentos na origem (`statusDetail.investments.lastUpdatedAt`,
  * com *fallback* para `item.lastUpdatedAt` somente quando comprovada a coleta
@@ -269,17 +208,12 @@ function resolveProviderSyncedAt(
     resourceDate(item, "lastUpdatedAt")
   );
 }
-/** Diz se o produto investimentos foi coletado (aquisição completa). */
-function investmentsCollected(
-  status: string | null,
-  executionStatus: string | null,
-  statusDetail: PluggyResource,
-): boolean {
-  if (status !== "UPDATED") return false;
-  if (executionStatus === "SUCCESS") return true;
-  if (executionStatus !== "PARTIAL_SUCCESS") return false;
-  const detail = nestedResource(statusDetail, "investments");
-  return resourceBool(detail, "isUpdated") === true;
+/**
+ * Diz se o produto investimentos foi coletado (aquisição completa): a regra
+ * genérica de `resource-sync.ts` aplicada a `statusDetail.investments`.
+ */
+function investmentsCollected(item: PluggyResource): boolean {
+  return detailCollected(item, "investments");
 }
 
 /** Normaliza um recurso em investimento; devolve `null` quando é rejeitado. */
@@ -344,7 +278,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   const status = resourceString(item, "status") ?? "UNKNOWN";
   const executionStatus = resourceString(item, "executionStatus");
   const statusDetail = nestedResource(item, "statusDetail");
-  const collected = investmentsCollected(status, executionStatus, statusDetail);
+  const collected = investmentsCollected(item);
 
   // Campos da conexão, comuns a todas as tentativas de persistência.
   const baseConnection = {
@@ -362,7 +296,9 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   if (collected) {
     let resources: PluggyResource[];
     try {
-      resources = await fetchAllInvestments(client, itemId);
+      resources = await fetchAllPages((page) =>
+        client.listInvestments(itemId, page),
+      );
     } catch (error) {
       // Falha na busca: registra a tentativa como não adquirida, preservando o
       // conjunto anterior, antes de propagar o erro — o estado não desaparece
@@ -445,8 +381,47 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     throw error;
   }
 
+  // 6. Contas de depósito (SPEC-113) e cartões (SPEC-115), depois dos
+  // investimentos e com a conexão gravada: uma só busca em `/accounts`, com
+  // estado e troca do conjunto por produto. `collectResources` nunca lança: a
+  // falha fica em `accounts_status` / `credit_cards_status`.
+  const outcomes = await collectResources<AccountValues>({
+    db,
+    item,
+    itemId,
+    connectionId: result.connection.id,
+    resources: ["accounts", "credit_cards"],
+    fetchPage: (page) => client.listAccounts(itemId, page),
+    classify: accountResource,
+    normalize: (resource, record, observedAt) => {
+      const value = normalizeAccount(record, observedAt);
+      return value && ACCOUNT_KIND_RESOURCE[value.kind] === resource
+        ? value
+        : null;
+    },
+    save: (resource, values, observedAt) =>
+      replaceAccounts(db, {
+        userId,
+        itemId,
+        connectionId: result.connection.id,
+        kind: resource === "credit_cards" ? "credit_card" : "deposit",
+        observedAt,
+        accounts: values,
+      }),
+  });
+  const accounts = outcomes.accounts ?? { status: "skipped" };
+  const creditCards = outcomes.credit_cards ?? { status: "skipped" };
+
+  // A conexão devolvida reflete o estado das contas e cartões depois da coleta.
+  const connection =
+    accounts.status === "skipped" && creditCards.status === "skipped"
+      ? result.connection
+      : ((await findConnectionById(db, result.connection.id).catch(
+          () => null,
+        )) ?? result.connection);
+
   return {
-    connection: result.connection,
+    connection,
     imported: result.connection.imported,
     acquired: acquired && !result.stale,
     unchanged: result.unchanged,
@@ -454,5 +429,7 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     syncedAt: result.stale ? null : providerSyncedAt,
     investments: result.investments,
     rejected,
+    accounts,
+    creditCards,
   };
 }

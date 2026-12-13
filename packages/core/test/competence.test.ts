@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
   addMonths,
   competenceFromDate,
   isCivilDate,
@@ -107,5 +108,46 @@ describe("RN-03: competência AAAA-MM", () => {
       expect(monthOfYear("2026-11")).toBe(11);
       expect(monthOfYear("2027-01")).toBe(1);
     });
+  });
+});
+
+describe("RN-28: addDays, aritmética de data civil (CA3)", () => {
+  it("RN-28: soma dias dentro do mês e atravessa mês e ano", () => {
+    expect(addDays("2026-12-13", 0)).toBe("2026-12-13");
+    expect(addDays("2026-12-13", 30)).toBe("2027-01-12");
+    expect(addDays("2026-12-13", 31)).toBe("2027-01-13");
+    expect(addDays("2026-12-31", 30)).toBe("2027-01-30");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2026-01-31", 1)).toBe("2026-02-01");
+  });
+
+  it("RN-28: respeita anos bissextos", () => {
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2028-02-29", 1)).toBe("2028-03-01");
+    expect(addDays("2027-02-28", 1)).toBe("2027-03-01");
+    expect(addDays("2100-02-28", 1)).toBe("2100-03-01");
+    expect(addDays("2000-02-28", 1)).toBe("2000-02-29");
+    expect(addDays("2028-02-15", 30)).toBe("2028-03-16");
+    expect(addDays("2027-02-15", 30)).toBe("2027-03-17");
+  });
+
+  it("subtrai dias com valor negativo", () => {
+    expect(addDays("2027-01-01", -1)).toBe("2026-12-31");
+    expect(addDays("2028-03-01", -1)).toBe("2028-02-29");
+  });
+
+  it("um ano inteiro de dias volta à mesma data", () => {
+    expect(addDays("2026-03-10", 365)).toBe("2027-03-10");
+    expect(addDays("2027-03-10", 366)).toBe("2028-03-10");
+  });
+
+  it.each([
+    ["2026-02-30", 1],
+    ["2026-12-13", 1.5],
+    ["2026-12-13", Number.NaN],
+    ["13/12/2026", 1],
+    ["9999-12-31", 1],
+  ])("recusa %j + %j", (date, days) => {
+    expect(() => addDays(date, days)).toThrow(RangeError);
   });
 });

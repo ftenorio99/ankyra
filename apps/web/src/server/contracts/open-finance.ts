@@ -54,6 +54,14 @@ export type ConnectionDto = {
   lastAcquired: boolean;
   lastRejected: number;
   lastSyncedAt: string | null;
+  /** Estado da coleta das contas (SPEC-113); nulo = ainda não tentada. */
+  accountsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de contas (ISO). */
+  accountsSyncedAt: string | null;
+  /** Estado da coleta dos cartões (SPEC-115); nulo = ainda não tentada. */
+  creditCardsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de cartões (ISO). */
+  creditCardsSyncedAt: string | null;
 };
 
 export const pluggyWebhookPayloadSchema = z.object({

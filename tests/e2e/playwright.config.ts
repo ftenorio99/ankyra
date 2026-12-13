@@ -23,14 +23,14 @@ export default defineConfig({
       // Fumaça, posições, carteira e Perfil.
       name: "smoke",
       testMatch:
-        /(smoke|positions|portfolio|perfil|open-finance|zz-mapping-review|zz-open-finance-sync)\.spec\.ts$/,
+        /(smoke|positions|portfolio|perfil|open-finance|zz-mapping-review|zz-open-finance-sync|zz-open-finance-accounts)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {
       // Fluxos críticos (docs/qa/estrategia-de-testes.md) e acessibilidade.
       name: "critical",
       testMatch:
-        /(today|plan|month-close|signals|evolution|learn|glossary|why-links|accessibility)\.spec\.ts$/,
+        /(today|plan|month-close|signals|evolution|learn|glossary|why-links|accessibility|zz-plan-suggestion)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
     {

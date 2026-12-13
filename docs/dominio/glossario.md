@@ -698,6 +698,62 @@ Arquivos: em `apps/web/src`, `server/contracts/open-finance.ts`, `server/open-fi
 
 Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0014_open_finance_freshness.sql`, `server/market-data/freshness.ts`, `server/open-finance/` (`config.ts`, `client.ts`, `repository.ts`, `connection.ts`, `handlers.ts`, `webhook.ts`, `sync-job.ts`), `app/api/jobs/open-finance/route.ts`, `app/api/open-finance/webhook/route.ts`, `proxy.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-sync.spec.ts` e `tests/e2e/telas/open-finance-freshness.spec.ts`.
 
+### Open Finance: contas e caixa disponível (SPEC-113)
+
+| Português                                  | Inglês                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| contas (do Open Finance)                   | `accounts` (tabela; `AccountValues`, `normalizeAccount`)                  |
+| conta de depósito                          | `deposit` (`kind`)                                                        |
+| conta de cartão de crédito                 | `credit_card` (`kind`)                                                    |
+| caixa disponível                           | `availableCash` (núcleo, RN-26); `caixa` / `CashDto` na API               |
+| conta lida pelo caixa                      | `CashAccount`                                                             |
+| estado das contas na conexão               | `accounts_status` (`accountsStatus`), `accounts_synced_at`                |
+| precisa autorizar contas                   | `not_authorized`                                                          |
+| contas não atualizadas na última tentativa | `failed`                                                                  |
+| produtos pedidos no Connect Token          | `REQUESTED_PRODUCTS`                                                      |
+| recurso sincronizado / coleta do recurso   | `SyncedResource` / `collectResource` (`resource-sync.ts`)                 |
+| finanças (serviço e rota)                  | `finances` (`loadFinances`, `FinancesDto`, `GET /api/financas`)           |
+| reautorizar                                | botão "Reautorizar" (fluxo de reconexão)                                  |
+
+Arquivos: `packages/core/src/cash.ts`; em `apps/web/src`, `db/schema.ts` + migração `0017_accounts.sql`, `server/open-finance/` (`client.ts`, `money.ts`, `resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `sync-job.ts`), `server/finances/`, `server/contracts/finances.ts`, `app/api/financas/route.ts`, `app/(app)/carteira/` (`page.tsx`, `cash-line.ts`, `connect-institution.tsx`), `lib/format.ts` (`formatDayMonth`); no e2e, `tests/e2e/zz-open-finance-accounts.spec.ts` e `tests/e2e/telas/cash.spec.ts`.
+
+### Aporte sugerido pelo saldo (SPEC-114)
+
+| Português                   | Inglês                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| aporte sugerido pelo saldo  | `suggestedContribution` (núcleo, RN-27); `ContributionSuggestionDto`, `loadContributionSuggestion`       |
+| reserva                     | `reserveCents` (preferência; coluna `preferences.reserve_cents`)                                         |
+| obrigações próximas         | `dueObligationsCents` (entrada do núcleo); `dueObligationsFrom` (adaptador do `FinancesDto`)             |
+| obrigações consideradas     | `obligationsConsidered` (`false` quando não há dados de obrigações: "obrigações não consideradas")       |
+
+Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/schema.ts` + migração `0018_preferences_reserve.sql`, `server/contracts/preferences.ts`, `server/contracts/plan.ts`, `server/preferences/repository.ts`, `server/plan/contribution-suggestion.ts`, `server/plan/session-plan.ts`, `app/(app)/plano/` (`contribution-suggestion.tsx`, `plan-simulator.tsx`, `plan-text.ts`), `app/(app)/perfil/plan-preferences-form.tsx`; no e2e, `tests/e2e/zz-plan-suggestion.spec.ts`, `tests/e2e/perfil.spec.ts` e `tests/e2e/telas/plan-suggestion.spec.ts`.
+
+### Cartões de crédito e faturas (SPEC-115)
+
+| Português                                    | Inglês                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| obrigação                                    | `Obligation` (`source`, `amountCents` ou `null` = valor não informado, `dueDate`)            |
+| origem da obrigação                          | `ObligationSource` (`"credit_card"`; a SPEC-116 acrescenta `"loan"`)                         |
+| estado da obrigação                          | `ObligationState`: vencida `overdue`, próxima `upcoming`, futura `future`, sem data `no_date`, quitada `settled` |
+| quitada                                      | `settled`: data passada sem nada devido (valor 0); é a leitura de "valor maior que zero" de RN-28 e não conta como vencida |
+| classificar a obrigação                      | `classifyObligation(obligation, today)` (RN-28, datas civis de São Paulo)                    |
+| total das obrigações próximas                | `dueObligationsTotal` (vencidas + próximas com valor)                                        |
+| obrigações incompletas                       | `dueObligationsIncomplete` (vencida ou próxima sem valor; RN-30)                             |
+| horizonte das obrigações próximas            | `OBLIGATION_HORIZON_DAYS` (30 dias)                                                          |
+| somar dias a uma data civil                  | `addDays` (`competence.ts`)                                                                  |
+| cartão de crédito                            | `CreditCard` (núcleo); `CardDto` / `cartoes` na API                                          |
+| resumo do cartão                             | `summarizeCreditCard` (`CreditCardSummary`)                                                  |
+| fatura aberta                                | `openBillCents` (`max(0, saldo)`)                                                            |
+| uso do limite                                | `usageBasisPoints` (pontos-base, 8000 = 80,00%)                                              |
+| fatura como obrigação                        | `creditCardObligation` (fatura zerada não é obrigação)                                       |
+| obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `items`); `collectObligations` |
+| estado dos cartões na conexão                | `credit_cards_status` (`creditCardsStatus`), `credit_cards_synced_at`                        |
+| precisa autorizar cartões                    | `not_authorized` em `credit_cards_status`                                                    |
+| cartões não atualizados na última tentativa  | `failed` em `credit_cards_status`                                                            |
+| coleta de vários recursos numa busca         | `collectResources` (`resource-sync.ts`)                                                      |
+
+Arquivos: `packages/core/src/obligations.ts`, `credit-cards.ts` e `competence.ts` (`addDays`); em `apps/web/src`, `db/schema.ts` + migração `0019_credit_cards_status.sql`, `server/open-finance/` (`resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/plan/contribution-suggestion.ts`, `app/(app)/carteira/connect-institution.tsx`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |

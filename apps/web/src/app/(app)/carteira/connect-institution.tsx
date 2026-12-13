@@ -56,6 +56,38 @@ function currentStateLabel(connection: ConnectionDto): string {
   }
 }
 
+/**
+ * Estado das contas da conexão (SPEC-113), acrescentado ao rótulo. `ok` e nulo
+ * (ainda não tentado) não acrescentam nada.
+ */
+export function accountsStatusLabel(
+  status: ConnectionDto["accountsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar contas";
+  if (status === "failed") return "contas não atualizadas na última tentativa";
+  return null;
+}
+
+/**
+ * Estado dos cartões da conexão (SPEC-115), ao lado do das contas. `ok` e nulo
+ * não acrescentam nada.
+ */
+export function creditCardsStatusLabel(
+  status: ConnectionDto["creditCardsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar cartões";
+  if (status === "failed") return "cartões não atualizados na última tentativa";
+  return null;
+}
+
+/** Contas ou cartões precisam de nova autorização: um só "Reautorizar". */
+export function needsReauthorization(connection: ConnectionDto): boolean {
+  return (
+    connection.accountsStatus === "not_authorized" ||
+    connection.creditCardsStatus === "not_authorized"
+  );
+}
+
 /** Rótulo de uma conexão: estado atual, último conjunto válido e resultado da última tentativa. */
 function connectionLabel(connection: ConnectionDto): string {
   const state = currentStateLabel(connection);
@@ -75,6 +107,10 @@ function connectionLabel(connection: ConnectionDto): string {
   ) {
     parts.push("última tentativa incompleta");
   }
+  const accounts = accountsStatusLabel(connection.accountsStatus);
+  if (accounts !== null) parts.push(accounts);
+  const cards = creditCardsStatusLabel(connection.creditCardsStatus);
+  if (cards !== null) parts.push(cards);
   return parts.join(" · ");
 }
 
@@ -256,8 +292,8 @@ export function ConnectInstitution({
   return (
     <Section label="Open Finance">
       <p>
-        Conecte uma instituição para trazer as posições automaticamente. O
-        mapeamento para as classes entra em uma etapa seguinte.
+        Conecte uma instituição para trazer as posições e o saldo das contas
+        automaticamente.
       </p>
 
       {notice !== null && <p role="status">{notice}</p>}
@@ -287,6 +323,19 @@ export function ConnectInstitution({
                     Sincronizar novamente
                   </SecondaryButton>
                 )}
+                {needsReauthorization(connection) &&
+                  connection.status !== "LOGIN_ERROR" && (
+                    <>
+                      {" "}
+                      {/* Mesmo fluxo de "Reconectar": token com o item e widget em atualização. */}
+                      <SecondaryButton
+                        type="button"
+                        onClick={() => requestToken(connection.itemId)}
+                      >
+                        Reautorizar
+                      </SecondaryButton>
+                    </>
+                  )}
               </div>
               <p>
                 {connection.lastSyncedAt

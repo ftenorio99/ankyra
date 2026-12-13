@@ -142,6 +142,7 @@ describe("Link do histórico nos estados do plano (CA17)", () => {
     loadSessionPlan.mockResolvedValue({
       status: "ready",
       defaultContributionCents: 500_000,
+      suggestion: null,
       simulation: {
         competence: "2026-11",
         planType: "contribution",
