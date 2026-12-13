@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
-import { connections } from "../../db/schema";
+import { accounts, connections } from "../../db/schema";
 import type { AccountValues } from "../open-finance/accounts";
+import { replaceCashFlowTotals } from "../open-finance/cash-flow-repository";
 import { replaceAccounts } from "../open-finance/accounts-repository";
 import type { LoanValues } from "../open-finance/loans";
 import { replaceLoans } from "../open-finance/loans-repository";
@@ -182,6 +183,7 @@ describe("loadFinances (SPEC-113)", () => {
         incompleteCount: 0,
         items: [],
       },
+      mes: { current: null, previous: null },
       obrigacoes: NO_OBLIGATIONS,
     });
   });
@@ -605,5 +607,127 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
     });
     expect(production.emprestimos.items).toHaveLength(1);
     expect(production.obrigacoes.dueTotalCents).toBe(50_000);
+  });
+});
+
+describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
+  const at = new Date(NOW.getTime() - DAY);
+  const older = new Date(NOW.getTime() - 2 * DAY);
+
+  async function seedTotals(
+    itemId: string,
+    environment: string,
+    observedAt: Date,
+    perAccount: Record<string, Record<string, [number, number]>>,
+  ) {
+    await seed(
+      itemId,
+      environment,
+      observedAt,
+      Object.keys(perAccount).map((id) => deposit(id, 0, observedAt)),
+    );
+    const [connection] = await db
+      .select({ id: connections.id })
+      .from(connections)
+      .where(eq(connections.itemId, itemId));
+    const rows = await db
+      .select({ id: accounts.id, source: accounts.sourceAccountId })
+      .from(accounts)
+      .where(eq(accounts.connectionId, connection!.id));
+    await replaceCashFlowTotals(db, {
+      userId: USER,
+      itemId,
+      connectionId: connection!.id,
+      observedAt,
+      competences: ["2026-11", "2026-12"],
+      totals: rows.flatMap((row) =>
+        Object.entries(perAccount[row.source]!).map(
+          ([competence, [inflow, outflow]]) => ({
+            accountId: row.id,
+            competence,
+            inflowCents: inflow,
+            outflowCents: outflow,
+          }),
+        ),
+      ),
+    });
+  }
+
+  it("CA15: RN-29 soma as contas por competência, com resultado e a data mais antiga", async () => {
+    await seedTotals("item-1", "sandbox", at, {
+      a: { "2026-11": [100_000, 20_000], "2026-12": [500_000, 650_000] },
+    });
+    await seedTotals("item-2", "sandbox", older, {
+      b: { "2026-12": [50_000, 0] },
+    });
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(mes).toEqual({
+      current: {
+        competence: "2026-12",
+        inflowCents: 550_000,
+        outflowCents: 650_000,
+        resultCents: -100_000,
+        accounts: 2,
+        syncedAt: older.toISOString(),
+      },
+      previous: {
+        competence: "2026-11",
+        inflowCents: 100_000,
+        outflowCents: 20_000,
+        resultCents: 80_000,
+        accounts: 1,
+        syncedAt: at.toISOString(),
+      },
+    });
+  });
+
+  it("CA15: só as conexões do ambiente configurado", async () => {
+    await seedTotals("item-s", "sandbox", at, {
+      s: { "2026-12": [1_000, 0] },
+    });
+    await seedTotals("item-p", "production", at, {
+      p: { "2026-12": [999_000, 999_000] },
+    });
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(mes.current).toMatchObject({ inflowCents: 1_000, accounts: 1 });
+    expect(mes.previous).toBeNull();
+  });
+
+  it("CA15: sem totais o bloco é nulo; depois da virada do mês, current é nulo e previous mostra o mês que acabou", async () => {
+    expect(
+      (await loadFinances(db, USER, { environment: "sandbox", now: NOW })).mes,
+    ).toEqual({ current: null, previous: null });
+    await seedTotals("item-1", "sandbox", at, {
+      a: { "2026-11": [1, 0], "2026-12": [2, 0] },
+    });
+    // 1º/1 às 12h em São Paulo: competência corrente 2027-01.
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: new Date("2027-01-01T15:00:00Z"),
+    });
+    expect(mes.current).toBeNull();
+    expect(mes.previous).toMatchObject({
+      competence: "2026-12",
+      inflowCents: 2,
+    });
+  });
+
+  it("CA15: RN-29 a competência corrente é a de São Paulo, não a de UTC", async () => {
+    await seedTotals("item-1", "sandbox", at, {
+      a: { "2026-11": [1, 0], "2026-12": [2, 0] },
+    });
+    // 1º/1 às 01h UTC ainda é 31/12 em São Paulo.
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: new Date("2027-01-01T01:00:00Z"),
+    });
+    expect(mes.current).toMatchObject({ competence: "2026-12" });
+    expect(mes.previous).toMatchObject({ competence: "2026-11" });
   });
 });

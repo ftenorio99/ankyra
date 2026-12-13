@@ -157,6 +157,8 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
         incompleteCount: 0,
         items: [],
       },
+      // SPEC-117: sem totais do fluxo de caixa, o bloco fica nulo.
+      mes: { current: null, previous: null },
       obrigacoes: {
         considered: true,
         dueTotalCents: 0,
@@ -264,6 +266,7 @@ describe("sigilo (SPEC-113 CA16)", () => {
       "caixa",
       "cartoes",
       "emprestimos",
+      "mes",
       "obrigacoes",
     ]);
     expect(Object.keys(body.caixa).sort()).toEqual([
@@ -633,5 +636,111 @@ describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
     const stored = await db.execute(sql`SELECT * FROM loans`);
     expect(JSON.stringify(stored.rows)).not.toContain(CONTRACT_NUMBER);
     expect(JSON.stringify(stored.rows)).not.toContain(IPOC);
+  });
+});
+
+describe("fluxo de caixa do mês em GET /api/financas (SPEC-117 CA15/CA16)", () => {
+  const SECRET_DESCRIPTION = "Pagamento Marcado XYZ";
+  const SECRET_COUNTERPART = "Contraparte Marcada";
+
+  function transaction(
+    id: string,
+    type: "CREDIT" | "DEBIT",
+    amount: number,
+    date: string,
+  ): PluggyResource {
+    return {
+      id,
+      date,
+      type,
+      status: "POSTED",
+      amount,
+      currencyCode: "BRL",
+      description: SECRET_DESCRIPTION,
+      paymentData: { receiver: { name: SECRET_COUNTERPART } },
+    };
+  }
+
+  async function syncWithTransactions(
+    listTransactions: PluggyClient["listTransactions"],
+  ) {
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM,
+      config: CONFIG,
+      db,
+      now: () => NOW,
+      client: {
+        ...client(async () => ({
+          results: markedAccounts(),
+          total: 2,
+          totalPages: 1,
+        })),
+        listTransactions,
+      } as unknown as PluggyClient,
+    });
+  }
+
+  it("CA15: RN-29 devolve entradas, saídas e resultado do mês corrente e do anterior", async () => {
+    await syncWithTransactions(async () => ({
+      results: [
+        transaction("t1", "CREDIT", 5000, "2026-12-05T12:00:00Z"),
+        transaction("t2", "DEBIT", 6234.56, "2026-12-06T12:00:00Z"),
+        transaction("t3", "CREDIT", 3000, "2026-11-10T12:00:00Z"),
+      ],
+      after: null,
+    }));
+    const response = await handleGetFinances(deps());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.mes).toEqual({
+      current: {
+        competence: "2026-12",
+        inflowCents: 500_000,
+        outflowCents: 623_456,
+        resultCents: -123_456,
+        accounts: 1,
+        syncedAt: "2026-12-12T12:00:00.000Z",
+      },
+      previous: {
+        competence: "2026-11",
+        inflowCents: 300_000,
+        outflowCents: 0,
+        resultCents: 300_000,
+        accounts: 1,
+        syncedAt: "2026-12-12T12:00:00.000Z",
+      },
+    });
+    const text = JSON.stringify(body);
+    expect(text).not.toContain(SECRET_DESCRIPTION);
+    expect(text).not.toContain(SECRET_COUNTERPART);
+    expect(text).not.toMatch(/"t[123]"/);
+  });
+
+  it("CA16: falha nas transações não leva descrição, contraparte nem valor a logs ou à resposta", async () => {
+    const logs: string[] = [];
+    const spies = (["log", "info", "warn", "error"] as const).map((level) =>
+      vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+        logs.push(args.map(String).join(" "));
+      }),
+    );
+    await syncWithTransactions(async () => ({
+      results: [
+        transaction("t1", "CREDIT", 9876.54, "2026-12-05T12:00:00Z"),
+        { ...transaction("t2", "DEBIT", 1, "x"), date: "inválida" },
+      ],
+      after: null,
+    }));
+    const log = vi.fn();
+    const response = await handleGetFinances(deps({ log }));
+    for (const spy of spies) spy.mockRestore();
+    const body = await response.json();
+    expect(body.mes).toEqual({ current: null, previous: null });
+    const text =
+      JSON.stringify(body) + logs.join("\n") + JSON.stringify(log.mock.calls);
+    for (const secret of [SECRET_DESCRIPTION, SECRET_COUNTERPART]) {
+      expect(text).not.toContain(secret);
+    }
+    expect(text).not.toMatch(/\b987654\b|9876\.54/);
   });
 });

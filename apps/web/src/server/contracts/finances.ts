@@ -107,10 +107,32 @@ export type ObligationsDto = {
   items: ObligationItemDto[];
 };
 
+/** Fluxo de caixa de uma competência (RN-29), somado em todas as contas. */
+export type MonthCashFlowDto = {
+  /** `AAAA-MM`. */
+  competence: string;
+  inflowCents: number;
+  outflowCents: number;
+  /** Entradas − saídas; pode ser negativo. */
+  resultCents: number;
+  /** Contas com total nesta competência. */
+  accounts: number;
+  /** Menor data da origem entre essas contas (ISO). */
+  syncedAt: string | null;
+};
+
+/** Fluxo de caixa do mês corrente e do anterior (SPEC-117). */
+export type MonthBlockDto = {
+  /** `null` quando nenhuma conta tem total na competência. */
+  current: MonthCashFlowDto | null;
+  previous: MonthCashFlowDto | null;
+};
+
 export type FinancesDto = {
   caixa: CashDto;
   cartoes: CardsDto;
   emprestimos: LoansDto;
+  mes: MonthBlockDto;
   obrigacoes: ObligationsDto;
 };
 

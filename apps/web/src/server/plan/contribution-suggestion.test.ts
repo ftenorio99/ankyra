@@ -248,6 +248,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       caixa,
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
+      mes: { current: null, previous: null },
       obrigacoes: {
         considered: false,
         dueTotalCents: null,
@@ -263,6 +264,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       caixa,
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
+      mes: { current: null, previous: null },
       obrigacoes: {
         considered: true,
         dueTotalCents: 12_345,
@@ -278,6 +280,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       caixa,
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
+      mes: { current: null, previous: null },
       obrigacoes: {
         considered: true,
         dueTotalCents: 12_345,
