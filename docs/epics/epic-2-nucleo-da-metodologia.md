@@ -1,6 +1,6 @@
 # EPIC-2: Núcleo da metodologia
 
-**Estado:** pronto para iniciar (pode correr em paralelo ao Épico 1 depois da story 1.1) · **Fase:** MVP
+**Estado:** concluído · **Fase:** MVP
 
 ## Objetivo
 Implementar em `packages/core` todas as regras necessárias para gerar o plano do mês, com 100% dos vetores de teste reproduzidos.

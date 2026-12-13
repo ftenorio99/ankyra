@@ -1,6 +1,6 @@
 # EPIC-3: Dados de mercado
 
-**Estado:** rascunho de stories · **Fase:** MVP · **Depende de:** 1.2, 2.1
+**Estado:** concluído · **Fase:** MVP · **Depende de:** 1.2, 2.1
 
 ## Objetivo
 Manter atualizadas, sem intervenção, as séries de que o app precisa, começando pela única crítica: a meta Selic.

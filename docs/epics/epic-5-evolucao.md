@@ -1,6 +1,6 @@
 # EPIC-5: Evolução e termômetros
 
-**Estado:** planejado · **Fase:** Acompanhamento · **Depende de:** Épico 4, stories 3.3, 3.5, 3.6
+**Estado:** concluído · **Fase:** Acompanhamento · **Depende de:** Épico 4, stories 3.3, 3.5, 3.6
 
 ## Objetivo
 Mostrar, com honestidade, como a estratégia e a carteira real andam contra a régua, e dar contexto sem induzir ação.

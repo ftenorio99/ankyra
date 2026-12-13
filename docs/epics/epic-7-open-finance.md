@@ -1,6 +1,6 @@
 # EPIC-7: Sincronização por Open Finance
 
-**Estado:** planejado · **Fase:** Integrações · **Depende de:** Épico 4
+**Estado:** concluído · **Fase:** Integrações · **Depende de:** Épico 4
 
 ## Objetivo
 Atualizar posições automaticamente a partir das instituições do usuário, mantendo a revisão humana do mapeamento.

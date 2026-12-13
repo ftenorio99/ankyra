@@ -1,6 +1,6 @@
 # EPIC-6: Aprender
 
-**Estado:** planejado · **Fase:** Acompanhamento · **Depende de:** Épico 1
+**Estado:** concluído · **Fase:** Acompanhamento · **Depende de:** Épico 1
 
 ## Objetivo
 Levar para dentro do app as lições que explicam o porquê de cada regra, em linguagem própria.
