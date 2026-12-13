@@ -19,7 +19,7 @@ import { syncConnection } from "./connection";
 import {
   claimWebhookEvent,
   completeWebhookEvent,
-  releaseWebhookEvent,
+  failWebhookEvent,
 } from "./repository";
 import { runOpenFinanceSyncJob } from "./sync-job";
 import { handlePluggyWebhook } from "./webhook";
@@ -280,9 +280,10 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
       }),
     ).toBe(false);
     expect(
-      await releaseWebhookEvent(db, {
+      await failWebhookEvent(db, {
         eventId: EVENT_ID_3,
         claimToken: "10000000-0000-4000-8000-000000000001",
+        errorCode: "sync-failed",
       }),
     ).toBe(false);
 
@@ -329,12 +330,22 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
       },
     );
     expect(r503.status).toBe(503);
+    expect((await r503.json()).erro.codigo).toBe("aquisicao-falhou");
+    // SPEC-119 CA3: a falha não apaga a linha; grava `failed` com o código.
+    const [failedRow] = await db
+      .select()
+      .from(openFinanceWebhookEvents)
+      .where(eq(openFinanceWebhookEvents.eventId, EVENT_ID_2));
+    expect(failedRow).toMatchObject({
+      status: "failed",
+      attempts: 1,
+      // `syncConnection` embrulha o 500 do `getItem` em `AcquisitionFailedError`.
+      lastError: "sync-failed",
+    });
     expect(
-      await db
-        .select()
-        .from(openFinanceWebhookEvents)
-        .where(eq(openFinanceWebhookEvents.eventId, EVENT_ID_2)),
-    ).toHaveLength(0);
+      (await readFreshness(db)).find((row) => row.source === "open_finance")
+        ?.error,
+    ).toBe("webhook-sync-failed");
 
     const r200 = await handlePluggyWebhook(
       new Request("http://test", {
@@ -353,6 +364,16 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
     );
     expect(r200.status).toBe(200);
     expect(await r200.json()).toEqual({ ok: true, action: "synced" });
+    // SPEC-119 CA4: a nova entrega reivindica o evento `failed` e soma uma tentativa.
+    const [retriedRow] = await db
+      .select()
+      .from(openFinanceWebhookEvents)
+      .where(eq(openFinanceWebhookEvents.eventId, EVENT_ID_2));
+    expect(retriedRow).toMatchObject({
+      status: "processed",
+      attempts: 2,
+      lastError: null,
+    });
   });
 
   it("reconsulta dados antigos não renova frescor e timestamp ausente não fabrica now() (CA14/S02)", async () => {
@@ -831,5 +852,85 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
     expect(freshness.find((f) => f.source === "open_finance")?.error).toBe(
       "rate-limited",
     );
+  });
+});
+
+describe("claim do webhook com falhas gravadas (SPEC-119 CA4)", () => {
+  async function rowOf(eventId: string) {
+    const [row] = await db
+      .select()
+      .from(openFinanceWebhookEvents)
+      .where(eq(openFinanceWebhookEvents.eventId, eventId));
+    return row;
+  }
+
+  function claim(eventId: string, token: string, now: Date) {
+    return claimWebhookEvent(db, {
+      eventId,
+      event: "item/updated",
+      itemId: ITEM_ID,
+      claimToken: token,
+      now,
+    });
+  }
+
+  it("RF-75: evento novo entra com attempts = 1; failed é reivindicado de novo e soma uma tentativa", async () => {
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    const token1 = "10000000-0000-4000-8000-000000000011";
+    const token2 = "10000000-0000-4000-8000-000000000012";
+    expect(await claim(EVENT_ID_1, token1, t0)).toBe(true);
+    expect(await rowOf(EVENT_ID_1)).toMatchObject({
+      status: "processing",
+      attempts: 1,
+      lastError: null,
+    });
+    expect(
+      await failWebhookEvent(db, {
+        eventId: EVENT_ID_1,
+        claimToken: token1,
+        errorCode: "rate-limited",
+      }),
+    ).toBe(true);
+    // Uma nova entrega logo depois já reivindica o evento `failed`.
+    expect(await claim(EVENT_ID_1, token2, new Date(t0.getTime() + 1000))).toBe(
+      true,
+    );
+    expect(await rowOf(EVENT_ID_1)).toMatchObject({
+      status: "processing",
+      attempts: 2,
+      lastError: null,
+      claimToken: token2,
+    });
+  });
+
+  it("RF-75: processing dentro dos 300 s e processed continuam duplicate; processing vencido é reivindicado", async () => {
+    const t0 = new Date("2026-12-13T10:00:00Z");
+    const token1 = "10000000-0000-4000-8000-000000000021";
+    const token2 = "10000000-0000-4000-8000-000000000022";
+    const token3 = "10000000-0000-4000-8000-000000000023";
+    expect(await claim(EVENT_ID_2, token1, t0)).toBe(true);
+    expect(
+      await claim(EVENT_ID_2, token2, new Date(t0.getTime() + 299_000)),
+    ).toBe(false);
+    expect((await rowOf(EVENT_ID_2))?.attempts).toBe(1);
+    expect(
+      await claim(EVENT_ID_2, token2, new Date(t0.getTime() + 300_000)),
+    ).toBe(true);
+    expect((await rowOf(EVENT_ID_2))?.attempts).toBe(2);
+    expect(
+      await completeWebhookEvent(db, {
+        eventId: EVENT_ID_2,
+        claimToken: token2,
+        now: new Date(t0.getTime() + 301_000),
+      }),
+    ).toBe(true);
+    expect(
+      await claim(EVENT_ID_2, token3, new Date(t0.getTime() + 3_600_000)),
+    ).toBe(false);
+    expect(await rowOf(EVENT_ID_2)).toMatchObject({
+      status: "processed",
+      attempts: 2,
+      lastError: null,
+    });
   });
 });

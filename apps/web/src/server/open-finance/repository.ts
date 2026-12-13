@@ -4,7 +4,7 @@ import {
   type AggregatorMappingStatus,
   type AssetClass,
 } from "@ankyra/core";
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import {
   connections,
@@ -695,11 +695,55 @@ export async function recordFailedAcquisition(
 
 const DEFAULT_WEBHOOK_LEASE_SECONDS = 300;
 
+/** Códigos curtos gravados em `last_error` (lista fechada, SPEC-119). */
+export type WebhookErrorCode =
+  | "rate-limited"
+  | "provider-error"
+  | "item-not-found"
+  | "item-rejected"
+  | "sync-failed";
+
+/** Evento do webhook como o repositório o devolve (SPEC-119). */
+export type WebhookEventRow = {
+  eventId: string;
+  event: string;
+  status: "processing" | "processed" | "failed";
+  attempts: number;
+  lastError: WebhookErrorCode | null;
+  claimedAt: Date;
+  receivedAt: Date;
+  /** `itemId` como gravado na conexão do usuário (nunca vai para a API). */
+  itemId: string;
+  connectorName: string | null;
+};
+
+const webhookEventColumns = {
+  eventId: openFinanceWebhookEvents.eventId,
+  event: openFinanceWebhookEvents.event,
+  status: openFinanceWebhookEvents.status,
+  attempts: openFinanceWebhookEvents.attempts,
+  lastError: openFinanceWebhookEvents.lastError,
+  claimedAt: openFinanceWebhookEvents.claimedAt,
+  receivedAt: openFinanceWebhookEvents.receivedAt,
+  itemId: connections.itemId,
+  connectorName: connections.connectorName,
+};
+
+const toWebhookEvent = (row: {
+  [K in keyof typeof webhookEventColumns]: unknown;
+}): WebhookEventRow => row as unknown as WebhookEventRow;
+
+// O `item_id` do evento é `uuid`; o da conexão, `text`. A comparação é feita
+// no texto canônico (minúsculo) do uuid.
+const eventBelongsToConnection = sql`lower(${connections.itemId}) = ${openFinanceWebhookEvents.itemId}::text`;
+
 /**
  * Tenta reivindicar atomicamente o processamento de `eventId` com `claimToken`.
- * Permite *reclaim* apenas quando `status = 'processing'` e `claimed_at` expirou
- * (`>= leaseSeconds`). Retorna `false` quando outro executor detém o *claim* ou
- * o evento já foi `'processed'`.
+ * Um evento novo entra com `attempts = 1`. Um evento existente é reivindicado
+ * quando está `failed` ou em `processing` com o *claim* vencido
+ * (`>= leaseSeconds`); nesse caso soma uma tentativa e limpa o último erro.
+ * Retorna `false` quando outro executor detém o *claim* ou o evento já foi
+ * `'processed'`.
  */
 export async function claimWebhookEvent(
   db: Database,
@@ -724,15 +768,55 @@ export async function claimWebhookEvent(
       claimToken: input.claimToken,
       claimedAt: input.now,
       receivedAt: input.now,
+      attempts: 1,
     })
     .onConflictDoUpdate({
       target: openFinanceWebhookEvents.eventId,
       set: {
+        status: "processing",
         claimToken: input.claimToken,
         claimedAt: input.now,
+        attempts: sql`${openFinanceWebhookEvents.attempts} + 1`,
+        lastError: null,
       },
-      setWhere: sql`${openFinanceWebhookEvents.status} = 'processing' AND ${openFinanceWebhookEvents.claimedAt} <= ${expiredBefore}`,
+      setWhere: sql`${openFinanceWebhookEvents.status} = 'failed' OR (${openFinanceWebhookEvents.status} = 'processing' AND ${openFinanceWebhookEvents.claimedAt} <= ${expiredBefore})`,
     })
+    .returning({ eventId: openFinanceWebhookEvents.eventId });
+  return rows.length > 0;
+}
+
+/**
+ * Reivindica um evento para o reprocessamento manual (SPEC-119): só quando ele
+ * está `failed` ou preso em `processing` há `stuckAfterSeconds` ou mais. O
+ * `UPDATE` é atômico; sem linha devolvida, o evento não é reprocessável.
+ */
+export async function claimWebhookEventForReprocess(
+  db: Database,
+  input: {
+    eventId: string;
+    claimToken: string;
+    now: Date;
+    stuckAfterSeconds: number;
+  },
+): Promise<boolean> {
+  const stuckBefore = new Date(
+    input.now.getTime() - input.stuckAfterSeconds * 1000,
+  );
+  const rows = await db
+    .update(openFinanceWebhookEvents)
+    .set({
+      status: "processing",
+      claimToken: input.claimToken,
+      claimedAt: input.now,
+      attempts: sql`${openFinanceWebhookEvents.attempts} + 1`,
+      lastError: null,
+    })
+    .where(
+      and(
+        eq(openFinanceWebhookEvents.eventId, input.eventId),
+        sql`(${openFinanceWebhookEvents.status} = 'failed' OR (${openFinanceWebhookEvents.status} = 'processing' AND ${openFinanceWebhookEvents.claimedAt} <= ${stuckBefore}))`,
+      ),
+    )
     .returning({ eventId: openFinanceWebhookEvents.eventId });
   return rows.length > 0;
 }
@@ -760,16 +844,17 @@ export async function completeWebhookEvent(
 }
 
 /**
- * Libera o *claim* de um evento em falha transitória somente se o chamador ainda
- * detiver o `claimToken` em `status = 'processing'`, permitindo retentativa sem
- * interferir em outro executor.
+ * Marca um evento como `failed` com o código curto da falha, somente se o
+ * chamador ainda detiver o `claimToken` em `status = 'processing'` (*fencing*).
+ * A linha não é apagada: o motivo e as tentativas ficam visíveis.
  */
-export async function releaseWebhookEvent(
+export async function failWebhookEvent(
   db: Database,
-  input: { eventId: string; claimToken: string },
+  input: { eventId: string; claimToken: string; errorCode: WebhookErrorCode },
 ): Promise<boolean> {
   const rows = await db
-    .delete(openFinanceWebhookEvents)
+    .update(openFinanceWebhookEvents)
+    .set({ status: "failed", lastError: input.errorCode })
     .where(
       and(
         eq(openFinanceWebhookEvents.eventId, input.eventId),
@@ -779,6 +864,56 @@ export async function releaseWebhookEvent(
     )
     .returning({ eventId: openFinanceWebhookEvents.eventId });
   return rows.length > 0;
+}
+
+/**
+ * Um evento do usuário: existe e o seu `item_id` pertence a uma conexão do
+ * usuário no ambiente informado. Senão, `null` (inexistente, de outro usuário
+ * ou de outro ambiente recebem a mesma resposta).
+ */
+export async function findWebhookEventForUser(
+  db: Database,
+  input: { eventId: string; userId: string; environment: string },
+): Promise<WebhookEventRow | null> {
+  const [row] = await db
+    .select(webhookEventColumns)
+    .from(openFinanceWebhookEvents)
+    .innerJoin(connections, eventBelongsToConnection)
+    .where(
+      and(
+        eq(openFinanceWebhookEvents.eventId, input.eventId),
+        eq(connections.userId, input.userId),
+        eq(connections.environment, input.environment),
+      ),
+    )
+    .limit(1);
+  return row ? toWebhookEvent(row) : null;
+}
+
+/**
+ * Os eventos mais recentes do usuário no ambiente informado (`received_at`
+ * decrescente, desempate por `event_id`).
+ */
+export async function listWebhookEventsForUser(
+  db: Database,
+  input: { userId: string; environment: string; limit?: number },
+): Promise<WebhookEventRow[]> {
+  const rows = await db
+    .select(webhookEventColumns)
+    .from(openFinanceWebhookEvents)
+    .innerJoin(connections, eventBelongsToConnection)
+    .where(
+      and(
+        eq(connections.userId, input.userId),
+        eq(connections.environment, input.environment),
+      ),
+    )
+    .orderBy(
+      desc(openFinanceWebhookEvents.receivedAt),
+      desc(openFinanceWebhookEvents.eventId),
+    )
+    .limit(input.limit ?? 50);
+  return rows.map(toWebhookEvent);
 }
 
 /** Investimento sincronizado com dados da conexão para revisão de mapeamento. */

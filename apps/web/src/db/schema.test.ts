@@ -989,6 +989,108 @@ describe("fluxo de caixa do mês (SPEC-117 CA17)", () => {
   });
 });
 
+describe("falhas dos eventos do webhook (SPEC-119 CA1)", () => {
+  const EVENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const ITEM = "11111111-1111-4111-8111-111111111111";
+  const TOKEN = "00000000-0000-4000-8000-000000000001";
+
+  async function insertEvent(columnsSql: ReturnType<typeof sql>) {
+    await getDb().execute(columnsSql);
+  }
+
+  async function reset() {
+    await getDb().execute(sql`DELETE FROM open_finance_webhook_events`);
+  }
+
+  it("CA1: colunas attempts (padrão 1) e last_error, e índice em received_at", async () => {
+    const rows = await columns("open_finance_webhook_events");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(byName.attempts?.data_type).toBe("integer");
+    expect(byName.attempts?.is_nullable).toBe("NO");
+    expect(byName.attempts?.column_default).toBe("1");
+    expect(byName.last_error?.data_type).toBe("text");
+    expect(byName.last_error?.is_nullable).toBe("YES");
+
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'open_finance_webhook_events'`,
+    );
+    expect(
+      indexes.rows.find(
+        (row) =>
+          row.indexname === "open_finance_webhook_events_received_at_idx",
+      )?.indexdef,
+    ).toContain("(received_at)");
+  });
+
+  it("CA1: evento gravado sem as colunas novas fica com attempts = 1 e last_error = null", async () => {
+    await reset();
+    // Mesmo INSERT do código anterior à migração: sem attempts nem last_error.
+    await insertEvent(
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processed', ${TOKEN})`,
+    );
+    const result = await getDb().execute<{
+      attempts: number;
+      last_error: string | null;
+      status: string;
+    }>(
+      sql`SELECT attempts, last_error, status FROM open_finance_webhook_events WHERE event_id = ${EVENT}`,
+    );
+    expect(result.rows[0]).toEqual({
+      attempts: 1,
+      last_error: null,
+      status: "processed",
+    });
+    await reset();
+  });
+
+  it("CA1: aceita failed com motivo da lista; recusa motivo fora da lista, failed sem motivo, motivo fora de failed e attempts < 1", async () => {
+    await reset();
+    for (const code of [
+      "rate-limited",
+      "provider-error",
+      "item-not-found",
+      "item-rejected",
+      "sync-failed",
+    ]) {
+      await insertEvent(
+        sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, ${code})`,
+      );
+      await reset();
+    }
+    const rejected = [
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, 'processing-timeout')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, 'erro qualquer')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN})`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processed', ${TOKEN}, 'sync-failed')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, attempts) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processing', ${TOKEN}, 0)`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'released', ${TOKEN})`,
+    ];
+    for (const statement of rejected) {
+      await expect(insertEvent(statement)).rejects.toThrow();
+    }
+  });
+
+  it("CA1: a migração 0022 só troca o CHECK de status e acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0022_webhook_event_failures.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/DROP (TABLE|COLUMN|INDEX)/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(
+      /ADD COLUMN "attempts" integer DEFAULT 1 NOT NULL/,
+    );
+    expect(migration).toMatch(/ADD COLUMN "last_error" text/);
+    expect(migration).toMatch(/open_finance_webhook_events_received_at_idx/);
+    expect(migration).toMatch(/'processing', 'processed', 'failed'/);
+  });
+});
+
 // O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
 afterAll(async () => {
   await getPool().end();

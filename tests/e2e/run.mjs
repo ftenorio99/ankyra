@@ -81,6 +81,9 @@ try {
     PLUGGY_CLIENT_ID: process.env.PLUGGY_CLIENT_ID ?? "e2e-client-id",
     PLUGGY_CLIENT_SECRET:
       process.env.PLUGGY_CLIENT_SECRET ?? "e2e-client-secret",
+    // Endereço local que recusa conexão: o que chama a Pluggy no e2e (como o
+    // reprocessamento da SPEC-119) falha rápido e sem rede externa.
+    PLUGGY_API_BASE_URL: "http://127.0.0.1:9",
   };
   run("npm", ["run", "db:migrate", "-w", "@ankyra/web"], { cwd: root, env });
   run("npm", ["run", "build", "-w", "@ankyra/web"], { cwd: root, env });

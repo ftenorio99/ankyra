@@ -640,12 +640,30 @@ export const openFinanceWebhookEvents = pgTable(
       .notNull()
       .defaultNow(),
     processedAt: timestamp("processed_at", { withTimezone: true }),
+    // Quantas vezes o evento foi reivindicado para processamento (SPEC-119).
+    attempts: integer("attempts").notNull().default(1),
+    // Código curto da última falha (lista fechada); nunca a mensagem da exceção.
+    lastError: text("last_error"),
   },
   (table) => [
     check(
       "open_finance_webhook_events_status_values",
-      sql`${table.status} IN ('processing', 'processed')`,
+      sql`${table.status} IN ('processing', 'processed', 'failed')`,
     ),
+    check(
+      "open_finance_webhook_events_attempts_positive",
+      sql`${table.attempts} >= 1`,
+    ),
+    check(
+      "open_finance_webhook_events_last_error_values",
+      sql`${table.lastError} IN ('rate-limited', 'provider-error', 'item-not-found', 'item-rejected', 'sync-failed')`,
+    ),
+    // Todo evento `failed` tem motivo, e nenhum outro estado tem.
+    check(
+      "open_finance_webhook_events_failed_has_error",
+      sql`(${table.status} = 'failed') = (${table.lastError} IS NOT NULL)`,
+    ),
+    index("open_finance_webhook_events_received_at_idx").on(table.receivedAt),
   ],
 );
 
