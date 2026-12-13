@@ -4,6 +4,7 @@ import { getDb } from "../../db/client";
 import { accounts, cashFlowTotals, connections } from "../../db/schema";
 import {
   type CashFlowTotalValues,
+  competencesCoveredBy,
   confirmCashFlowUnchanged,
   coversExactly,
   listCashFlowAccounts,
@@ -196,7 +197,7 @@ describe("replaceCashFlowTotals (SPEC-117 CA8/CA12)", () => {
     expect((await state(connectionId))?.syncedAt).toEqual(T2);
   });
 
-  it("CA12: data igual depois da virada do mês grava a competência nova e apaga a que saiu", async () => {
+  it("CA12: data igual depois da virada do mês apaga a competência que saiu e não grava a que o snapshot não cobre", async () => {
     const connectionId = await seedConnection();
     const account = await seedAccount(connectionId, "a");
     await replace(
@@ -204,6 +205,7 @@ describe("replaceCashFlowTotals (SPEC-117 CA8/CA12)", () => {
       T1,
       totals(account, { "2026-11": [1, 1], "2026-12": [2, 2] }),
     );
+    // O snapshot é de 10/12: 2027-01 começa depois dele e não vira 0/0.
     expect(
       await replace(
         connectionId,
@@ -211,10 +213,32 @@ describe("replaceCashFlowTotals (SPEC-117 CA8/CA12)", () => {
         totals(account, { "2026-12": [5, 5], "2027-01": [0, 0] }),
         ["2026-12", "2027-01"],
       ),
-    ).toEqual({ status: "unchanged", count: 2 });
+    ).toEqual({ status: "unchanged", count: 1 });
     expect(await stored()).toEqual([
       { accountId: account, competence: "2026-12", inflow: 5, outflow: 5 },
-      { accountId: account, competence: "2027-01", inflow: 0, outflow: 0 },
+    ]);
+  });
+
+  it("CA12: a competência do snapshot é a da data civil em São Paulo", async () => {
+    const connectionId = await seedConnection();
+    const account = await seedAccount(connectionId, "a");
+    // 1º/1 às 01h UTC ainda é 31/12 em São Paulo; às 03h já é 1º/1.
+    await replace(
+      connectionId,
+      new Date("2027-01-01T01:00:00Z"),
+      totals(account, { "2026-12": [2, 2], "2027-01": [0, 0] }),
+      ["2026-12", "2027-01"],
+    );
+    expect((await stored()).map((row) => row.competence)).toEqual(["2026-12"]);
+    await replace(
+      connectionId,
+      new Date("2027-01-01T03:00:00Z"),
+      totals(account, { "2026-12": [2, 2], "2027-01": [0, 0] }),
+      ["2026-12", "2027-01"],
+    );
+    expect((await stored()).map((row) => row.competence)).toEqual([
+      "2026-12",
+      "2027-01",
     ]);
   });
 
@@ -334,6 +358,54 @@ describe("cobertura e confirmação (SPEC-117 CA12)", () => {
     expect(coversExactly([], [], WINDOW)).toBe(true);
   });
 
+  it("competencesCoveredBy deixa de fora as competências que começam depois do snapshot", () => {
+    expect(competencesCoveredBy(["2026-12", "2027-01"], T1)).toEqual([
+      "2026-12",
+    ]);
+    expect(competencesCoveredBy(WINDOW, T1)).toEqual([...WINDOW]);
+    expect(
+      competencesCoveredBy(
+        ["2026-12", "2027-01"],
+        new Date("2027-01-01T03:00:00Z"),
+      ),
+    ).toEqual(["2026-12", "2027-01"]);
+  });
+
+  it("confirmCashFlowUnchanged refaz a cobertura sob a trava e não marca ok sobre outra cobertura", async () => {
+    const connectionId = await seedConnection();
+    const a = await seedAccount(connectionId, "a");
+    await replace(connectionId, T1, totals(a, { "2026-12": [1, 0] }), [
+      "2026-12",
+    ]);
+    await recordResourceStatus(db, {
+      itemId: ITEM,
+      connectionId,
+      resource: "transactions",
+      status: "failed",
+      observedAt: null,
+    });
+    // A janela pede 2026-11 também: as linhas gravadas não a cobrem.
+    expect(
+      await confirmCashFlowUnchanged(db, {
+        itemId: ITEM,
+        connectionId,
+        observedAt: T1,
+        competences: WINDOW,
+      }),
+    ).toBe(false);
+    // Uma conta elegível nova, sem linha, também invalida a cobertura.
+    await seedAccount(connectionId, "b");
+    expect(
+      await confirmCashFlowUnchanged(db, {
+        itemId: ITEM,
+        connectionId,
+        observedAt: T1,
+        competences: ["2026-12"],
+      }),
+    ).toBe(false);
+    expect((await state(connectionId))?.status).toBe("failed");
+  });
+
   it("confirmCashFlowUnchanged só marca ok quando a data gravada é a mesma", async () => {
     const connectionId = await seedConnection();
     const a = await seedAccount(connectionId, "a");
@@ -350,6 +422,7 @@ describe("cobertura e confirmação (SPEC-117 CA12)", () => {
         itemId: ITEM,
         connectionId,
         observedAt: T2,
+        competences: ["2026-12"],
       }),
     ).toBe(false);
     expect((await state(connectionId))?.status).toBe("failed");
@@ -358,6 +431,7 @@ describe("cobertura e confirmação (SPEC-117 CA12)", () => {
         itemId: ITEM,
         connectionId,
         observedAt: T1,
+        competences: ["2026-12"],
       }),
     ).toBe(true);
     expect((await state(connectionId))?.status).toBe("ok");

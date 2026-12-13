@@ -451,8 +451,12 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
 
   // 8. Transações (SPEC-117): totais do fluxo de caixa do mês sobre o último
   // conjunto válido de contas de depósito, mesmo que a etapa das contas tenha
-  // falhado agora. Depois de um `429` não são tentadas: o lote já vai parar.
-  const transactions: ResourceOutcome = accountsRateLimited
+  // falhado agora. Depois de um `429` (nas contas ou nos empréstimos) não são
+  // tentadas: o lote já vai parar.
+  const rateLimited =
+    accountsRateLimited ||
+    (loans.status === "failed" && loans.rateLimited === true);
+  const transactions: ResourceOutcome = rateLimited
     ? { status: "skipped" }
     : await collectTransactions({
         db,

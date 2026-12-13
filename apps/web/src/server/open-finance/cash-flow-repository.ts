@@ -1,5 +1,6 @@
-import type { Competence } from "@ankyra/core";
+import { type Competence, competenceFromDate } from "@ankyra/core";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import type { Database } from "../../db/client";
 import { accounts, cashFlowTotals, connections } from "../../db/schema";
 import {
@@ -13,8 +14,22 @@ import {
  * conta de depósito e competência; nenhuma transação é gravada (ADR 0011). A
  * troca segue `transactions_synced_at`, sob a trava do item, mas a data igual
  * também regrava: a janela depende de `now`, e na virada do mês o mesmo
- * conjunto da Pluggy produz competências diferentes.
+ * conjunto da Pluggy produz competências diferentes. Uma competência que começa
+ * depois da data civil (São Paulo) do snapshot nunca é gravada: o conjunto não
+ * a cobre, e um 0/0 seria um fato falso para a RN-30.
  */
+
+/**
+ * Competências da janela que o snapshot `observedAt` cobre: as que começam até
+ * a data civil de `observedAt` em São Paulo. As posteriores ficam sem linha.
+ */
+export function competencesCoveredBy(
+  competences: readonly Competence[],
+  observedAt: Date,
+): Competence[] {
+  const observed = competenceFromDate(civilDateInSaoPaulo(observedAt));
+  return competences.filter((competence) => competence <= observed);
+}
 
 /** Conta que entra no fluxo: depósito em BRL (corrente, poupança ou sem subtipo). */
 export type CashFlowAccount = {
@@ -98,14 +113,34 @@ export function coversExactly(
 
 /**
  * Confirma, sob a trava, que os totais gravados já são do snapshot
- * `observedAt`, e só então marca `transactions_status = 'ok'`. Devolve `false`
- * quando a data gravada mudou entre a leitura e a trava.
+ * `observedAt` e cobrem exatamente as competências esperadas (as de
+ * `competences` cobertas pelo snapshot) para as contas elegíveis, e só então
+ * marca `transactions_status = 'ok'`. Devolve `false` quando a data gravada ou
+ * a cobertura mudou entre a leitura e a trava.
  */
 export async function confirmCashFlowUnchanged(
   db: Database,
-  input: { itemId: string; connectionId: string; observedAt: Date },
+  input: {
+    itemId: string;
+    connectionId: string;
+    observedAt: Date;
+    competences: readonly Competence[];
+  },
 ): Promise<boolean> {
   return withItemLock(db, input.itemId, async (tx) => {
+    const accountIds = (await listCashFlowAccounts(tx, input.connectionId)).map(
+      (account) => account.id,
+    );
+    const coverage = await readCashFlowCoverage(tx, input.connectionId);
+    if (
+      !coversExactly(
+        coverage.rows,
+        accountIds,
+        competencesCoveredBy(input.competences, input.observedAt),
+      )
+    ) {
+      return false;
+    }
     const updated = await tx
       .update(connections)
       .set({ transactionsStatus: "ok", updatedAt: new Date() })
@@ -125,7 +160,7 @@ export async function confirmCashFlowUnchanged(
  * - data anterior à gravada: `stale`, nada muda;
  * - igual ou posterior (ou nada gravado): os totais da conexão são trocados
  *   pelos novos (nunca somados); somem as competências fora de `competences`
- *   e as contas que não são mais elegíveis; `transactions_status = 'ok'` e
+ *   e as que começam depois da data civil de `observedAt`, e as contas que não são mais elegíveis; `transactions_status = 'ok'` e
  *   `transactions_synced_at = observedAt`.
  *   O resultado é `unchanged` quando a data é igual e `ok` quando é posterior.
  * Totais de contas que sumiram entre a leitura e a trava são descartados.
@@ -174,7 +209,9 @@ export function replaceCashFlowTotals(
           .where(eligibleAccountsOf(input.connectionId))
       ).map((row) => row.id),
     );
-    const window = new Set(input.competences);
+    const window = new Set(
+      competencesCoveredBy(input.competences, input.observedAt),
+    );
     const totals = input.totals.filter(
       (t) => eligibleSet.has(t.accountId) && window.has(t.competence),
     );

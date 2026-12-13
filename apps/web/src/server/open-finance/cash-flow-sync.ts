@@ -3,6 +3,7 @@ import type { Database } from "../../db/client";
 import type { PluggyClient, PluggyResource } from "./client";
 import {
   type CashFlowTotalValues,
+  competencesCoveredBy,
   confirmCashFlowUnchanged,
   coversExactly,
   listCashFlowAccounts,
@@ -90,6 +91,9 @@ export async function collectTransactions(
   try {
     const window = transactionWindow(input.now);
     const competences = [window.previous, window.current];
+    // Só as competências que o snapshot cobre: na virada do mês com a mesma
+    // data da origem, a competência nova fica sem linha (não vira 0/0).
+    const covered = competencesCoveredBy(competences, observedAt);
     const accounts = await listCashFlowAccounts(db, connectionId);
 
     // Economia de chamadas: mesmo snapshot e competências já gravadas.
@@ -103,9 +107,14 @@ export async function collectTransactions(
       coversExactly(
         coverage.rows,
         accounts.map((account) => account.id),
-        competences,
+        covered,
       ) &&
-      (await confirmCashFlowUnchanged(db, { itemId, connectionId, observedAt }))
+      (await confirmCashFlowUnchanged(db, {
+        itemId,
+        connectionId,
+        observedAt,
+        competences,
+      }))
     ) {
       return { status: "unchanged", count: coverage.rows.length };
     }
@@ -141,8 +150,8 @@ export async function collectTransactions(
         if (value === null) return fail({ status: "failed" });
         transactions.push(value);
       }
-      const byCompetence = cashFlowByCompetence(transactions, competences);
-      for (const competence of competences) {
+      const byCompetence = cashFlowByCompetence(transactions, covered);
+      for (const competence of covered) {
         const value = byCompetence[competence]!;
         totals.push({
           accountId: account.id,

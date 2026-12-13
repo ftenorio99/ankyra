@@ -24,6 +24,7 @@ import {
   type PluggyClient,
   type PluggyResource,
 } from "./client";
+import { loadFinances } from "../finances/service";
 import type { PluggyConfig } from "./config";
 import {
   ConnectionConflictError,
@@ -2300,6 +2301,11 @@ describe("syncConnection: transações (SPEC-117)", () => {
       total: 3,
       totalPages: 1,
     })),
+    listLoans: PluggyClient["listLoans"] = async () => ({
+      results: [],
+      total: 0,
+      totalPages: 1,
+    }),
   ): PluggyClient {
     return makeClient({
       getItem: async () => itemResource({ lastUpdatedAt: T1, ...item }),
@@ -2309,7 +2315,7 @@ describe("syncConnection: transações (SPEC-117)", () => {
         totalPages: 1,
       }),
       listAccounts,
-      listLoans: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listLoans,
       listTransactions:
         listTransactions as unknown as PluggyClient["listTransactions"],
     });
@@ -2639,24 +2645,34 @@ describe("syncConnection: transações (SPEC-117)", () => {
     await expectPreserved();
   });
 
-  it("CA12: data igual depois da virada do mês regrava as competências novas e apaga a que saiu", async () => {
+  it("CA12: data igual depois da virada do mês apaga a competência que saiu e não inventa zeros na nova", async () => {
     await seedValidSet();
     const listTransactions = transactionsFake(BASE);
-    const result = await run(
-      txClient({}, listTransactions),
-      new Date("2027-01-02T12:00:00Z"),
-    );
-    expect(result.transactions).toEqual({ status: "unchanged", count: 4 });
+    const now = new Date("2027-01-02T12:00:00Z");
+    const result = await run(txClient({}, listTransactions), now);
+    expect(result.transactions).toEqual({ status: "unchanged", count: 2 });
     expect(listTransactions).toHaveBeenCalledTimes(2);
     expect(listTransactions.mock.calls[0]![1]).toMatchObject({
       dateFrom: "2026-11-30",
       dateTo: "2027-02-01",
     });
+    // O conjunto é de 10/12: 2027-01 não é gravada (0/0 seria fato falso).
     const rows = await storedTotals();
-    expect([...new Set(rows.map((r) => r.competence))]).toEqual([
-      "2026-12",
-      "2027-01",
-    ]);
+    expect([...new Set(rows.map((r) => r.competence))]).toEqual(["2026-12"]);
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now,
+    });
+    expect(mes.current).toBeNull();
+    expect(mes.previous).toMatchObject({ competence: "2026-12" });
+
+    // Nova rodada com a mesma data: a cobertura esperada já está gravada.
+    const again = transactionsFake(BASE);
+    expect((await run(txClient({}, again), now)).transactions).toEqual({
+      status: "unchanged",
+      count: 2,
+    });
+    expect(again).not.toHaveBeenCalled();
   });
 
   it("CA13: item pendente ou em erro não chama /v2/transactions nem muda o estado", async () => {
@@ -2684,6 +2700,21 @@ describe("syncConnection: transações (SPEC-117)", () => {
     expect(result.transactions).toEqual({ status: "skipped" });
     expect(listTransactions).not.toHaveBeenCalled();
     expect((await txState())?.status).toBeNull();
+  });
+
+  it("CA13: 429 em /loans também deixa as transações skipped", async () => {
+    await seedValidSet();
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient({ lastUpdatedAt: T2 }, listTransactions, undefined, async () => {
+        throw new PluggyApiError("list loans", 429);
+      }),
+    );
+    expect(result.loans).toEqual({ status: "failed", rateLimited: true });
+    expect(result.transactions).toEqual({ status: "skipped" });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect((await txState())?.status).toBe("ok");
+    await expectPreserved();
   });
 
   it("CA14: 429 em /v2/transactions para as contas restantes e marca rateLimited", async () => {
