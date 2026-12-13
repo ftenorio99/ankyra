@@ -58,6 +58,15 @@ O Open Finance (Pluggy, ADR 0010 e 0011) é lido só para leitura. Além dos inv
 - **Produtos:** o Connect Token pede `products = REQUESTED_PRODUCTS` (`INVESTMENTS`, `ACCOUNTS`, `CREDIT_CARDS`, `TRANSACTIONS`, `LOANS`) na conexão e na reconexão, para o usuário autorizar o épico 9 de uma vez. Itens criados sem `products` coletam o que a assinatura do time habilita.
 - **"Precisa autorizar":** `item.products` presente e sem `ACCOUNTS`, ou `403` em `/accounts`, dá `accounts_status = 'not_authorized'`; a Carteira mostra "precisa autorizar contas" e o botão "Reautorizar" (fluxo de reconexão: token com `itemId` e widget com `updateItem`). Item pendente ou em erro não tenta a coleta. Outras falhas dão `failed`; `429` interrompe o lote do job.
 
+## Pluggy: cartões de crédito (SPEC-115)
+
+Consulta em `docs.pluggy.ai/docs/accounts` em 13/12/2026.
+
+- **Produto separado:** os cartões (`type = CREDIT`) vêm do mesmo `GET /accounts` das contas de depósito, mas são o produto `CREDIT_CARDS`, separado de `ACCOUNTS`, com chave própria `statusDetail.creditCards`. A coleta faz **uma só busca** e decide cada produto à parte (`collectResources` em `resource-sync.ts`): produto fora de `item.products` dá `not_authorized` para ele (as linhas dele na resposta são ignoradas e o conjunto gravado não muda); produto não coletado (`PARTIAL_SUCCESS` com `isUpdated = false`) ou sem data dá `failed`; os dois produtos fora não chamam `/accounts`. Um `403` dá `not_authorized`, e outro erro, página incompleta ou conta rejeitada dá `failed`, para os dois produtos que iam ser gravados. Estado em `credit_cards_status`/`credit_cards_synced_at`.
+- **Data:** `statusDetail.creditCards.lastUpdatedAt` e, na falta dele, `item.lastUpdatedAt`.
+- **Sinal do `balance`:** é o saldo da fatura aberta ainda não paga. Positivo é o valor devido; negativo quando a fatura anterior foi paga a mais. Nos conectores de Open Finance, é o "limite usado". A fatura aberta é `max(0, balance)` (RN-28): um crédito nunca vira dívida.
+- **`creditData.balanceDueDate`:** vencimento da fatura (`AAAA-MM-DD`), normalmente só devolvido com fatura aberta; ausente fica "sem data". `minimumPayment` e `availableCreditLimit` não são gravados. Relação documentada: `creditLimit = availableCreditLimit + balance + dívida da fatura anterior`.
+
 ## Criticidade
 
 | Fonte | Se falhar |

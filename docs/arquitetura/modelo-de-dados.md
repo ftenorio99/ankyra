@@ -186,6 +186,8 @@ Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). S
 
 A SPEC-113 cria `accounts_status` e `accounts_synced_at`. Uma falha num recurso grava só o status e mantém o último conjunto válido; os investimentos não são afetados.
 
+A SPEC-115 (migração `0019`) cria `credit_cards_status` e `credit_cards_synced_at`, o estado dos cartões (produto `CREDIT_CARDS` da Pluggy). A troca do conjunto em `accounts` passa a ser **por `kind`**: as contas de depósito (`kind = 'deposit'`) seguem `accounts_status`/`accounts_synced_at`, e os cartões (`kind = 'credit_card'`), `credit_cards_status`/`credit_cards_synced_at`. Cada troca apaga e regrava só as linhas do seu `kind`, com monotonicidade pela coluna `*_synced_at` daquele `kind`, sob a mesma trava por `itemId`. O `observed_at` de cada linha é a data da origem do seu produto.
+
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.
