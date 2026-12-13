@@ -160,6 +160,8 @@ export type CreditCardRow = CreditCard & {
   id: string;
   name: string;
   observedAt: Date;
+  /** `credit_cards_status` da conexão do cartão (SPEC-118, frescor). */
+  resourceStatus: string | null;
 };
 
 /**
@@ -189,6 +191,7 @@ export async function listCreditCards(
       billDueDate: accounts.billDueDate,
       billClosingDate: accounts.billClosingDate,
       observedAt: accounts.observedAt,
+      resourceStatus: connections.creditCardsStatus,
     })
     .from(accounts)
     .innerJoin(connections, eq(accounts.connectionId, connections.id))

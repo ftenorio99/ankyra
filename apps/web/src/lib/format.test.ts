@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatCivilDayMonth,
   formatBRL,
   formatBRLShort,
   formatCivilDate,
@@ -158,5 +159,14 @@ describe("formatDayMonth (SPEC-113 CA14)", () => {
 
   it("instante inválido lança RangeError", () => {
     expect(() => formatDayMonth("x", NOW)).toThrow(RangeError);
+  });
+});
+
+describe("formatCivilDayMonth (SPEC-118)", () => {
+  it("data civil vira DD/MM, com o ano quando difere do de hoje", () => {
+    expect(formatCivilDayMonth("2026-12-05")).toBe("05/12");
+    expect(formatCivilDayMonth("2026-12-05", "2026-12-13")).toBe("05/12");
+    expect(formatCivilDayMonth("2027-01-05", "2026-12-13")).toBe("05/01/2027");
+    expect(() => formatCivilDayMonth("2026-13-01")).toThrow(RangeError);
   });
 });

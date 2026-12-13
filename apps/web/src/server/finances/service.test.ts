@@ -113,6 +113,7 @@ const NO_OBLIGATIONS = {
   considered: false,
   dueTotalCents: null,
   incomplete: false,
+  outdated: false,
   items: [],
 };
 
@@ -202,6 +203,23 @@ describe("loadFinances (SPEC-113)", () => {
       },
       mes: { current: null, previous: null },
       obrigacoes: NO_OBLIGATIONS,
+      estado: {
+        state: "incomplete",
+        alerts: [
+          {
+            code: "liquidity_unknown",
+            severity: "medium",
+            message:
+              "Liquidez não calculada: nenhuma conta de depósito sincronizada.",
+          },
+        ],
+        resources: {
+          accounts: "no_connection",
+          creditCards: "no_connection",
+          loans: "no_connection",
+          transactions: "no_connection",
+        },
+      },
     });
   });
 });
@@ -288,6 +306,7 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
       considered: true,
       dueTotalCents: 60_000,
       incomplete: true,
+      outdated: false,
       items: [
         {
           source: "credit_card",
@@ -295,6 +314,8 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
           amountCents: null,
           dueDate: "2026-12-10",
           state: "overdue",
+          observedAt: expect.any(String),
+          outdated: false,
         },
         {
           source: "credit_card",
@@ -302,6 +323,8 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
           amountCents: 40_000,
           dueDate: "2026-12-11",
           state: "overdue",
+          observedAt: expect.any(String),
+          outdated: false,
         },
         {
           source: "credit_card",
@@ -309,6 +332,8 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
           amountCents: 20_000,
           dueDate: "2026-12-20",
           state: "upcoming",
+          observedAt: expect.any(String),
+          outdated: false,
         },
       ],
     });
@@ -374,6 +399,7 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
       considered: true,
       dueTotalCents: 0,
       incomplete: false,
+      outdated: false,
       items: [],
     });
   });
@@ -614,6 +640,8 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
         amountCents: 80_000,
         dueDate: "2026-12-10",
         state: "overdue",
+        observedAt: expect.any(String),
+        outdated: false,
       },
       {
         source: "credit_card",
@@ -621,6 +649,8 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
         amountCents: 100_000,
         dueDate: "2026-12-20",
         state: "upcoming",
+        observedAt: expect.any(String),
+        outdated: false,
       },
       {
         source: "loan",
@@ -628,6 +658,8 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
         amountCents: 70_000,
         dueDate: "2027-02-20",
         state: "future",
+        observedAt: expect.any(String),
+        outdated: false,
       },
       {
         source: "loan",
@@ -635,6 +667,8 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
         amountCents: 60_000,
         dueDate: null,
         state: "no_date",
+        observedAt: expect.any(String),
+        outdated: false,
       },
     ]);
     const suggestion = await loadContributionSuggestion(db, USER, {
@@ -857,5 +891,169 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
     });
     expect(mes.current).toMatchObject({ competence: "2026-12" });
     expect(mes.previous).toMatchObject({ competence: "2026-11" });
+  });
+});
+
+describe("estado da saúde financeira em loadFinances (SPEC-118)", () => {
+  const at = new Date(NOW.getTime() - DAY);
+
+  async function setStatuses(
+    itemId: string,
+    values: Partial<{
+      accountsStatus: string | null;
+      creditCardsStatus: string | null;
+      loansStatus: string | null;
+      transactionsStatus: string | null;
+    }>,
+  ) {
+    await db
+      .update(connections)
+      .set(values)
+      .where(eq(connections.itemId, itemId));
+  }
+
+  it("CA9: RN-30 o bloco estado traz os alertas ordenados com a frase e os recursos", async () => {
+    await seed("item-1", "sandbox", at, [
+      deposit("a", 100_000, at),
+      card("c1", "Cartão", 450_000, "2026-12-18", at, 500_000),
+    ]);
+    await setStatuses("item-1", {
+      loansStatus: "ok",
+      transactionsStatus: "ok",
+    });
+    const { estado, obrigacoes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(obrigacoes.dueTotalCents).toBe(450_000);
+    expect(estado).toEqual({
+      state: "attention",
+      alerts: [
+        {
+          code: "cash_below_obligations",
+          severity: "high",
+          message:
+            "O caixa disponível não cobre as obrigações vencidas e próximas: faltam R$ 3.500,00.",
+        },
+        {
+          code: "high_card_usage",
+          severity: "medium",
+          message: "1 cartão usa 80% ou mais do limite.",
+        },
+        {
+          code: "card_bill_due",
+          severity: "info",
+          message: "Fatura de cartão a vencer em 18/12.",
+        },
+      ],
+      resources: {
+        accounts: "ok",
+        creditCards: "ok",
+        loans: "ok",
+        transactions: "ok",
+      },
+    });
+  });
+
+  it("CA10: recursos agregam por precedência e só no ambiente configurado", async () => {
+    await seed("item-1", "sandbox", at, [deposit("a", 100_000, at)]);
+    await seed("item-2", "sandbox", at, [deposit("b", 100_000, at)]);
+    await seed("item-3", "production", at, [deposit("c", 100_000, at)]);
+    await setStatuses("item-1", {
+      creditCardsStatus: "failed",
+      loansStatus: "ok",
+      transactionsStatus: null,
+    });
+    await setStatuses("item-2", {
+      creditCardsStatus: "not_authorized",
+      loansStatus: "failed",
+      transactionsStatus: null,
+    });
+    await setStatuses("item-3", {
+      accountsStatus: "not_authorized",
+      transactionsStatus: "ok",
+    });
+    const sandbox = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(sandbox.estado.resources).toEqual({
+      accounts: "ok",
+      creditCards: "not_authorized",
+      loans: "failed",
+      transactions: "pending",
+    });
+    const production = await loadFinances(db, USER, {
+      environment: "production",
+      now: NOW,
+    });
+    expect(production.estado.resources).toMatchObject({
+      accounts: "not_authorized",
+      transactions: "ok",
+    });
+  });
+
+  it("RN-28: fatura de cartão sincronizado há mais de 7 dias fica fora do total e deixa as obrigações incompletas", async () => {
+    const old = new Date(NOW.getTime() - 10 * DAY);
+    await seed("item-1", "sandbox", at, [deposit("a", 1_000_000, at)]);
+    await seed("item-2", "sandbox", old, [
+      card("c1", "Cartão antigo", 30_000, "2026-12-20", old),
+    ]);
+    const finances = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(finances.obrigacoes).toEqual({
+      considered: true,
+      dueTotalCents: 0,
+      incomplete: true,
+      outdated: true,
+      items: [
+        {
+          source: "credit_card",
+          name: "Cartão antigo",
+          amountCents: 30_000,
+          dueDate: "2026-12-20",
+          state: "upcoming",
+          observedAt: old.toISOString(),
+          outdated: true,
+        },
+      ],
+    });
+    expect(finances.estado.alerts.map((alert) => alert.message)).toEqual([
+      "Liquidez não calculada: alguma obrigação vencida ou próxima vem de dados antigos ou não atualizados.",
+      "Fatura de cartão a vencer em 20/12.",
+    ]);
+    const suggestion = await loadContributionSuggestion(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(suggestion).toMatchObject({
+      dueObligationsCents: 0,
+      obligationsIncomplete: true,
+    });
+  });
+
+  it("RN-28: parcela de conexão com empréstimos em falha fica fora do total e deixa as obrigações incompletas", async () => {
+    await seed("item-0", "sandbox", at, [deposit("a", 1_000_000, at)]);
+    await seedLoans("item-1", "sandbox", [
+      loanValue("l1", "Crédito pessoal", { nextDueDate: "2026-12-20" }),
+    ]);
+    await setStatuses("item-1", { loansStatus: "failed" });
+    const { obrigacoes, emprestimos } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(emprestimos.items).toHaveLength(1);
+    expect(obrigacoes).toMatchObject({
+      dueTotalCents: 0,
+      incomplete: true,
+      outdated: true,
+    });
+    expect(obrigacoes.items[0]).toMatchObject({
+      name: "Crédito pessoal",
+      amountCents: 50_000,
+      outdated: true,
+    });
   });
 });

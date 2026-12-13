@@ -173,7 +173,19 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
         considered: true,
         dueTotalCents: 0,
         incomplete: false,
+        outdated: false,
         items: [],
+      },
+      // SPEC-118 CA9: o estado de RN-30 e os recursos agregados.
+      estado: {
+        state: "stable",
+        alerts: [],
+        resources: {
+          accounts: "ok",
+          creditCards: "ok",
+          loans: "ok",
+          transactions: "failed",
+        },
       },
     });
   });
@@ -270,6 +282,7 @@ describe("sigilo (SPEC-113 CA16)", () => {
       "emprestimos",
       "mes",
       "obrigacoes",
+      "estado",
     ]);
     expect(Object.keys(body.caixa).sort()).toEqual([
       "accounts",
@@ -605,6 +618,8 @@ describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
         amountCents: 73_159,
         dueDate: "2026-12-27",
         state: "upcoming",
+        observedAt: expect.any(String),
+        outdated: false,
       },
     ]);
     expect(text).not.toContain("loan-pluggy-id");
@@ -822,5 +837,72 @@ describe("fluxo de caixa do mês em GET /api/financas (SPEC-117 CA15/CA16)", () 
       expect(text).not.toContain(secret);
     }
     expect(text).not.toMatch(/\b987654\b|9876\.54/);
+  });
+});
+
+describe("sigilo do estado (SPEC-118 CA19)", () => {
+  it("CA19: nenhum log nem erro contém valor, nome de cartão ou texto de alerta", async () => {
+    const lines: string[] = [];
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(" "));
+      });
+    }
+    const cardName = "Cartão Marcado 5555";
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM,
+      config: CONFIG,
+      db,
+      client: client(async () => ({
+        results: [
+          {
+            id: "acc-1",
+            type: "BANK",
+            subtype: "CHECKING_ACCOUNT",
+            name: "Conta",
+            balance: 100,
+            currencyCode: "BRL",
+          },
+          {
+            id: "acc-2",
+            type: "CREDIT",
+            subtype: "CREDIT_CARD",
+            name: cardName,
+            balance: 9000,
+            currencyCode: "BRL",
+            creditData: { creditLimit: 10000 },
+          },
+        ],
+        total: 2,
+        totalPages: 1,
+      })),
+    });
+
+    const log = vi.fn();
+    const ok = await handleGetFinances(deps({ log }));
+    const body = (await ok.json()) as {
+      estado: { alerts: { message: string }[] };
+    };
+    const messages = body.estado.alerts.map((alert) => alert.message);
+    expect(messages).toContain("1 cartão usa 80% ou mais do limite.");
+
+    const failing = await handleGetFinances(
+      deps({
+        log,
+        getUserId: async () => {
+          throw new Error(`${messages.join(" ")} ${cardName} 900000`);
+        },
+      }),
+    );
+    expect(failing.status).toBe(503);
+    const exposed = [
+      lines.join("\n"),
+      JSON.stringify(log.mock.calls),
+      await failing.text(),
+    ].join("\n");
+    for (const secret of [...messages, cardName, "900000", "9.000,00"]) {
+      expect(exposed).not.toContain(secret);
+    }
   });
 });

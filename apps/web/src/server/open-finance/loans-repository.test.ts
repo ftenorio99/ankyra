@@ -209,6 +209,7 @@ describe("listLoansForUser (SPEC-116)", () => {
         nextDueDate: "2027-01-05",
         maturityDate: "2028-01-15",
         observedAt: T1,
+        resourceStatus: "ok",
       },
     ]);
     expect(read.connections).toEqual([

@@ -6,6 +6,8 @@ import {
   creditCardObligation,
   dueObligationsIncomplete,
   dueObligationsTotal,
+  financialHealth,
+  isStaleObservation,
   loanMissingFields,
   loanObligation,
   monthCashFlow,
@@ -19,6 +21,7 @@ import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import type {
   CardDto,
   FinancesDto,
+  HealthDto,
   LoanItemDto,
   LoansDto,
   MonthBlockDto,
@@ -39,9 +42,31 @@ import {
   type LoanRow,
   listLoansForUser,
 } from "../open-finance/loans-repository";
+import { alertMessage } from "./health-text";
+import {
+  aggregateResourceStates,
+  listResourceStatuses,
+} from "./resource-states";
 
-/** Obrigação com o nome que a tela mostra. */
-export type NamedObligation = Obligation & { name: string };
+/** Obrigação com o nome e a data da origem que a tela mostra. */
+export type NamedObligation = Obligation & { name: string; observedAt: Date };
+
+/**
+ * Frescor de uma obrigação (SPEC-118): o recurso de origem está desatualizado
+ * quando a última coleta da conexão não foi autorizada ou falhou, ou quando a
+ * data da origem passou de 7 dias (o limite de RN-26).
+ */
+export function isOutdatedResource(
+  resourceStatus: string | null,
+  observedAt: Date,
+  now: Date,
+): boolean {
+  return (
+    resourceStatus === "not_authorized" ||
+    resourceStatus === "failed" ||
+    isStaleObservation(observedAt, now)
+  );
+}
 
 /** Uma fonte de obrigações (cartões ou empréstimos). */
 export type ObligationSourceInput = {
@@ -68,6 +93,8 @@ export function collectObligations(
       amountCents: obligation.amountCents,
       dueDate: obligation.dueDate,
       state: classifyObligation(obligation, today),
+      observedAt: obligation.observedAt.toISOString(),
+      outdated: obligation.outdated === true,
     }))
     .filter((item) => item.state !== "settled")
     .sort((a, b) => {
@@ -82,6 +109,11 @@ export function collectObligations(
     considered,
     dueTotalCents: considered ? dueObligationsTotal(all, today) : null,
     incomplete: dueObligationsIncomplete(all, today),
+    outdated: items.some(
+      (item) =>
+        item.outdated &&
+        (item.state === "overdue" || item.state === "upcoming"),
+    ),
     items,
   };
 }
@@ -217,7 +249,16 @@ export async function loadFinances(
   for (const row of loanData.loans) {
     const obligation = loanObligation(row);
     if (obligation) {
-      loanObligations.push({ ...obligation, name: row.productName });
+      loanObligations.push({
+        ...obligation,
+        name: row.productName,
+        observedAt: row.observedAt,
+        outdated: isOutdatedResource(
+          row.resourceStatus,
+          row.observedAt,
+          options.now,
+        ),
+      });
     }
   }
 
@@ -239,30 +280,96 @@ export async function loadFinances(
       observedAt: card.observedAt.toISOString(),
     });
     const obligation = creditCardObligation(card, today);
-    if (obligation) cardObligations.push({ ...obligation, name: card.name });
+    if (obligation) {
+      cardObligations.push({
+        ...obligation,
+        name: card.name,
+        observedAt: card.observedAt,
+        outdated: isOutdatedResource(
+          card.resourceStatus,
+          card.observedAt,
+          options.now,
+        ),
+      });
+    }
   }
 
-  return {
-    caixa: {
-      totalCents: cash.totalCents,
-      syncedAt: cash.oldestObservedAt?.toISOString() ?? null,
-      stale: cash.stale,
-      accounts: cash.accounts,
+  const caixa = {
+    totalCents: cash.totalCents,
+    syncedAt: cash.oldestObservedAt?.toISOString() ?? null,
+    stale: cash.stale,
+    accounts: cash.accounts,
+  };
+  const emprestimos = buildLoans(loanData.loans, loanData.connections);
+  const obrigacoes = collectObligations(
+    [
+      { known: cardsKnown, obligations: cardObligations },
+      {
+        // Os empréstimos são uma fonte conhecida quando alguma conexão do
+        // ambiente já teve um conjunto válido, mesmo vazio.
+        known: loanData.connections.some((c) => c.loansSyncedAt !== null),
+        obligations: loanObligations,
+      },
+    ],
+    today,
+  );
+  const statuses = await listResourceStatuses(db, userId, options.environment);
+  const estado = buildHealth(
+    {
+      caixa,
+      cartoes: { items: cardItems },
+      emprestimos,
+      mes: month,
+      obrigacoes,
     },
+    aggregateResourceStates(statuses),
+  );
+
+  return {
+    caixa,
     cartoes: { items: cardItems },
-    emprestimos: buildLoans(loanData.loans, loanData.connections),
+    emprestimos,
     mes: month,
-    obrigacoes: collectObligations(
-      [
-        { known: cardsKnown, obligations: cardObligations },
-        {
-          // Os empréstimos são uma fonte conhecida quando alguma conexão do
-          // ambiente já teve um conjunto válido, mesmo vazio.
-          known: loanData.connections.some((c) => c.loansSyncedAt !== null),
-          obligations: loanObligations,
-        },
-      ],
-      today,
-    ),
+    obrigacoes,
+    estado,
+  };
+}
+
+/**
+ * Bloco `estado` (RN-30, SPEC-118): o núcleo compara os outros blocos e a
+ * frase de cada alerta sai de `health-text.ts`.
+ */
+export function buildHealth(
+  finances: Omit<FinancesDto, "estado">,
+  resources: HealthDto["resources"],
+): HealthDto {
+  const current = finances.mes.current;
+  const health = financialHealth({
+    cash: {
+      accounts: finances.caixa.accounts,
+      totalCents: finances.caixa.totalCents,
+    },
+    obligations: finances.obrigacoes,
+    cards: finances.cartoes.items,
+    loans: finances.emprestimos,
+    month:
+      current === null
+        ? null
+        : {
+            competence: current.competence,
+            inflowCents: current.inflowCents,
+            outflowCents: current.outflowCents,
+            resultCents: current.resultCents,
+            categoriesUnavailable: current.categoriesUnavailable,
+          },
+  });
+  return {
+    state: health.state,
+    alerts: health.alerts.map((alert) => ({
+      code: alert.code,
+      severity: alert.severity,
+      message: alertMessage(alert),
+    })),
+    resources,
   };
 }

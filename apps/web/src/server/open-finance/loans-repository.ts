@@ -102,6 +102,8 @@ export type LoanRow = {
   nextDueDate: string | null;
   maturityDate: string | null;
   observedAt: Date;
+  /** `loans_status` da conexão do empréstimo (SPEC-118, frescor). */
+  resourceStatus: string | null;
 };
 
 /** Estado dos empréstimos de uma conexão do ambiente. */
@@ -133,6 +135,7 @@ export async function listLoansForUser(
       nextDueDate: loans.nextDueDate,
       maturityDate: loans.maturityDate,
       observedAt: loans.observedAt,
+      resourceStatus: connections.loansStatus,
     })
     .from(loans)
     .innerJoin(connections, eq(loans.connectionId, connections.id))

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { getDb } from "../../db/client";
 import { connections } from "../../db/schema";
-import type { FinancesDto } from "../contracts/finances";
+import type { HealthDto, FinancesDto } from "../contracts/finances";
 import type { AccountValues } from "../open-finance/accounts";
 import { replaceAccounts } from "../open-finance/accounts-repository";
 import { createPreferencesRepository } from "../preferences/repository";
@@ -11,6 +11,16 @@ import {
   loadContributionSuggestion,
 } from "./contribution-suggestion";
 
+const NO_HEALTH: HealthDto = {
+  state: "incomplete",
+  alerts: [],
+  resources: {
+    accounts: "no_connection",
+    creditCards: "no_connection",
+    loans: "no_connection",
+    transactions: "no_connection",
+  },
+};
 const db = getDb();
 const USER = "contribution-suggestion-user";
 const NOW = new Date("2026-12-13T12:00:00Z");
@@ -265,10 +275,12 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
       mes: { current: null, previous: null },
+      estado: NO_HEALTH,
       obrigacoes: {
         considered: false,
         dueTotalCents: null,
         incomplete: false,
+        outdated: false,
         items: [],
       },
     };
@@ -284,10 +296,12 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
       mes: { current: null, previous: null },
+      estado: NO_HEALTH,
       obrigacoes: {
         considered: true,
         dueTotalCents: 12_345,
         incomplete: false,
+        outdated: false,
         items: [],
       },
     };
@@ -303,10 +317,12 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
       cartoes: { items: [] },
       emprestimos: NO_LOANS,
       mes: { current: null, previous: null },
+      estado: NO_HEALTH,
       obrigacoes: {
         considered: true,
         dueTotalCents: 12_345,
         incomplete: true,
+        outdated: false,
         items: [],
       },
     };

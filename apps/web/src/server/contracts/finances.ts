@@ -1,4 +1,10 @@
-import type { ObligationSource, ObligationState } from "@ankyra/core";
+import type {
+  AlertSeverity,
+  FinancialHealthState,
+  HealthAlertCode,
+  ObligationSource,
+  ObligationState,
+} from "@ankyra/core";
 
 /**
  * Contrato de `GET /api/financas` (épico 9). Cada spec do épico acrescenta o
@@ -106,16 +112,31 @@ export type ObligationItemDto = {
   amountCents: number | null;
   dueDate: string | null;
   state: ObligationState;
+  /** Data da origem do cartão ou do empréstimo (ISO). */
+  observedAt: string;
+  /**
+   * Recurso antigo (mais de 7 dias) ou com a última coleta não autorizada ou
+   * com falha (SPEC-118). Vencida ou próxima, fica fora do total.
+   */
+  outdated: boolean;
 };
 
 /** Obrigações de todas as fontes (RN-28). */
 export type ObligationsDto = {
   /** `true` quando alguma fonte de obrigações é conhecida. */
   considered: boolean;
-  /** Vencidas + próximas com valor; `null` quando não `considered`. */
+  /**
+   * Vencidas + próximas com valor e de recurso atualizado; `null` quando não
+   * `considered`.
+   */
   dueTotalCents: number | null;
-  /** Alguma vencida ou próxima está sem valor (RN-30). */
+  /**
+   * Alguma vencida ou próxima está sem valor ou vem de recurso desatualizado
+   * (RN-30).
+   */
   incomplete: boolean;
+  /** Alguma vencida ou próxima vem de recurso desatualizado (SPEC-118). */
+  outdated: boolean;
   /** Por vencimento crescente (sem data no fim) e nome; nunca as quitadas. */
   items: ObligationItemDto[];
 };
@@ -150,12 +171,41 @@ export type MonthBlockDto = {
   previous: MonthCashFlowDto | null;
 };
 
+/**
+ * Estado agregado de um recurso entre as conexões do ambiente (SPEC-118):
+ * alguma `not_authorized` > alguma `failed` > alguma `ok` > todas nulas
+ * (`pending`); `no_connection` sem conexão.
+ */
+export type ResourceState =
+  "ok" | "not_authorized" | "failed" | "pending" | "no_connection";
+
+/** Um alerta de RN-30, com a frase pronta. */
+export type HealthAlertDto = {
+  code: HealthAlertCode;
+  severity: AlertSeverity;
+  message: string;
+};
+
+/** Estado da saúde financeira (RN-30, SPEC-118). */
+export type HealthDto = {
+  state: FinancialHealthState;
+  /** Do mais grave ao informativo. */
+  alerts: HealthAlertDto[];
+  resources: {
+    accounts: ResourceState;
+    creditCards: ResourceState;
+    loans: ResourceState;
+    transactions: ResourceState;
+  };
+};
+
 export type FinancesDto = {
   caixa: CashDto;
   cartoes: CardsDto;
   emprestimos: LoansDto;
   mes: MonthBlockDto;
   obrigacoes: ObligationsDto;
+  estado: HealthDto;
 };
 
 export type FinancesErrorCode = "nao-autenticado" | "banco-indisponivel";

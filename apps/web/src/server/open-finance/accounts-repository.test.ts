@@ -544,6 +544,7 @@ describe("replaceAccounts por tipo de conta (SPEC-115 CA8)", () => {
         creditLimitCents: null,
         bill: null,
         observedAt: T1,
+        resourceStatus: "ok",
       },
       {
         id: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -558,6 +559,7 @@ describe("replaceAccounts por tipo de conta (SPEC-115 CA8)", () => {
           closingDate: "2026-12-10",
         },
         observedAt: T1,
+        resourceStatus: "ok",
       },
     ]);
     expect(
