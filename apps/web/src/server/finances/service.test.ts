@@ -267,21 +267,40 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
       card("c1", "Próximo", 20_000, "2026-12-20", at),
       card("c2", "Vencido", 30_000, "2026-12-10", at),
       card("c3", "Zerado", 0, "2026-12-01", at),
+      card(
+        "c4",
+        "Vencido parcial",
+        50_000,
+        "2026-12-11",
+        at,
+        1_000_000,
+        50_000,
+        10_000,
+      ),
     ]);
     const finances = await loadFinances(db, USER, {
       environment: "sandbox",
       now: NOW,
     });
+    // A vencida sem pagamento registrado tem valor desconhecido: fica fora da
+    // soma e marca as obrigações como incompletas. A parcial soma o restante.
     expect(finances.obrigacoes).toEqual({
       considered: true,
-      dueTotalCents: 50_000,
-      incomplete: false,
+      dueTotalCents: 60_000,
+      incomplete: true,
       items: [
         {
           source: "credit_card",
           name: "Vencido",
-          amountCents: 30_000,
+          amountCents: null,
           dueDate: "2026-12-10",
+          state: "overdue",
+        },
+        {
+          source: "credit_card",
+          name: "Vencido parcial",
+          amountCents: 40_000,
+          dueDate: "2026-12-11",
           state: "overdue",
         },
         {
@@ -292,6 +311,13 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
           state: "upcoming",
         },
       ],
+    });
+    expect(
+      finances.cartoes.items.find((item) => item.name === "Vencido"),
+    ).toMatchObject({
+      billCents: null,
+      billTotalCents: 30_000,
+      state: "overdue",
     });
     // O cartão zerado continua em `cartoes`, quitado.
     expect(

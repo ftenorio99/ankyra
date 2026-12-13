@@ -232,7 +232,7 @@ export async function loadFinances(
       state: summary.state,
       observedAt: card.observedAt.toISOString(),
     });
-    const obligation = creditCardObligation(card);
+    const obligation = creditCardObligation(card, today);
     if (obligation) cardObligations.push({ ...obligation, name: card.name });
   }
 
