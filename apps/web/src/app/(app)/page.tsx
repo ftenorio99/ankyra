@@ -63,6 +63,7 @@ export default async function TodayPage() {
           }
         />
         <ActionLink href="/evolucao">Evolução</ActionLink>
+        <ActionLink href="/financas">Finanças</ActionLink>
       </Section>
 
       <Section label="Blocos">

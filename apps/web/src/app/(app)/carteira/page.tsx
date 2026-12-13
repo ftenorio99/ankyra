@@ -127,6 +127,7 @@ export default async function PortfolioPage() {
                 : "Revisar mapeamento"}
             </ActionLink>
           )}
+          <ActionLink href="/financas">Finanças</ActionLink>
         </div>
       </Section>
 

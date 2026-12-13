@@ -7,9 +7,10 @@ import {
   ConnectInstitution,
   accountsStatusLabel,
   creditCardsStatusLabel,
-  isSyncStale,
   loansStatusLabel,
+  transactionsStatusLabel,
 } from "./connect-institution";
+import { isSyncStale } from "../../../lib/freshness";
 
 function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
   return {
@@ -367,5 +368,60 @@ describe("estado dos empréstimos (SPEC-116 CA9)", () => {
     ).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Reautorizar" })).toBeNull();
     expect(screen.queryByText(/precisa autorizar empréstimos/)).toBeNull();
+  });
+});
+
+describe("estado das transações (SPEC-118 CA16)", () => {
+  it("CA16: rótulos das transações por estado; ok e nulo não acrescentam nada", () => {
+    expect(transactionsStatusLabel("not_authorized")).toBe(
+      "precisa autorizar transações",
+    );
+    expect(transactionsStatusLabel("failed")).toBe(
+      "transações não atualizadas na última tentativa",
+    );
+    expect(transactionsStatusLabel("ok")).toBeNull();
+    expect(transactionsStatusLabel(null)).toBeNull();
+  });
+
+  it("CA16: transações e cartões sem autorização juntam os estados com um só Reautorizar", () => {
+    render(
+      <ConnectInstitution
+        initialConnections={[
+          conn({
+            creditCardsStatus: "not_authorized",
+            transactionsStatus: "not_authorized",
+          }),
+        ]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getByText(
+        /precisa autorizar cartões · precisa autorizar transações/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Reautorizar" })).toHaveLength(
+      1,
+    );
+  });
+
+  it("CA16: transações em falha mostram o estado sem Reautorizar", () => {
+    render(
+      <ConnectInstitution
+        initialConnections={[conn({ transactionsStatus: "failed" })]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getByText(/transações não atualizadas na última tentativa/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reautorizar" })).toBeNull();
+  });
+
+  it("CA13: a seção Open Finance tem a âncora open-finance", () => {
+    const { container } = render(
+      <ConnectInstitution initialConnections={[]} environment="sandbox" />,
+    );
+    expect(container.querySelector("section#open-finance")).not.toBeNull();
   });
 });
