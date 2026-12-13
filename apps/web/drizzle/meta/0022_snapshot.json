@@ -1,6 +1,6 @@
 {
-  "id": "70e771fe-b9a8-4d60-b009-baa91d97f10f",
-  "prevId": "7d294a87-793b-49bd-b26b-24ac03c7f951",
+  "id": "0ce9adb4-98b2-4170-ae6a-8a0feae8400a",
+  "prevId": "db2be3e6-80b8-4aa3-a5f1-af62944a77a3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -372,6 +372,20 @@
           "primaryKey": false,
           "notNull": true
         },
+        "posted_count": {
+          "name": "posted_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "uncategorized_count": {
+          "name": "uncategorized_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "observed_at": {
           "name": "observed_at",
           "type": "timestamp with time zone",
@@ -443,6 +457,10 @@
         "cash_flow_totals_non_negative": {
           "name": "cash_flow_totals_non_negative",
           "value": "\"cash_flow_totals\".\"inflow_cents\" >= 0 AND \"cash_flow_totals\".\"outflow_cents\" >= 0"
+        },
+        "cash_flow_totals_counts": {
+          "name": "cash_flow_totals_counts",
+          "value": "\"cash_flow_totals\".\"uncategorized_count\" >= 0 AND \"cash_flow_totals\".\"uncategorized_count\" <= \"cash_flow_totals\".\"posted_count\""
         }
       },
       "isRLSEnabled": false
