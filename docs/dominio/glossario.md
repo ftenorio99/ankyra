@@ -717,6 +717,17 @@ Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0014_open_finance_fres
 
 Arquivos: `packages/core/src/cash.ts`; em `apps/web/src`, `db/schema.ts` + migração `0017_accounts.sql`, `server/open-finance/` (`client.ts`, `money.ts`, `resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `sync-job.ts`), `server/finances/`, `server/contracts/finances.ts`, `app/api/financas/route.ts`, `app/(app)/carteira/` (`page.tsx`, `cash-line.ts`, `connect-institution.tsx`), `lib/format.ts` (`formatDayMonth`); no e2e, `tests/e2e/zz-open-finance-accounts.spec.ts` e `tests/e2e/telas/cash.spec.ts`.
 
+### Aporte sugerido pelo saldo (SPEC-114)
+
+| Português                   | Inglês                                                                                                   |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| aporte sugerido pelo saldo  | `suggestedContribution` (núcleo, RN-27); `ContributionSuggestionDto`, `loadContributionSuggestion`       |
+| reserva                     | `reserveCents` (preferência; coluna `preferences.reserve_cents`)                                         |
+| obrigações próximas         | `dueObligationsCents` (entrada do núcleo); `dueObligationsFrom` (adaptador do `FinancesDto`)             |
+| obrigações consideradas     | `obligationsConsidered` (`false` quando não há dados de obrigações: "obrigações não consideradas")       |
+
+Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/schema.ts` + migração `0018_preferences_reserve.sql`, `server/contracts/preferences.ts`, `server/contracts/plan.ts`, `server/preferences/repository.ts`, `server/plan/contribution-suggestion.ts`, `server/plan/session-plan.ts`, `app/(app)/plano/` (`contribution-suggestion.tsx`, `plan-simulator.tsx`, `plan-text.ts`), `app/(app)/perfil/plan-preferences-form.tsx`; no e2e, `tests/e2e/zz-plan-suggestion.spec.ts`, `tests/e2e/perfil.spec.ts` e `tests/e2e/telas/plan-suggestion.spec.ts`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |
