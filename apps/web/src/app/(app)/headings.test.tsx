@@ -21,6 +21,13 @@ vi.mock("../../server/open-finance/session-connections", () => ({
 vi.mock("../../server/finances/session-finances", () => ({
   loadSessionFinances: async () => ({
     caixa: { totalCents: 0, syncedAt: null, stale: false, accounts: 0 },
+    cartoes: { items: [] },
+    obrigacoes: {
+      considered: false,
+      dueTotalCents: null,
+      incomplete: false,
+      items: [],
+    },
   }),
 }));
 vi.mock("../../server/open-finance/session-investments", () => ({

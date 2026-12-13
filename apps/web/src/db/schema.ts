@@ -394,6 +394,11 @@ export const connections = pgTable(
     // falha num recurso não derruba os investimentos nem os outros recursos.
     accountsStatus: text("accounts_status"),
     accountsSyncedAt: timestamp("accounts_synced_at", { withTimezone: true }),
+    /** Estado da coleta dos cartões (SPEC-115), como `accounts_status`. */
+    creditCardsStatus: text("credit_cards_status"),
+    creditCardsSyncedAt: timestamp("credit_cards_synced_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -407,6 +412,10 @@ export const connections = pgTable(
     check(
       "connections_accounts_status_values",
       sql`${table.accountsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_credit_cards_status_values",
+      sql`${table.creditCardsStatus} IN ('ok', 'not_authorized', 'failed')`,
     ),
   ],
 );

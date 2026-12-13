@@ -4,6 +4,7 @@ import {
   clearOpenFinanceAccounts,
   seedOpenFinanceAccounts,
   setAccountsStatus,
+  setCreditCardsStatus,
 } from "./helpers/open-finance";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
@@ -90,13 +91,33 @@ test("Carteira mostra o caixa disponível, o aviso de antigo e a frase sem conta
   const api = await page.request.get("/api/financas");
   expect(api.status()).toBe(200);
   expect(api.headers()["cache-control"]).toContain("no-store");
-  expect(await api.json()).toEqual({
-    caixa: {
-      totalCents: 130_000,
-      syncedAt: recent.toISOString(),
-      stale: false,
-      accounts: 2,
-    },
+  const body = await api.json();
+  expect(body.caixa).toEqual({
+    totalCents: 130_000,
+    syncedAt: recent.toISOString(),
+    stale: false,
+    accounts: 2,
+  });
+  // SPEC-115: o cartão semeado aparece no bloco `cartoes`; sem
+  // `credit_cards_synced_at`, as obrigações não são consideradas.
+  expect(body.cartoes.items).toHaveLength(1);
+  expect(body.cartoes.items[0]).toMatchObject({
+    openBillCents: 50_000,
+    state: "no_date",
+  });
+  expect(body.obrigacoes).toEqual({
+    considered: false,
+    dueTotalCents: null,
+    incomplete: false,
+    items: [
+      {
+        source: "credit_card",
+        name: "Conta corrente",
+        amountCents: 50_000,
+        dueDate: null,
+        state: "no_date",
+      },
+    ],
   });
 
   // 10 dias atrás: aviso de saldo antigo.
@@ -153,4 +174,16 @@ test("conexão sem autorização de contas mostra o estado e Reautorizar abre o 
     page.getByText(/contas não atualizadas na última tentativa/),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Reautorizar" })).toBeHidden();
+
+  // SPEC-115 CA14: cartões sem autorização juntam o estado e trazem um só
+  // Reautorizar.
+  await setAccountsStatus(E2E_USER.email, "not_authorized");
+  await setCreditCardsStatus(E2E_USER.email, "not_authorized");
+  await page.reload();
+  await expect(
+    page.getByText(/precisa autorizar contas · precisa autorizar cartões/),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reautorizar" })).toHaveCount(
+    1,
+  );
 });

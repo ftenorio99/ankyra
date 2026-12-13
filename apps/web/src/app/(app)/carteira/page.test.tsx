@@ -30,7 +30,18 @@ const EMPTY_CASH: CashDto = {
   stale: false,
   accounts: 0,
 };
+// Sem cartões conhecidos (SPEC-115): a Carteira não lê estes blocos.
+const NO_CARDS: Omit<FinancesDto, "caixa"> = {
+  cartoes: { items: [] },
+  obrigacoes: {
+    considered: false,
+    dueTotalCents: null,
+    incomplete: false,
+    items: [],
+  },
+};
 const loadSessionFinances = vi.fn<() => Promise<FinancesDto>>(async () => ({
+  ...NO_CARDS,
   caixa: EMPTY_CASH,
 }));
 vi.mock("../../../server/finances/session-finances", () => ({
@@ -124,7 +135,7 @@ beforeEach(() => {
     pendingCount: 0,
   });
   loadSessionConnections.mockResolvedValue([]);
-  loadSessionFinances.mockResolvedValue({ caixa: EMPTY_CASH });
+  loadSessionFinances.mockResolvedValue({ ...NO_CARDS, caixa: EMPTY_CASH });
 });
 
 afterEach(() => {
@@ -541,11 +552,14 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
     lastSyncedAt: "2026-11-21T15:00:00.000Z",
     accountsStatus: "ok",
     accountsSyncedAt: "2026-11-21T15:00:00.000Z",
+    creditCardsStatus: null,
+    creditCardsSyncedAt: null,
   };
 
   it("RN-26: com contas mostra o total e a data DD/MM", async () => {
     loadSessionConnections.mockResolvedValue([CONNECTION]);
     loadSessionFinances.mockResolvedValue({
+      ...NO_CARDS,
       caixa: {
         totalCents: 130_000,
         syncedAt: "2026-11-21T15:00:00.000Z",
@@ -565,6 +579,7 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
   it("RN-26: saldo com mais de 7 dias mostra a data e o aviso de antigo", async () => {
     loadSessionConnections.mockResolvedValue([CONNECTION]);
     loadSessionFinances.mockResolvedValue({
+      ...NO_CARDS,
       caixa: {
         totalCents: 130_000,
         syncedAt: "2026-11-12T15:00:00.000Z",

@@ -272,6 +272,19 @@ export async function setAccountsStatus(
   });
 }
 
+/** Muda `credit_cards_status` das conexões do usuário no banco de e2e (SPEC-115). */
+export async function setCreditCardsStatus(
+  email: string,
+  status: "ok" | "not_authorized" | "failed" | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET credit_cards_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [status, email],
+    );
+  });
+}
+
 /** Remove as conexões (e, em cascata, as contas) do usuário no banco de e2e. */
 export async function clearOpenFinanceAccounts(email: string): Promise<void> {
   await withClient(async (client) => {

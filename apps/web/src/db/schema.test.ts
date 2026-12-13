@@ -609,6 +609,64 @@ describe("reserva em preferences (SPEC-114 CA5)", () => {
   });
 });
 
+describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
+  const user = "schema-cards-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'cartoes@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cards', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  it("CA16: credit_cards_status e credit_cards_synced_at são nulos por padrão", async () => {
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "credit_cards_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "credit_cards_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: CHECK de credit_cards_status", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: a migração 0019 só acrescenta as colunas e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0019_credit_cards_status.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/ADD COLUMN "credit_cards_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "credit_cards_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_credit_cards_status_values/);
+  });
+});
+
 // O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
 afterAll(async () => {
   await getPool().end();

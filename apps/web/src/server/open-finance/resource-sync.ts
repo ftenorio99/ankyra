@@ -13,17 +13,23 @@ import {
  * investimentos nem os outros recursos: `collectResource` nunca lança.
  */
 
-/** Recursos coletados com estado próprio na conexão. */
-export type SyncedResource = "accounts";
+/**
+ * Recursos coletados com estado próprio na conexão. `accounts` são as contas de
+ * depósito e `credit_cards` os cartões (SPEC-115): vêm da mesma chamada
+ * `/accounts`, mas de produtos diferentes na Pluggy.
+ */
+export type SyncedResource = "accounts" | "credit_cards";
 
 /** Produto da Pluggy (`item.products`, Connect Token) de cada recurso. */
 export const RESOURCE_PRODUCT: Record<SyncedResource, string> = {
   accounts: "ACCOUNTS",
+  credit_cards: "CREDIT_CARDS",
 };
 
 /** Chave do recurso em `item.statusDetail`. */
 export const RESOURCE_DETAIL_KEY: Record<SyncedResource, string> = {
   accounts: "accounts",
+  credit_cards: "creditCards",
 };
 
 /** Estado gravado em `<recurso>_status`. */
@@ -238,38 +244,124 @@ export type CollectResourceInput<T> = {
 export async function collectResource<T>(
   input: CollectResourceInput<T>,
 ): Promise<ResourceOutcome> {
-  const { item, resource } = input;
-  if (itemNotReady(item)) return { status: "skipped" };
-  // Data do snapshot: também guarda o estado contra rebaixamento por um
-  // snapshot mais antigo que o conjunto gravado.
-  const observedAt = productSyncedAt(item, resource);
+  const { resource } = input;
+  const outcomes = await collectResources({
+    db: input.db,
+    item: input.item,
+    itemId: input.itemId,
+    connectionId: input.connectionId,
+    resources: [resource],
+    fetchPage: input.fetchPage,
+    classify: () => resource,
+    normalize: (_resource, record, observedAt) =>
+      input.normalize(record, observedAt),
+    save: (_resource, values, observedAt) => input.save(values, observedAt),
+  });
+  return outcomes[resource] ?? { status: "skipped" };
+}
 
-  const mark = async (status: Exclude<ResourceStatus, "ok">): Promise<void> => {
+export type CollectResourcesInput<T> = {
+  db: Database;
+  item: PluggyResource;
+  itemId: string;
+  connectionId: string;
+  /** Sub-recursos servidos pela mesma busca (ex.: contas e cartões). */
+  resources: readonly SyncedResource[];
+  /** Uma página da busca comum na Pluggy. */
+  fetchPage: (page: number) => Promise<ResourcePage>;
+  /** Sub-recurso de um registro; `null` = registro rejeitado. */
+  classify: (record: PluggyResource) => SyncedResource | null;
+  /** Normaliza um registro do sub-recurso; `null` = rejeitado. */
+  normalize: (
+    resource: SyncedResource,
+    record: PluggyResource,
+    observedAt: Date,
+  ) => T | null;
+  /** Grava o conjunto completo de um sub-recurso, sob a trava do item. */
+  save: (
+    resource: SyncedResource,
+    values: T[],
+    observedAt: Date,
+  ) => Promise<ResourceSaveResult>;
+};
+
+/**
+ * Coleta vários sub-recursos que vêm da **mesma busca** (SPEC-115: contas de
+ * depósito e cartões, ambos de `/accounts`), cada um com o seu produto, o seu
+ * estado e a sua monotonicidade. Nunca lança. Regras:
+ * - item pendente ou em erro: `skipped` para todos;
+ * - produto não autorizado: `not_authorized`, e os registros dele na resposta
+ *   são ignorados (o conjunto gravado não muda);
+ * - produto não coletado ou sem data da origem: `failed`, sem trocar o conjunto;
+ * - sem nenhum sub-recurso a gravar, a busca não acontece;
+ * - erro da busca: `403` dá `not_authorized` e os demais erros `failed` para os
+ *   que iam ser gravados (`429` marca `rateLimited`); um registro rejeitado dá
+ *   `failed` para todos eles.
+ */
+export async function collectResources<T>(
+  input: CollectResourcesInput<T>,
+): Promise<Partial<Record<SyncedResource, ResourceOutcome>>> {
+  const { item } = input;
+  const outcomes: Partial<Record<SyncedResource, ResourceOutcome>> = {};
+  if (itemNotReady(item)) {
+    for (const resource of input.resources) {
+      outcomes[resource] = { status: "skipped" };
+    }
+    return outcomes;
+  }
+
+  // Data do snapshot de cada sub-recurso: também guarda o estado contra
+  // rebaixamento por um snapshot mais antigo que o conjunto gravado.
+  const observedAt = new Map<SyncedResource, Date | null>(
+    input.resources.map((resource) => [
+      resource,
+      productSyncedAt(item, resource),
+    ]),
+  );
+
+  const mark = async (
+    resource: SyncedResource,
+    status: Exclude<ResourceStatus, "ok">,
+  ): Promise<void> => {
     try {
       await recordResourceStatus(input.db, {
         itemId: input.itemId,
         connectionId: input.connectionId,
         resource,
         status,
-        observedAt,
+        observedAt: observedAt.get(resource) ?? null,
       });
     } catch {
       // Banco indisponível: nada a registrar; a coleta já é uma falha.
     }
   };
+  const fail = async (
+    resources: readonly SyncedResource[],
+    outcome: ResourceOutcome & {
+      status: "not_authorized" | "failed";
+    },
+  ): Promise<void> => {
+    for (const resource of resources) {
+      await mark(resource, outcome.status);
+      outcomes[resource] = outcome;
+    }
+  };
 
-  if (productAuthorization(item, resource) === "not_authorized") {
-    await mark("not_authorized");
-    return { status: "not_authorized" };
+  // Decisão por produto antes da busca.
+  const pending: SyncedResource[] = [];
+  for (const resource of input.resources) {
+    if (productAuthorization(item, resource) === "not_authorized") {
+      await fail([resource], { status: "not_authorized" });
+    } else if (
+      !productCollected(item, resource) ||
+      observedAt.get(resource) === null
+    ) {
+      await fail([resource], { status: "failed" });
+    } else {
+      pending.push(resource);
+    }
   }
-  if (!productCollected(item, resource)) {
-    await mark("failed");
-    return { status: "failed" };
-  }
-  if (observedAt === null) {
-    await mark("failed");
-    return { status: "failed" };
-  }
+  if (pending.length === 0) return outcomes;
 
   let records: PluggyResource[];
   try {
@@ -277,35 +369,62 @@ export async function collectResource<T>(
   } catch (error) {
     const status = apiStatus(error);
     if (status === 403) {
-      await mark("not_authorized");
-      return { status: "not_authorized" };
+      await fail(pending, { status: "not_authorized" });
+    } else {
+      await fail(
+        pending,
+        status === 429
+          ? { status: "failed", rateLimited: true }
+          : { status: "failed" },
+      );
     }
-    await mark("failed");
-    return status === 429
-      ? { status: "failed", rateLimited: true }
-      : { status: "failed" };
+    return outcomes;
   }
 
-  const values: T[] = [];
+  // Separa e normaliza por sub-recurso; um registro rejeitado impede a troca
+  // de todos os conjuntos desta busca.
+  const values = new Map<SyncedResource, T[]>(
+    pending.map((resource) => [resource, []]),
+  );
   for (const record of records) {
-    let value: T | null;
+    let accepted = false;
     try {
-      value = input.normalize(record, observedAt);
+      const resource = input.classify(record);
+      const bucket = resource === null ? undefined : values.get(resource);
+      // Registro de um sub-recurso não autorizado ou que já falhou antes da
+      // busca: ignorado, o conjunto dele não muda.
+      if (resource !== null && bucket === undefined) continue;
+      if (resource !== null && bucket !== undefined) {
+        const value = input.normalize(
+          resource,
+          record,
+          observedAt.get(resource) as Date,
+        );
+        if (value !== null) {
+          bucket.push(value);
+          accepted = true;
+        }
+      }
     } catch {
-      value = null;
+      // Tratado como registro rejeitado.
     }
-    if (value === null) {
-      await mark("failed");
-      return { status: "failed" };
+    if (!accepted) {
+      await fail(pending, { status: "failed" });
+      return outcomes;
     }
-    values.push(value);
   }
 
-  try {
-    const saved = await input.save(values, observedAt);
-    return { status: saved.status, count: saved.count };
-  } catch {
-    await mark("failed");
-    return { status: "failed" };
+  for (const resource of pending) {
+    try {
+      const saved = await input.save(
+        resource,
+        values.get(resource) ?? [],
+        observedAt.get(resource) as Date,
+      );
+      outcomes[resource] = { status: saved.status, count: saved.count };
+    } catch {
+      await fail([resource], { status: "failed" });
+    }
   }
+  return outcomes;
 }

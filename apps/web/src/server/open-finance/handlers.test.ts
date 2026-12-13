@@ -284,6 +284,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "accountsStatus",
       "accountsSyncedAt",
       "connectorName",
+      "creditCardsStatus",
+      "creditCardsSyncedAt",
       "executionStatus",
       "id",
       "imported",

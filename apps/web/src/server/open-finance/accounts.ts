@@ -1,6 +1,10 @@
 import type { PluggyResource } from "./client";
 import { convertAccountMoney } from "./money";
-import { nestedResource, resourceString } from "./resource-sync";
+import {
+  type SyncedResource,
+  nestedResource,
+  resourceString,
+} from "./resource-sync";
 
 /**
  * Normalização das contas do agregador (SPEC-113). Só os campos que as regras
@@ -37,6 +41,24 @@ const SUBTYPE_LABEL: Record<string, string> = {
   SAVINGS_ACCOUNT: "Conta poupança",
   CREDIT_CARD: "Cartão de crédito",
 };
+
+/**
+ * Recurso com estado próprio de cada tipo de conta (SPEC-115): as contas de
+ * depósito são o produto `ACCOUNTS` e os cartões, `CREDIT_CARDS`.
+ */
+export const ACCOUNT_KIND_RESOURCE = {
+  deposit: "accounts",
+  credit_card: "credit_cards",
+} as const satisfies Record<AccountKind, SyncedResource>;
+
+/** Recurso de uma conta da Pluggy pelo `type`; tipo desconhecido dá `null`. */
+export function accountResource(
+  resource: PluggyResource,
+): SyncedResource | null {
+  const type = resourceString(resource, "type");
+  const kind = type ? KIND_BY_TYPE[type] : undefined;
+  return kind ? ACCOUNT_KIND_RESOURCE[kind] : null;
+}
 
 // Uma sequência de 4 ou mais dígitos pode ser número de conta ou de cartão.
 const LOOKS_LIKE_NUMBER = /\d{4,}/;
