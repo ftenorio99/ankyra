@@ -230,6 +230,10 @@ now → transactionWindow → competências ────┤
 - **Etapa das transações usa o último conjunto válido de contas** quando a etapa das contas falha na mesma execução, para um recurso não derrubar o outro. Depois de `429`, não tenta: o lote vai parar de qualquer jeito.
 - **Leitura sequencial e teto de 20 páginas por conta.** Uma conexão típica gasta 1 requisição por conta de depósito; o teto evita uma conta anômala consumir o limite de 360 req/min do IP.
 - **`current = null` logo após a virada do mês**, em vez de zeros inventados: zero seria um fato falso para o alerta de RN-30.
+- **Ajustes da revisão (13/12/2026):**
+  - **Só as competências que o snapshot cobre são gravadas.** Uma competência que começa depois da data civil (São Paulo) de `observedAt` não ganha linha: com a data da origem igual e o mês virado, o conjunto é do mês anterior e um 0/0 na competência nova seria fato falso (o `current` deixaria de ser `null`). `competencesCoveredBy` faz o corte na etapa (`cash-flow-sync.ts`) e de novo em `replaceCashFlowTotals`, e `coversExactly` compara com essa mesma cobertura esperada; assim a rodada seguinte com a mesma data não relê a Pluggy.
+  - **`429` nos empréstimos também pula as transações**, como o das contas: o lote já vai parar.
+  - **A confirmação sem leitura refaz a cobertura sob a trava.** `confirmCashFlowUnchanged` recebe as competências da janela e, dentro de `withItemLock`, relê as contas elegíveis e as linhas gravadas antes de marcar `ok`; se outra execução mudou a cobertura entre a leitura e a trava, devolve `false` e a etapa relê a Pluggy.
 
 **Fontes da documentação (consultadas em 13/12/2026):**
 - `docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor`
@@ -274,3 +278,4 @@ now → transactionWindow → competências ────┤
 ## Histórico
 
 - 2026-12-13: criação, seguindo o contrato comum do épico 9 e as decisões finais da SPEC-113.
+- 2026-12-13: ajustes da revisão (cobertura do snapshot na virada do mês, `429` nos empréstimos, cobertura refeita sob a trava); ver Decisões.
