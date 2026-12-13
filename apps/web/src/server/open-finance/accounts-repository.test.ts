@@ -80,6 +80,68 @@ afterEach(async () => {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
 });
 
+describe("recordResourceStatus (SPEC-113 CA7/CA9)", () => {
+  async function okAt(connectionId: string, observedAt: Date): Promise<void> {
+    await replaceAccounts(db, {
+      userId: USER,
+      itemId: ITEM,
+      connectionId,
+      observedAt,
+      accounts: [deposit("a", 100, observedAt)],
+    });
+  }
+
+  it("CA9: snapshot anterior ao conjunto gravado não rebaixa o estado", async () => {
+    const connectionId = await seedConnection();
+    await okAt(connectionId, T2);
+    for (const status of ["failed", "not_authorized"] as const) {
+      await recordResourceStatus(db, {
+        itemId: ITEM,
+        connectionId,
+        resource: "accounts",
+        status,
+        observedAt: T1,
+      });
+      expect(await state(connectionId)).toEqual({ status: "ok", syncedAt: T2 });
+    }
+  });
+
+  it("CA7: snapshot igual, posterior ou sem data grava o estado", async () => {
+    const connectionId = await seedConnection();
+    await okAt(connectionId, T1);
+    const cases = [
+      ["failed", T1],
+      ["not_authorized", T2],
+      ["failed", null],
+    ] as const;
+    for (const [status, observedAt] of cases) {
+      await recordResourceStatus(db, {
+        itemId: ITEM,
+        connectionId,
+        resource: "accounts",
+        status,
+        observedAt,
+      });
+      expect(await state(connectionId)).toEqual({ status, syncedAt: T1 });
+    }
+  });
+
+  it("CA7: sem conjunto gravado, grava o estado", async () => {
+    const connectionId = await seedConnection();
+    await recordResourceStatus(db, {
+      itemId: ITEM,
+      connectionId,
+      resource: "accounts",
+      status: "failed",
+      observedAt: T1,
+    });
+    expect(await state(connectionId)).toEqual({
+      status: "failed",
+      syncedAt: null,
+    });
+  });
+});
+
 describe("replaceAccounts (SPEC-113 CA9)", () => {
   it("grava o conjunto e marca ok com a data da origem", async () => {
     const connectionId = await seedConnection();
@@ -112,6 +174,7 @@ describe("replaceAccounts (SPEC-113 CA9)", () => {
       connectionId,
       resource: "accounts",
       status: "failed",
+      observedAt: T2,
     });
     const result = await replaceAccounts(db, {
       userId: USER,
@@ -143,6 +206,7 @@ describe("replaceAccounts (SPEC-113 CA9)", () => {
       connectionId,
       resource: "accounts",
       status: "failed",
+      observedAt: T1,
     });
     const result = await replaceAccounts(db, {
       userId: USER,

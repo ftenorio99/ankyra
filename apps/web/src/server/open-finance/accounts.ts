@@ -67,7 +67,8 @@ function civilDate(value: unknown): string | null {
 
 /**
  * Normaliza uma conta da Pluggy; `null` = rejeitada (sem `id`, tipo
- * desconhecido, moeda ausente ou inválida, valor malformado, limite negativo).
+ * desconhecido, moeda ausente ou inválida, valor malformado, limite negativo,
+ * conta de depósito em BRL sem `balance` nem `closingBalance`).
  * Na conta de depósito, o disponível vem de `balance` e o contábil de
  * `bankData.closingBalance ?? balance`; `automaticallyInvestedBalance` não é
  * lido. No cartão, `balance` é a fatura aberta.
@@ -81,11 +82,22 @@ export function normalizeAccount(
   const type = resourceString(resource, "type");
   const kind = type ? KIND_BY_TYPE[type] : undefined;
   if (!kind) return null;
-  const money = convertAccountMoney(resource);
+  const money = convertAccountMoney(resource, kind);
   if (money.rejected) return null;
 
   const subtype = resourceString(resource, "subtype");
   const currencyCode = String(resource.currencyCode).trim().toUpperCase();
+  // Conta de depósito em BRL sem saldo algum (`balance` e `closingBalance`
+  // nulos) sumiria do caixa sem aviso: é rejeitada, e a coleta vira `failed`
+  // com o último conjunto válido preservado.
+  if (
+    kind === "deposit" &&
+    currencyCode === "BRL" &&
+    money.balanceCents === null &&
+    money.closingBalanceCents === null
+  ) {
+    return null;
+  }
   const base = {
     sourceAccountId,
     kind,

@@ -198,7 +198,7 @@ Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os 
 
 - 200 com `FinancesDto`: `{ caixa: CashDto }`, com `CashDto = { totalCents, syncedAt, stale, accounts }`. `totalCents` é o caixa disponível de RN-26 (`availableCash` do núcleo), nunca negativo; `syncedAt` é a data da origem da conta mais antiga que entrou (ISO), ou `null` sem conta; `stale` é `true` quando ela passou de 7 dias; `accounts` é quantas contas entraram. Nunca lista contas individuais.
 - Só entram contas de conexões do ambiente configurado (`PLUGGY_ENVIRONMENT`): sandbox e produção não se misturam.
-- 401 `nao-autenticado` sem sessão (o `proxy.ts` já barra antes, com `nao_autenticado`); 503 `banco-indisponivel` quando o banco falha. Outros métodos respondem 405. Toda resposta leva `Cache-Control: no-store`, e o log traz só a classe do erro.
+- 401 `nao_autenticado` sem sessão, respondido pelo `proxy.ts` antes da rota (o handler mantém a defesa com `nao-autenticado`, que a rota real não alcança); 503 `banco-indisponivel` quando o banco falha. Outros métodos respondem 405. Toda resposta leva `Cache-Control: no-store`, e o log traz só a classe do erro.
 
 ### Open Finance: estado das contas na conexão (SPEC-113)
 

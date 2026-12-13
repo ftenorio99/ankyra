@@ -231,7 +231,8 @@ export type CollectResourceInput<T> = {
 
 /**
  * Decide e executa a coleta de um recurso **sem nunca lançar**. `not_authorized`
- * e `failed` gravam só `<recurso>_status`; o último conjunto válido e o
+ * e `failed` gravam só `<recurso>_status` (e não o rebaixam se o snapshot for
+ * anterior ao `<recurso>_synced_at`); o último conjunto válido e o
  * `<recurso>_synced_at` ficam como estão. Erros não carregam dados do recurso.
  */
 export async function collectResource<T>(
@@ -239,6 +240,9 @@ export async function collectResource<T>(
 ): Promise<ResourceOutcome> {
   const { item, resource } = input;
   if (itemNotReady(item)) return { status: "skipped" };
+  // Data do snapshot: também guarda o estado contra rebaixamento por um
+  // snapshot mais antigo que o conjunto gravado.
+  const observedAt = productSyncedAt(item, resource);
 
   const mark = async (status: Exclude<ResourceStatus, "ok">): Promise<void> => {
     try {
@@ -247,6 +251,7 @@ export async function collectResource<T>(
         connectionId: input.connectionId,
         resource,
         status,
+        observedAt,
       });
     } catch {
       // Banco indisponível: nada a registrar; a coleta já é uma falha.
@@ -261,7 +266,6 @@ export async function collectResource<T>(
     await mark("failed");
     return { status: "failed" };
   }
-  const observedAt = productSyncedAt(item, resource);
   if (observedAt === null) {
     await mark("failed");
     return { status: "failed" };

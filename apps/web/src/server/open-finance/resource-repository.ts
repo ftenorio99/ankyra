@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, lte, or, sql } from "drizzle-orm";
 import type { Database } from "../../db/client";
 import { connections } from "../../db/schema";
 import type { ResourceStatus, SyncedResource } from "./resource-sync";
@@ -48,7 +48,12 @@ export class ResourceConnectionMissingError extends Error {
   }
 }
 
-/** Grava só `<recurso>_status` (`not_authorized` ou `failed`). */
+/**
+ * Grava só `<recurso>_status` (`not_authorized` ou `failed`). Com a data do
+ * snapshot (`observedAt`), não rebaixa o estado quando ela é anterior ao
+ * `<recurso>_synced_at` gravado: um snapshot velho que chega depois de um
+ * conjunto novo `ok` não muda nada. Sem data, grava como antes.
+ */
 export async function recordResourceStatus(
   db: Database,
   input: {
@@ -56,14 +61,19 @@ export async function recordResourceStatus(
     connectionId: string;
     resource: SyncedResource;
     status: Exclude<ResourceStatus, "ok">;
+    observedAt: Date | null;
   },
 ): Promise<void> {
   const columns = RESOURCE_COLUMNS[input.resource];
+  const notOlder =
+    input.observedAt === null
+      ? undefined
+      : or(isNull(columns.syncedAt), lte(columns.syncedAt, input.observedAt));
   await withItemLock(db, input.itemId, async (tx) => {
     await tx
       .update(connections)
       .set({ [columns.statusKey]: input.status, updatedAt: new Date() })
-      .where(eq(connections.id, input.connectionId));
+      .where(and(eq(connections.id, input.connectionId), notOlder));
   });
 }
 

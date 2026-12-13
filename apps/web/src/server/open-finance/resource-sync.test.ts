@@ -230,6 +230,7 @@ describe("collectResource (SPEC-113)", () => {
       expect.objectContaining({
         status: "not_authorized",
         resource: "accounts",
+        observedAt: new Date("2026-12-10T10:00:00Z"),
       }),
     );
   });
