@@ -15,6 +15,7 @@ function next(overrides: Partial<NextInstallmentInput> = {}) {
     periodicity: "MONTHLY",
     paidInstallments: 1,
     totalInstallments: 24,
+    totalInstallmentsType: "MONTH",
     maturityDate: "2026-12-31",
     ...overrides,
   });
@@ -61,6 +62,45 @@ describe("nextInstallmentDueDate (CA4)", () => {
     expect(next({ paidInstallments: 24 })).toBeNull();
     expect(next({ paidInstallments: 30 })).toBeNull();
   });
+
+  it("RN-28: total sem unidade só conta parcelas quando a periodicidade é mensal", () => {
+    expect(
+      next({ paidInstallments: 24, totalInstallmentsType: null }),
+    ).toBeNull();
+    // Trimestral sem unidade: o total não é comparado; só o vencimento final limita.
+    expect(
+      next({
+        firstInstallmentDueDate: "2025-01-10",
+        periodicity: "QUARTERLY",
+        paidInstallments: 4,
+        totalInstallments: 4,
+        totalInstallmentsType: null,
+        maturityDate: "2030-01-01",
+      }),
+    ).toBe("2026-01-10");
+  });
+
+  it.each(["DAY", "WEEK", "YEAR", "WITHOUT_TOTAL_PERIOD"])(
+    "RN-28: total em %s não é comparado com as parcelas pagas",
+    (totalInstallmentsType) => {
+      // Total igual às pagas, mas em outra unidade: segue projetando até o vencimento final.
+      expect(
+        next({
+          paidInstallments: 2,
+          totalInstallments: 2,
+          totalInstallmentsType,
+        }),
+      ).toBe("2025-03-31");
+      expect(
+        next({
+          paidInstallments: 2,
+          totalInstallments: 2,
+          totalInstallmentsType,
+          maturityDate: "2025-03-30",
+        }),
+      ).toBeNull();
+    },
+  );
 
   it.each(["WEEKLY", "FORTNIGHTLY", "OTHERS", "WITHOUT_REGULAR_PERIODICITY"])(
     "RN-28: periodicidade %s não é projetada",

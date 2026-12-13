@@ -46,14 +46,31 @@ export type NextInstallmentInput = {
   periodicity: string | null;
   paidInstallments: number | null;
   totalInstallments: number | null;
+  /**
+   * Unidade de `totalInstallments` na Pluggy (`typeNumberOfInstallments`:
+   * `DAY`, `WEEK`, `MONTH`, `YEAR`, `WITHOUT_TOTAL_PERIOD`). O total só é
+   * comparado com as parcelas pagas em `MONTH`, ou sem unidade quando a
+   * periodicidade é mensal; com outra unidade, só `maturityDate` limita.
+   */
+  totalInstallmentsType: string | null;
   maturityDate: CivilDate | null;
 };
+
+/** O total de parcelas está na mesma unidade das parcelas pagas? */
+function totalCountsInstallments(
+  type: string | null,
+  periodicity: string | null,
+): boolean {
+  if (type === null) return periodicity === "MONTHLY";
+  return type === "MONTH";
+}
 
 /**
  * RN-28: vencimento da próxima parcela não paga, `primeira + pagas × período`
  * em meses de calendário (31/01 + 1 mês = último dia de fevereiro). `null`
  * quando falta dado, a periodicidade não é em meses, todas as parcelas estão
- * pagas ou a data passa do vencimento final. A data pode estar no passado
+ * pagas (total em `MONTH`, ou sem unidade e mensal) ou a data passa do
+ * vencimento final. A data pode estar no passado
  * (parcelas em atraso): quem decide se está vencida é `classifyObligation`.
  */
 export function nextInstallmentDueDate(
@@ -79,6 +96,7 @@ export function nextInstallmentDueDate(
   if (
     totalInstallments !== null &&
     Number.isSafeInteger(totalInstallments) &&
+    totalCountsInstallments(input.totalInstallmentsType, input.periodicity) &&
     paidInstallments >= totalInstallments
   ) {
     return null;
