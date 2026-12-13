@@ -192,6 +192,63 @@ describe("normalizeLoan (SPEC-116 CA2)", () => {
   });
 });
 
+describe("normalizeLoan: parcela zerada e unidade do total (SPEC-116 CA2, CA4)", () => {
+  it("RN-30: pagamento regular escolhido com paidAmount 0 deixa a parcela ausente", () => {
+    const value = normalizeLoan(
+      loan({
+        payments: {
+          contractOutstandingBalance: 100,
+          releases: [
+            {
+              paidDate: "2026-10-15",
+              paidAmount: 950.1,
+              isOverParcelPayment: false,
+            },
+            {
+              paidDate: "2026-11-15",
+              paidAmount: 0,
+              isOverParcelPayment: false,
+            },
+          ],
+        },
+      }),
+      AT,
+    );
+    expect(value).toMatchObject({ installmentCents: null });
+  });
+
+  it("RN-28: total em MONTH com todas as parcelas pagas não tem próximo vencimento", () => {
+    expect(
+      normalizeLoan(
+        loan({
+          installments: {
+            totalNumberOfInstallments: 10,
+            typeNumberOfInstallments: "MONTH",
+            paidInstallments: 10,
+          },
+        }),
+        AT,
+      ),
+    ).toMatchObject({ nextDueDate: null });
+  });
+
+  it("RN-28: total em outra unidade (DAY) não é comparado com as parcelas pagas", () => {
+    // 10 pagas e total de 10 dias: o total é ignorado e só o vencimento final limita.
+    expect(
+      normalizeLoan(
+        loan({
+          installments: {
+            totalNumberOfInstallments: 10,
+            typeNumberOfInstallments: "DAY",
+            paidInstallments: 10,
+          },
+        }),
+        AT,
+      ),
+    ).toMatchObject({ nextDueDate: "2026-12-15" });
+  });
+});
+
 describe("normalizeLoan: rejeição e escopo (SPEC-116 CA3)", () => {
   it("CA3: sem id, rejeitado", () => {
     expect(normalizeLoan(loan({ id: undefined }), AT)).toBeNull();

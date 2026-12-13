@@ -89,7 +89,8 @@ function annualRate(resource: PluggyResource): number | null {
 /**
  * Parcela = `paidAmount` do pagamento regular (`isOverParcelPayment === false`)
  * mais recente, em BRL (ou sem moeda, herdando a do empréstimo). Empate no mesmo
- * dia fica com o primeiro da lista. `undefined` = valor malformado (rejeita).
+ * dia fica com o primeiro da lista. `paidAmount` zero vira `null` (parcela
+ * ausente, RN-30). `undefined` = valor malformado (rejeita).
  */
 function lastRegularPayment(
   resource: PluggyResource,
@@ -113,7 +114,9 @@ function lastRegularPayment(
   }
   if (chosen === null) return null;
   const cents = centsFrom(chosen.amount);
-  return cents.ok ? cents.cents : undefined;
+  if (!cents.ok) return undefined;
+  // Pagamento regular zerado não é parcela: fica ausente (empréstimo incompleto).
+  return cents.cents === 0 ? null : cents.cents;
 }
 
 /**
@@ -153,6 +156,10 @@ export function normalizeLoan(
     periodicity: resourceString(resource, "installmentPeriodicity"),
     paidInstallments: integerOrNull(installments.paidInstallments),
     totalInstallments: integerOrNull(installments.totalNumberOfInstallments),
+    totalInstallmentsType: resourceString(
+      installments,
+      "typeNumberOfInstallments",
+    ),
     maturityDate,
   });
 

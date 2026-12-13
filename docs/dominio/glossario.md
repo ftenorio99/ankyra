@@ -725,6 +725,7 @@ Arquivos: `packages/core/src/cash.ts`; em `apps/web/src`, `db/schema.ts` + migra
 | reserva                     | `reserveCents` (preferência; coluna `preferences.reserve_cents`)                                         |
 | obrigações próximas         | `dueObligationsCents` (entrada do núcleo); `dueObligationsFrom` (adaptador do `FinancesDto`)             |
 | obrigações consideradas     | `obligationsConsidered` (`false` quando não há dados de obrigações: "obrigações não consideradas")       |
+| obrigações incompletas      | `obligationsIncomplete` (alguma vencida ou próxima sem valor: o desconto usa o total conhecido e avisa)  |
 
 Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/schema.ts` + migração `0018_preferences_reserve.sql`, `server/contracts/preferences.ts`, `server/contracts/plan.ts`, `server/preferences/repository.ts`, `server/plan/contribution-suggestion.ts`, `server/plan/session-plan.ts`, `app/(app)/plano/` (`contribution-suggestion.tsx`, `plan-simulator.tsx`, `plan-text.ts`), `app/(app)/perfil/plan-preferences-form.tsx`; no e2e, `tests/e2e/zz-plan-suggestion.spec.ts`, `tests/e2e/perfil.spec.ts` e `tests/e2e/telas/plan-suggestion.spec.ts`.
 

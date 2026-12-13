@@ -14,6 +14,7 @@ const AVAILABLE: ContributionSuggestionDto = {
   reserveCents: 200_000,
   dueObligationsCents: null,
   obligationsConsidered: false,
+  obligationsIncomplete: false,
   syncedAt: SYNCED,
 };
 
@@ -50,6 +51,7 @@ describe("ContributionSuggestion (SPEC-114 CA11)", () => {
       suggestedCents: 449_900,
       dueObligationsCents: 150_050,
       obligationsConsidered: true,
+      obligationsIncomplete: false,
     });
     expect(
       screen.getByText(/^Sugerido pelo saldo: R\$ 4\.499/),
@@ -62,6 +64,40 @@ describe("ContributionSuggestion (SPEC-114 CA11)", () => {
     expect(
       screen.getByRole("button", { name: "Usar R$ 4.499 como aporte" }),
     ).toBeInTheDocument();
+  });
+
+  it("RN-30: obrigação sem valor mostra o aviso junto da conta com o total conhecido", () => {
+    renderLine({
+      ...AVAILABLE,
+      suggestedCents: 400_000,
+      availableCashCents: 500_000,
+      reserveCents: 0,
+      dueObligationsCents: 100_000,
+      obligationsConsidered: true,
+      obligationsIncomplete: true,
+    });
+    expect(
+      screen.getByText(/^Sugerido pelo saldo: R\$ 4\.000/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Caixa R$ 5.000 − reserva R$ 0 − obrigações R$ 1.000 · sincronizado em 12/12",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Há obrigações sem valor informado; o desconto pode ser maior.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("RN-30: obrigações completas não mostram o aviso", () => {
+    renderLine({
+      ...AVAILABLE,
+      dueObligationsCents: 100_000,
+      obligationsConsidered: true,
+    });
+    expect(screen.queryByText(/sem valor informado/)).not.toBeInTheDocument();
   });
 
   it("RN-27: sugestão zero mantém a linha, a conta e o botão", () => {
@@ -112,6 +148,12 @@ describe("ContributionSuggestion (SPEC-114 CA11)", () => {
     const cases: ContributionSuggestionDto[] = [
       AVAILABLE,
       { ...AVAILABLE, dueObligationsCents: 0, obligationsConsidered: true },
+      {
+        ...AVAILABLE,
+        dueObligationsCents: 0,
+        obligationsConsidered: true,
+        obligationsIncomplete: true,
+      },
       { status: "stale", syncedAt: SYNCED },
       { status: "no_accounts" },
     ];

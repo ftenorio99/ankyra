@@ -560,10 +560,13 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
       dueObligationsCents: 180_000,
       suggestedCents: 320_000,
       obligationsConsidered: true,
+      obligationsIncomplete: false,
     });
   });
 
-  it("RN-28: parcela próxima sem valor torna as obrigações incompletas e não entra como zero no aporte", async () => {
+  it("RN-30: parcela próxima sem valor torna as obrigações incompletas e o aporte desconta só o total conhecido", async () => {
+    // Caixa R$ 5.000, fatura próxima R$ 1.000 e parcela próxima sem valor:
+    // sugere R$ 4.000 (não R$ 5.000) e avisa que o desconto pode ser maior.
     await seed("item-1", "sandbox", at, [
       deposit("a", 500_000, at),
       card("c1", "Cartão", 100_000, "2026-12-20", at),
@@ -579,14 +582,19 @@ describe("empréstimos em loadFinances (SPEC-116)", () => {
       now: NOW,
     });
     expect(finances.obrigacoes.incomplete).toBe(true);
+    expect(finances.obrigacoes.dueTotalCents).toBe(100_000);
     const suggestion = await loadContributionSuggestion(db, USER, {
       environment: "sandbox",
       now: NOW,
     });
     expect(suggestion).toMatchObject({
       status: "available",
-      dueObligationsCents: null,
-      obligationsConsidered: false,
+      availableCashCents: 500_000,
+      reserveCents: 0,
+      dueObligationsCents: 100_000,
+      suggestedCents: 400_000,
+      obligationsConsidered: true,
+      obligationsIncomplete: true,
     });
   });
 

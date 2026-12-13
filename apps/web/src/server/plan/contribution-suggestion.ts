@@ -12,12 +12,18 @@ import { createPreferencesRepository } from "../preferences/repository";
  * lê obrigações para a sugestão: o total do bloco `obrigacoes` (SPEC-115), que
  * é `null` sem nenhuma fonte conhecida ("obrigações não consideradas"). Quando
  * falta o valor de alguma obrigação vencida ou próxima (ex.: parcela sem valor,
- * SPEC-116), o total parcial não é usado: também vira `null`, em vez de somar
- * zero no lugar da dívida desconhecida (RN-30, "Liquidez não calculada").
+ * SPEC-116), o total conhecido continua descontado e `incomplete` fica
+ * verdadeiro: a tela avisa que o desconto pode ser maior (RN-30).
  */
-export function dueObligationsFrom(finances: FinancesDto): number | null {
-  if (finances.obrigacoes.incomplete) return null;
-  return finances.obrigacoes.dueTotalCents;
+export function dueObligationsFrom(finances: FinancesDto): {
+  cents: number | null;
+  incomplete: boolean;
+} {
+  const cents = finances.obrigacoes.dueTotalCents;
+  return {
+    cents,
+    incomplete: cents !== null && finances.obrigacoes.incomplete,
+  };
 }
 
 /**
@@ -37,7 +43,8 @@ export async function loadContributionSuggestion(
 
   const finances = await loadFinances(db, userId, options);
   const { reserveCents } = await createPreferencesRepository(db).read(userId);
-  const dueObligationsCents = dueObligationsFrom(finances);
+  const dueObligations = dueObligationsFrom(finances);
+  const dueObligationsCents = dueObligations.cents;
   const cash = finances.caixa;
 
   if (cash.accounts === 0 || cash.syncedAt === null) {
@@ -57,6 +64,7 @@ export async function loadContributionSuggestion(
     reserveCents,
     dueObligationsCents,
     obligationsConsidered: suggestion.obligationsConsidered,
+    obligationsIncomplete: dueObligations.incomplete,
     syncedAt: cash.syncedAt,
   };
 }

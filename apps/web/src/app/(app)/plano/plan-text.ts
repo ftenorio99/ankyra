@@ -222,6 +222,8 @@ export const SUGGESTION_TEXT = {
   withoutObligations: (cash: string, reserve: string) =>
     `Caixa ${cash} − reserva ${reserve} · obrigações não consideradas`,
   synced: (date: string) => `sincronizado em ${date}`,
+  obligationsIncomplete:
+    "Há obrigações sem valor informado; o desconto pode ser maior.",
   stale: (date: string) =>
     `Sem sugestão pelo saldo: o caixa foi sincronizado em ${date}, há mais de 7 dias.`,
   noAccounts:
@@ -229,7 +231,14 @@ export const SUGGESTION_TEXT = {
 } as const;
 
 export type SuggestionLines =
-  | { kind: "available"; headline: string; detail: string; actionLabel: string }
+  | {
+      kind: "available";
+      headline: string;
+      detail: string;
+      actionLabel: string;
+      /** Aviso de obrigação sem valor (RN-30), ou `null`. */
+      notice: string | null;
+    }
   | { kind: "reason"; text: string };
 
 /** Linhas da sugestão para a tela; `null` sem conexão (a tela fica como antes). */
@@ -261,6 +270,10 @@ export function suggestionLines(
     headline: SUGGESTION_TEXT.headline(value),
     detail: `${terms} · ${SUGGESTION_TEXT.synced(date)}`,
     actionLabel: SUGGESTION_TEXT.actionLabel(value),
+    notice:
+      suggestion.obligationsConsidered && suggestion.obligationsIncomplete
+        ? SUGGESTION_TEXT.obligationsIncomplete
+        : null,
   };
 }
 
