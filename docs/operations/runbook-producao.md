@@ -13,7 +13,7 @@ Como publicar, atualizar, copiar e restaurar o Ankyra em produção (SPEC-92 e S
 | Cópias | `restic`, cifradas, num bucket do Cloudflare R2 só do Ankyra; todo dia às 03:00 |
 | Jobs | Serviço `scheduler` (seção [Jobs](#jobs)) |
 
-Memória: os limites somam cerca de 1,25 GB (`db` 384 MB, `web` 512 MB, `backup` 256 MB, `scheduler` 96 MB). Disco: a imagem do app tem cerca de 340 MB.
+**Memória.** O servidor é compartilhado e tem pouca RAM livre. Uso medido: `web` ~140 MB, `db` ~70 MB, `scheduler` ~15 MB e `backup` quase nada parado (sobe por alguns segundos às 03:00), cerca de 230 MB no total. Os tetos (`db` 256 MB, `web` 320 MB, `backup` 160 MB, `scheduler` 64 MB, ~800 MB somados) não são reservados: só limitam. Cada serviço roda sem swap extra (`memswap_limit` igual ao teto) e com `oom_score_adj: 500`: se um passar do teto, só ele reinicia; se a máquina inteira ficar sem memória, o kernel escolhe um contêiner do Ankyra antes dos vizinhos. Disco: a imagem do app tem cerca de 340 MB e a das cópias reaproveita as camadas do Postgres.
 
 ## O que preparar antes
 
@@ -27,9 +27,9 @@ Memória: os limites somam cerca de 1,25 GB (`db` 384 MB, `web` 512 MB, `backup`
 No servidor (`ssh root@n8n`):
 
 ```bash
-# 1. Folga de recursos (precisa de ~1,3 GB de RAM e ~3 GB de disco livres)
+# 1. Folga de recursos: ~400 MB de RAM na coluna "available" e ~3 GB de disco livres
 free -h && df -h /
-docker image prune   # opcional: libera imagens sem uso; confirme antes
+docker image prune   # opcional: libera disco (não RAM) de imagens sem uso; confirme antes
 
 # 2. Pasta do Compose
 mkdir -p /opt/ankyra && cd /opt/ankyra
@@ -45,14 +45,19 @@ openssl rand -base64 32   # JOBS_SECRET
 openssl rand -base64 32   # RESTIC_PASSWORD (guarde também no gerenciador de senhas)
 nano .env && chmod 600 .env
 # ANKYRA_IMAGE_TAG: o sha curto da última execução verde do workflow "Imagem" (ou "main")
+# RESTIC_LOCAL_DIR: não use em produção (só no teste de restauração)
 
 # 4. Acesso ao GHCR
 echo '<token read:packages>' | docker login ghcr.io -u ftenorio99 --password-stdin
 
-# 5. Primeira subida, sem site público: app em 127.0.0.1:3010 e banco em 127.0.0.1:5433
+# 5. Primeira subida, sem site público: app em 127.0.0.1:3010 e banco em 127.0.0.1:5433.
+#    Em etapas, olhando a memória entre elas.
 docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml pull
-docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait
+docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait db web
 docker compose -f compose.prod.yml logs web | head   # deve mostrar "Migrações aplicadas."
+docker stats --no-stream ankyra-web ankyra-db-1 && free -h
+docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait backup scheduler
+docker stats --no-stream && free -h   # o "available" deve continuar acima de ~800 MB
 ```
 
 **Criar a conta** (o primeiro cadastro é o único usuário; ninguém mais consegue se cadastrar depois). No seu computador:

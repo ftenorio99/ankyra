@@ -12,6 +12,7 @@ screenshots/
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 
 *.log
 .DS_Store
