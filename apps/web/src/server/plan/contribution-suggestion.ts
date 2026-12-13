@@ -10,9 +10,13 @@ import { createPreferencesRepository } from "../preferences/repository";
 /**
  * Obrigações próximas (RN-28) que saem do aporte sugerido. É o único ponto que
  * lê obrigações para a sugestão: o total do bloco `obrigacoes` (SPEC-115), que
- * é `null` sem nenhuma fonte conhecida ("obrigações não consideradas").
+ * é `null` sem nenhuma fonte conhecida ("obrigações não consideradas"). Quando
+ * falta o valor de alguma obrigação vencida ou próxima (ex.: parcela sem valor,
+ * SPEC-116), o total parcial não é usado: também vira `null`, em vez de somar
+ * zero no lugar da dívida desconhecida (RN-30, "Liquidez não calculada").
  */
 export function dueObligationsFrom(finances: FinancesDto): number | null {
+  if (finances.obrigacoes.incomplete) return null;
   return finances.obrigacoes.dueTotalCents;
 }
 

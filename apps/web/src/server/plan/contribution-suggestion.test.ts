@@ -224,7 +224,18 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
   });
 });
 
-describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115)", () => {
+const NO_LOANS: FinancesDto["emprestimos"] = {
+  state: "unavailable",
+  notice: null,
+  authorizationNeeded: false,
+  syncedAt: null,
+  totalOutstandingCents: 0,
+  totalInstallmentCents: 0,
+  incompleteCount: 0,
+  items: [],
+};
+
+describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115, SPEC-116)", () => {
   const caixa = {
     totalCents: 800_000,
     syncedAt: NOW.toISOString(),
@@ -236,6 +247,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115)", () => {
     const finances: FinancesDto = {
       caixa,
       cartoes: { items: [] },
+      emprestimos: NO_LOANS,
       obrigacoes: {
         considered: false,
         dueTotalCents: null,
@@ -250,6 +262,7 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115)", () => {
     const finances: FinancesDto = {
       caixa,
       cartoes: { items: [] },
+      emprestimos: NO_LOANS,
       obrigacoes: {
         considered: true,
         dueTotalCents: 12_345,
@@ -258,5 +271,20 @@ describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115)", () => {
       },
     };
     expect(dueObligationsFrom(finances)).toBe(12_345);
+  });
+
+  it("RN-28: obrigação vencida ou próxima sem valor devolve null em vez de um total parcial", () => {
+    const finances: FinancesDto = {
+      caixa,
+      cartoes: { items: [] },
+      emprestimos: NO_LOANS,
+      obrigacoes: {
+        considered: true,
+        dueTotalCents: 12_345,
+        incomplete: true,
+        items: [],
+      },
+    };
+    expect(dueObligationsFrom(finances)).toBeNull();
   });
 });

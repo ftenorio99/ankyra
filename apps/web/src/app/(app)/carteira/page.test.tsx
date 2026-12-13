@@ -30,9 +30,19 @@ const EMPTY_CASH: CashDto = {
   stale: false,
   accounts: 0,
 };
-// Sem cartões conhecidos (SPEC-115): a Carteira não lê estes blocos.
+// Sem cartões nem empréstimos conhecidos: a Carteira não lê estes blocos.
 const NO_CARDS: Omit<FinancesDto, "caixa"> = {
   cartoes: { items: [] },
+  emprestimos: {
+    state: "unavailable",
+    notice: null,
+    authorizationNeeded: false,
+    syncedAt: null,
+    totalOutstandingCents: 0,
+    totalInstallmentCents: 0,
+    incompleteCount: 0,
+    items: [],
+  },
   obrigacoes: {
     considered: false,
     dueTotalCents: null,
@@ -554,6 +564,8 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
     accountsSyncedAt: "2026-11-21T15:00:00.000Z",
     creditCardsStatus: null,
     creditCardsSyncedAt: null,
+    loansStatus: null,
+    loansSyncedAt: null,
   };
 
   it("RN-26: com contas mostra o total e a data DD/MM", async () => {
