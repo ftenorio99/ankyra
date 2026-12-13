@@ -55,7 +55,7 @@ No fim, antes de "Sair": "Por quê? Operando a carteira →" (`/aprender/07-oper
 | Abertura | Valor total; "4 blocos. Toque em um para ver os ativos." |
 | Blocos | Lista expansível. Fechado: nome, valor, barra, "38,1% · alvo 40% · −1,9 pp". Aberto: papel do bloco em uma frase e os ativos (código, descrição, valor, peso). Um bloco aberto por vez. |
 | De onde vem o risco | Frase-resumo e três barras: Âncora e Inflação, Brasil, Mundo; volatilidade estimada |
-| Posições | Data da última atualização; botão "Atualizar posições" (manual) ou "Sincronizar" (com Open Finance) |
+| Posições | Data da última atualização; botão "Atualizar posições" (manual) ou "Sincronizar" (com Open Finance); com conexão, a linha "Caixa disponível: R$ X · sincronizado em DD/MM" (RN-26), com o aviso de saldo antigo depois de 7 dias |
 | Fora da estratégia | Só aparece se houver; lista com ação "Mapear" |
 
 Com o sinal **fora**, o bloco Brasil mostra alvo 0% e a frase "Fora pela regra dos juros. O valor fica na Âncora."

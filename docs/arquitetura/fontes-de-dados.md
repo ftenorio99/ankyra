@@ -47,6 +47,17 @@ Retorno de `GLOBAL` em reais: `(1 + retorno do VT) × (1 + variação da PTAX) �
 
 Não há API estável. Mantido à mão em `config/copom.json` (lista de datas de reunião), revisado todo dezembro com o calendário publicado pelo Banco Central.
 
+## Pluggy: contas (SPEC-113)
+
+O Open Finance (Pluggy, ADR 0010 e 0011) é lido só para leitura. Além dos investimentos, a mesma sincronização (botão, job e webhook) lê as contas do item.
+
+- **Endpoint:** `GET /accounts?itemId=&page=&pageSize=500`, paginado como `/investments` (`{ results, total, totalPages }`, validado com Zod). A coleta percorre todas as páginas e exige metadados inteiros e consistentes, `id` sem duplicata e quantidade igual a `total` (`fetchAllPages`).
+- **Campos usados:** `id`, `type` (`BANK` → `deposit`, `CREDIT` → `credit_card`), `subtype`, `marketingName`/`name`, `currencyCode`, `balance`, `bankData.closingBalance`, `creditData.creditLimit` e `creditData.balanceDueDate`. Na conta de depósito, `balance` é o saldo **disponível** e `closingBalance` o **contábil** (cai em `balance` quando nulo); `automaticallyInvestedBalance` não é somado. No cartão, `balance` é a fatura aberta. `number`, `transferNumber`, `taxNumber`, `owner` e `bankData.overdraft*` nunca são lidos.
+- **Valores:** lidos em reais com casas decimais, como os investimentos, e convertidos para centavos com sinal (`signedCentsFrom`). Só `BRL` explícito converte; moeda estrangeira válida fica com valores nulos; moeda ausente ou inválida rejeita a conta, e uma conta rejeitada impede a troca do conjunto.
+- **Data:** `statusDetail.accounts.lastUpdatedAt` e, na falta dele, `item.lastUpdatedAt`. Nunca `now()`; sem data, a coleta falha.
+- **Produtos:** o Connect Token pede `products = REQUESTED_PRODUCTS` (`INVESTMENTS`, `ACCOUNTS`, `CREDIT_CARDS`, `TRANSACTIONS`, `LOANS`) na conexão e na reconexão, para o usuário autorizar o épico 9 de uma vez. Itens criados sem `products` coletam o que a assinatura do time habilita.
+- **"Precisa autorizar":** `item.products` presente e sem `ACCOUNTS`, ou `403` em `/accounts`, dá `accounts_status = 'not_authorized'`; a Carteira mostra "precisa autorizar contas" e o botão "Reautorizar" (fluxo de reconexão: token com `itemId` e widget com `updateItem`). Item pendente ou em erro não tenta a coleta. Outras falhas dão `failed`; `429` interrompe o lote do job.
+
 ## Criticidade
 
 | Fonte | Se falhar |
