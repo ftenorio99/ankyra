@@ -2455,6 +2455,7 @@ describe("syncConnection: transações (SPEC-117)", () => {
       amount: 100,
       currencyCode: "BRL",
       category: null,
+      categoryId: "10000000",
       description: "SEGREDO-DESCRICAO",
       descriptionRaw: "SEGREDO-DESCRICAO-BRUTA",
       paymentData: {
@@ -2557,7 +2558,11 @@ describe("syncConnection: transações (SPEC-117)", () => {
       tx({ amount: 5000 }),
       tx({ type: "DEBIT", amount: -1200.5, date: "2026-12-06T12:00:00Z" }),
       tx({ type: "DEBIT", amount: 300, status: "PENDING" }),
-      tx({ amount: 700, category: "Same person transfer - PIX" }),
+      tx({
+        amount: 700,
+        categoryId: "04020000",
+        category: "Same person transfer - PIX",
+      }),
       tx({ amount: 4000, date: "2026-11-05T12:00:00Z" }),
       tx({ amount: 999, date: "2026-10-31T12:00:00Z" }),
     ],
@@ -2585,6 +2590,41 @@ describe("syncConnection: transações (SPEC-117)", () => {
     expect(withoutDates(await storedTotals())).toEqual(EXPECTED_BASE);
     expect((await txState())?.syncedAt?.toISOString()).toBe(T1);
   }
+
+  it("CA19: RN-29 grava por conta e competência as lançadas sem categoryId", async () => {
+    const result = await run(
+      txClient(
+        {},
+        transactionsFake({
+          "acc-a": [
+            tx({ categoryId: null }),
+            tx({ categoryId: undefined, type: "DEBIT", amount: 10 }),
+            tx({ categoryId: null, status: "PENDING" }),
+            tx(),
+            tx({ categoryId: null, date: "2026-11-05T12:00:00Z" }),
+          ],
+          "acc-b": [],
+        }),
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "ok", count: 4 });
+    const rows = await db
+      .select({
+        source: accounts.sourceAccountId,
+        competence: cashFlowTotals.competence,
+        posted: cashFlowTotals.postedCount,
+        uncategorized: cashFlowTotals.uncategorizedCount,
+      })
+      .from(cashFlowTotals)
+      .innerJoin(accounts, eq(cashFlowTotals.accountId, accounts.id))
+      .orderBy(accounts.sourceAccountId, cashFlowTotals.competence);
+    expect(rows).toEqual([
+      { source: "acc-a", competence: "2026-11", posted: 1, uncategorized: 1 },
+      { source: "acc-a", competence: "2026-12", posted: 3, uncategorized: 2 },
+      { source: "acc-b", competence: "2026-11", posted: 0, uncategorized: 0 },
+      { source: "acc-b", competence: "2026-12", posted: 0, uncategorized: 0 },
+    ]);
+  });
 
   it("CA7: RN-29 grava um total por conta de depósito e competência, sem consultar o cartão, com a data da origem", async () => {
     const detailDate = "2026-12-10T08:00:00.000Z";

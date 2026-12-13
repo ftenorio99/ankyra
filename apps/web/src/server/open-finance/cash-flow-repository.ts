@@ -45,6 +45,10 @@ export type CashFlowTotalValues = {
   competence: Competence;
   inflowCents: number;
   outflowCents: number;
+  /** Transações lançadas da competência. */
+  postedCount: number;
+  /** Lançadas sem `categoryId`. */
+  uncategorizedCount: number;
 };
 
 function eligibleAccountsOf(connectionId: string) {
@@ -230,6 +234,8 @@ export function replaceCashFlowTotals(
             competence: total.competence,
             inflowCents: total.inflowCents,
             outflowCents: total.outflowCents,
+            postedCount: total.postedCount,
+            uncategorizedCount: total.uncategorizedCount,
             observedAt: input.observedAt,
           })),
         )
@@ -238,6 +244,8 @@ export function replaceCashFlowTotals(
           set: {
             inflowCents: sql`excluded.inflow_cents`,
             outflowCents: sql`excluded.outflow_cents`,
+            postedCount: sql`excluded.posted_count`,
+            uncategorizedCount: sql`excluded.uncategorized_count`,
             observedAt: sql`excluded.observed_at`,
           },
         });
@@ -263,6 +271,8 @@ export type MonthTotalRow = {
   competence: string;
   inflowCents: number;
   outflowCents: number;
+  postedCount: number;
+  uncategorizedCount: number;
   observedAt: Date;
 };
 
@@ -282,6 +292,8 @@ export async function listMonthTotals(
       competence: cashFlowTotals.competence,
       inflowCents: cashFlowTotals.inflowCents,
       outflowCents: cashFlowTotals.outflowCents,
+      postedCount: cashFlowTotals.postedCount,
+      uncategorizedCount: cashFlowTotals.uncategorizedCount,
       observedAt: cashFlowTotals.observedAt,
     })
     .from(cashFlowTotals)

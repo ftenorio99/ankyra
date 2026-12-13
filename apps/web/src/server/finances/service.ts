@@ -9,6 +9,7 @@ import {
   loanMissingFields,
   loanObligation,
   monthCashFlow,
+  monthCategoryCoverage,
   competenceFromDate,
   summarizeCreditCard,
   summarizeLoans,
@@ -151,7 +152,8 @@ export function buildLoans(
 
 /**
  * Fluxo de caixa de uma competência (RN-29): soma os totais das contas pelo
- * núcleo; sem nenhuma linha, `null` (nunca zeros inventados).
+ * núcleo, com a cobertura de categoria (lançadas sem `categoryId`); sem
+ * nenhuma linha, `null` (nunca zeros inventados).
  */
 export function buildMonthCashFlow(
   rows: readonly MonthTotalRow[],
@@ -160,6 +162,7 @@ export function buildMonthCashFlow(
   const ofMonth = rows.filter((row) => row.competence === competence);
   if (ofMonth.length === 0) return null;
   const totals = monthCashFlow(ofMonth);
+  const coverage = monthCategoryCoverage(ofMonth);
   const oldest = ofMonth.reduce<Date | null>(
     (min, row) => (min === null || row.observedAt < min ? row.observedAt : min),
     null,
@@ -171,6 +174,9 @@ export function buildMonthCashFlow(
     resultCents: totals.resultCents,
     accounts: ofMonth.length,
     syncedAt: oldest?.toISOString() ?? null,
+    postedCount: coverage.postedCount,
+    uncategorizedCount: coverage.uncategorizedCount,
+    categoriesUnavailable: coverage.categoriesUnavailable,
   };
 }
 
@@ -232,7 +238,7 @@ export async function loadFinances(
       state: summary.state,
       observedAt: card.observedAt.toISOString(),
     });
-    const obligation = creditCardObligation(card);
+    const obligation = creditCardObligation(card, today);
     if (obligation) cardObligations.push({ ...obligation, name: card.name });
   }
 

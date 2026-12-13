@@ -774,6 +774,10 @@ describe("fluxo de caixa do mês em GET /api/financas (SPEC-117 CA15/CA16)", () 
         resultCents: -123_456,
         accounts: 1,
         syncedAt: "2026-12-12T12:00:00.000Z",
+        // As transações falsas vêm sem categoryId, como sem o enriquecimento.
+        postedCount: 2,
+        uncategorizedCount: 2,
+        categoriesUnavailable: true,
       },
       previous: {
         competence: "2026-11",
@@ -782,6 +786,9 @@ describe("fluxo de caixa do mês em GET /api/financas (SPEC-117 CA15/CA16)", () 
         resultCents: 300_000,
         accounts: 1,
         syncedAt: "2026-12-12T12:00:00.000Z",
+        postedCount: 1,
+        uncategorizedCount: 1,
+        categoriesUnavailable: true,
       },
     });
     const text = JSON.stringify(body);

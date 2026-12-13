@@ -180,10 +180,10 @@ Uma obrigação é a fatura a vencer de um cartão (a última fatura fechada, co
 | Futura | Vencimento depois de hoje + 30 dias |
 | Sem data | A instituição não informou o vencimento |
 
-As obrigações próximas de RN-27 são a soma das vencidas e das próximas.
+As obrigações próximas de RN-27 são a soma das vencidas e das próximas com valor conhecido. Uma fatura vencida sem pagamento registrado tem valor desconhecido, porque a instituição pode só registrar o pagamento no fechamento seguinte: continua vencida, fica fora da soma e deixa as obrigações incompletas. Com pagamento parcial registrado, o restante continua devido.
 
 ### RN-29 Fluxo de caixa do mês
-Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica, também não. Resultado do mês = entradas − saídas.
+Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica pela categoria de mesma titularidade, também não. Transferência para terceiros conta normalmente. Resultado do mês = entradas − saídas. Quando todas ou a maioria das transações lançadas do mês vêm sem categoria, as transferências próprias não são reconhecidas, e o mês informa isso junto com os totais.
 
 ### RN-30 Estado da saúde financeira e alertas
 Os alertas são fatos, nunca recomendações (`linguagem-e-avisos.md`):

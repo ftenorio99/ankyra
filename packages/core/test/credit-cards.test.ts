@@ -3,7 +3,10 @@ import {
   type CreditCard,
   type CreditCardBill,
   type CreditCardBillInput,
+  classifyObligation,
   creditCardObligation,
+  dueObligationsIncomplete,
+  dueObligationsTotal,
   selectCreditCardBill,
   summarizeCreditCard,
 } from "../src";
@@ -120,13 +123,26 @@ describe("summarizeCreditCard (CA4)", () => {
     ).toBeNull();
   });
 
-  it("RN-28: fatura vencida com valor devido é vencida", () => {
+  it("RN-28: fatura vencida sem pagamento registrado é vencida, com valor desconhecido", () => {
     expect(
       summarizeCreditCard(
         card({ bill: bill({ dueDate: "2026-12-12" }) }),
         TODAY,
-      ).state,
-    ).toBe("overdue");
+      ),
+    ).toMatchObject({
+      billCents: null,
+      billTotalCents: 60_000,
+      state: "overdue",
+    });
+  });
+
+  it("RN-28: fatura vencida com pagamento parcial registrado deixa o restante devido", () => {
+    expect(
+      summarizeCreditCard(
+        card({ bill: bill({ dueDate: "2026-12-12", paidCents: 20_000 }) }),
+        TODAY,
+      ),
+    ).toMatchObject({ billCents: 40_000, state: "overdue" });
   });
 
   it("RN-28: fatura paga a partir do fechamento é quitada, vencida ou não", () => {
@@ -207,7 +223,7 @@ describe("summarizeCreditCard (CA4)", () => {
 
 describe("creditCardObligation (CA4)", () => {
   it("RN-28: a fatura a vencer vira obrigação com o valor devido e o vencimento", () => {
-    expect(creditCardObligation(card())).toEqual({
+    expect(creditCardObligation(card(), TODAY)).toEqual({
       source: "credit_card",
       amountCents: 60_000,
       dueDate: "2026-12-20",
@@ -215,28 +231,71 @@ describe("creditCardObligation (CA4)", () => {
   });
 
   it("RN-28: sem fatura, fatura zerada ou paga não é obrigação", () => {
-    expect(creditCardObligation(card({ bill: null }))).toBeNull();
+    expect(creditCardObligation(card({ bill: null }), TODAY)).toBeNull();
     expect(
-      creditCardObligation(card({ bill: bill({ totalCents: 0 }) })),
+      creditCardObligation(card({ bill: bill({ totalCents: 0 }) }), TODAY),
     ).toBeNull();
     expect(
-      creditCardObligation(card({ bill: bill({ totalCents: -100 }) })),
+      creditCardObligation(card({ bill: bill({ totalCents: -100 }) }), TODAY),
     ).toBeNull();
     expect(
-      creditCardObligation(card({ bill: bill({ paidCents: 60_000 }) })),
+      creditCardObligation(card({ bill: bill({ paidCents: 60_000 }) }), TODAY),
     ).toBeNull();
   });
 
   it("RN-28: o limite usado não entra na obrigação", () => {
     expect(
-      creditCardObligation(card({ usedLimitCents: 999_999 }))?.amountCents,
+      creditCardObligation(card({ usedLimitCents: 999_999 }), TODAY)
+        ?.amountCents,
     ).toBe(60_000);
+  });
+
+  it("RN-28: fatura vencida sem pagamento registrado é obrigação de valor desconhecido", () => {
+    // Nos conectores reais o pagamento só aparece quando a fatura seguinte
+    // fecha: a falta dele não prova que a fatura está em aberto.
+    const overdue = bill({ dueDate: "2026-12-12" });
+    expect(creditCardObligation(card({ bill: overdue }), TODAY)).toEqual({
+      source: "credit_card",
+      amountCents: null,
+      dueDate: "2026-12-12",
+    });
+    // Vence hoje: ainda a vencer, com o valor cheio.
+    expect(
+      creditCardObligation(card({ bill: bill({ dueDate: TODAY }) }), TODAY)
+        ?.amountCents,
+    ).toBe(60_000);
+    // Com pagamento parcial registrado, o restante continua devido.
+    expect(
+      creditCardObligation(
+        card({ bill: { ...overdue, paidCents: 10_000 } }),
+        TODAY,
+      )?.amountCents,
+    ).toBe(50_000);
+  });
+
+  it("RN-28: a vencida de valor desconhecido fica fora da soma e marca incompleto", () => {
+    const obligation = creditCardObligation(
+      card({ bill: bill({ dueDate: "2026-12-01" }) }),
+      TODAY,
+    );
+    expect(obligation).not.toBeNull();
+    const list = [obligation!];
+    expect(classifyObligation(obligation!, TODAY)).toBe("overdue");
+    expect(dueObligationsTotal(list, TODAY)).toBe(0);
+    expect(dueObligationsIncomplete(list, TODAY)).toBe(true);
+  });
+
+  it("recusa data de referência inválida", () => {
+    expect(() => creditCardObligation(card(), "2026-02-30")).toThrow(
+      RangeError,
+    );
   });
 
   it("RN-28: fatura de valor não informado é obrigação sem valor", () => {
     expect(
       creditCardObligation(
         card({ bill: bill({ totalCents: null, paidCents: null }) }),
+        TODAY,
       ),
     ).toEqual({
       source: "credit_card",

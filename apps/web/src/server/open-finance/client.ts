@@ -279,7 +279,11 @@ export class PluggyClient {
    * Lista uma página de transações de uma conta por cursor (SPEC-117):
    * `GET /v2/transactions`. O endpoint por página (`/transactions`) é removido
    * pela Pluggy em 31/12/2026. O cursor seguinte é extraído de `next` (uma
-   * query string pronta) por `URLSearchParams`, nunca concatenado cru.
+   * query string relativa, `?accountId=…&after=…`, sem host nem caminho) por
+   * `URLSearchParams`, já decodificado, nunca concatenado cru. Quem decide o
+   * tamanho da página é o servidor (500): a API recusa com `400` parâmetros
+   * fora da lista documentada (`pageSize`, `page`, `from`, `to`...), por isso
+   * só vão `accountId`, `dateFrom`, `dateTo` e `after`.
    */
   async listTransactions(
     accountId: string,

@@ -227,9 +227,11 @@ Fluxo de caixa do mês (RN-29): só os totais de entradas e saídas por conta de
 | `competence`    | text        | `AAAA-MM` (`CHECK` `cash_flow_totals_competence_format`)           |
 | `inflow_cents`  | bigint      | entradas lançadas da competência                                   |
 | `outflow_cents` | bigint      | saídas lançadas da competência                                     |
+| `posted_count`  | integer     | transações lançadas da competência (padrão 0)                      |
+| `uncategorized_count` | integer | lançadas sem `categoryId` (padrão 0)                            |
 | `observed_at`   | timestamptz | data da origem do conjunto (`transactions_synced_at`), nunca `now` |
 
-PK `(account_id, competence)` e índice em `user_id`. `CHECK` `cash_flow_totals_non_negative`: entradas e saídas nunca negativas. Não há `connection_id`: a conexão vem pela junção com `accounts`, e a FK em cascata apaga os totais quando a conta some ou a conexão é apagada.
+PK `(account_id, competence)` e índice em `user_id`. `CHECK` `cash_flow_totals_non_negative`: entradas e saídas nunca negativas. `CHECK` `cash_flow_totals_counts`: `0 <= uncategorized_count <= posted_count`. As contagens servem para alertar quando o enriquecimento de categoria parou (RN-29); não identificam transação nenhuma. Não há `connection_id`: a conexão vem pela junção com `accounts`, e a FK em cascata apaga os totais quando a conta some ou a conexão é apagada.
 
 `connections` ganha `transactions_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `transactions_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. Só as contas com `kind = 'deposit'` e `currency_code = 'BRL'` ganham totais, sempre da competência corrente e da anterior (pela data de São Paulo). A troca é monotônica por `transactions_synced_at`, sob a mesma trava por `itemId`: data anterior à gravada é descartada; igual ou posterior **substitui** todos os totais da conexão (nunca soma), o que apaga a competência que saiu da janela e as contas que deixaram de ser elegíveis. A data igual também regrava porque a janela depende do dia: na virada do mês, o mesmo conjunto produz competências diferentes.
 

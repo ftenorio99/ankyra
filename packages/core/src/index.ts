@@ -175,8 +175,14 @@ export {
 export {
   type CashFlowTotals,
   type CashFlowTransaction,
+  type CategoryCoverage,
+  type CompetenceCashFlow,
   type MonthCashFlow,
+  type MonthCategoryCoverage,
+  OWN_TRANSFER_CATEGORY_GROUP,
   cashFlowByCompetence,
   countsInCashFlow,
+  isOwnTransferCategory,
   monthCashFlow,
+  monthCategoryCoverage,
 } from "./cash-flow";

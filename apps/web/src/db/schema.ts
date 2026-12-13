@@ -622,6 +622,10 @@ export const cashFlowTotals = pgTable(
     competence: text("competence").notNull(),
     inflowCents: bigint("inflow_cents", { mode: "number" }).notNull(),
     outflowCents: bigint("outflow_cents", { mode: "number" }).notNull(),
+    // Transações lançadas da competência e quantas vieram sem `categoryId`
+    // (enriquecimento de categoria ausente): só contagens, nunca transações.
+    postedCount: integer("posted_count").notNull().default(0),
+    uncategorizedCount: integer("uncategorized_count").notNull().default(0),
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
   },
   (table) => [
@@ -634,6 +638,10 @@ export const cashFlowTotals = pgTable(
     check(
       "cash_flow_totals_non_negative",
       sql`${table.inflowCents} >= 0 AND ${table.outflowCents} >= 0`,
+    ),
+    check(
+      "cash_flow_totals_counts",
+      sql`${table.uncategorizedCount} >= 0 AND ${table.uncategorizedCount} <= ${table.postedCount}`,
     ),
   ],
 );

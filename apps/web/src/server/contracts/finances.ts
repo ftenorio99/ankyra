@@ -132,6 +132,15 @@ export type MonthCashFlowDto = {
   accounts: number;
   /** Menor data da origem entre essas contas (ISO). */
   syncedAt: string | null;
+  /** Transações lançadas da competência, somadas das contas. */
+  postedCount: number;
+  /** Lançadas sem categoria (enriquecimento ausente ou interrompido). */
+  uncategorizedCount: number;
+  /**
+   * Todas ou a maioria das lançadas vieram sem categoria: as transferências
+   * entre contas próprias não são reconhecidas e podem inflar o mês.
+   */
+  categoriesUnavailable: boolean;
 };
 
 /** Fluxo de caixa do mês corrente e do anterior (SPEC-117). */

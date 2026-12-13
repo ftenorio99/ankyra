@@ -267,21 +267,40 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
       card("c1", "Próximo", 20_000, "2026-12-20", at),
       card("c2", "Vencido", 30_000, "2026-12-10", at),
       card("c3", "Zerado", 0, "2026-12-01", at),
+      card(
+        "c4",
+        "Vencido parcial",
+        50_000,
+        "2026-12-11",
+        at,
+        1_000_000,
+        50_000,
+        10_000,
+      ),
     ]);
     const finances = await loadFinances(db, USER, {
       environment: "sandbox",
       now: NOW,
     });
+    // A vencida sem pagamento registrado tem valor desconhecido: fica fora da
+    // soma e marca as obrigações como incompletas. A parcial soma o restante.
     expect(finances.obrigacoes).toEqual({
       considered: true,
-      dueTotalCents: 50_000,
-      incomplete: false,
+      dueTotalCents: 60_000,
+      incomplete: true,
       items: [
         {
           source: "credit_card",
           name: "Vencido",
-          amountCents: 30_000,
+          amountCents: null,
           dueDate: "2026-12-10",
+          state: "overdue",
+        },
+        {
+          source: "credit_card",
+          name: "Vencido parcial",
+          amountCents: 40_000,
+          dueDate: "2026-12-11",
           state: "overdue",
         },
         {
@@ -292,6 +311,13 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
           state: "upcoming",
         },
       ],
+    });
+    expect(
+      finances.cartoes.items.find((item) => item.name === "Vencido"),
+    ).toMatchObject({
+      billCents: null,
+      billTotalCents: 30_000,
+      state: "overdue",
     });
     // O cartão zerado continua em `cartoes`, quitado.
     expect(
@@ -688,7 +714,10 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
     itemId: string,
     environment: string,
     observedAt: Date,
-    perAccount: Record<string, Record<string, [number, number]>>,
+    perAccount: Record<
+      string,
+      Record<string, [number, number] | [number, number, number, number]>
+    >,
   ) {
     await seed(
       itemId,
@@ -712,11 +741,13 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
       competences: ["2026-11", "2026-12"],
       totals: rows.flatMap((row) =>
         Object.entries(perAccount[row.source]!).map(
-          ([competence, [inflow, outflow]]) => ({
+          ([competence, [inflow, outflow, posted = 0, uncategorized = 0]]) => ({
             accountId: row.id,
             competence,
             inflowCents: inflow,
             outflowCents: outflow,
+            postedCount: posted,
+            uncategorizedCount: uncategorized,
           }),
         ),
       ),
@@ -742,6 +773,9 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
         resultCents: -100_000,
         accounts: 2,
         syncedAt: older.toISOString(),
+        postedCount: 0,
+        uncategorizedCount: 0,
+        categoriesUnavailable: false,
       },
       previous: {
         competence: "2026-11",
@@ -750,7 +784,31 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
         resultCents: 80_000,
         accounts: 1,
         syncedAt: at.toISOString(),
+        postedCount: 0,
+        uncategorizedCount: 0,
+        categoriesUnavailable: false,
       },
+    });
+  });
+
+  it("CA19: RN-29 soma as lançadas sem categoria das contas e marca categorias indisponíveis pela maioria", async () => {
+    await seedTotals("item-1", "sandbox", at, {
+      a: { "2026-11": [1_000, 0, 10, 1], "2026-12": [1_000, 0, 4, 4] },
+      b: { "2026-11": [1_000, 0, 10, 4], "2026-12": [1_000, 0, 2, 1] },
+    });
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(mes.current).toMatchObject({
+      postedCount: 6,
+      uncategorizedCount: 5,
+      categoriesUnavailable: true,
+    });
+    expect(mes.previous).toMatchObject({
+      postedCount: 20,
+      uncategorizedCount: 5,
+      categoriesUnavailable: false,
     });
   });
 

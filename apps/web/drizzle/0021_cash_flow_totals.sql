@@ -4,10 +4,13 @@ CREATE TABLE "cash_flow_totals" (
 	"competence" text NOT NULL,
 	"inflow_cents" bigint NOT NULL,
 	"outflow_cents" bigint NOT NULL,
+	"posted_count" integer DEFAULT 0 NOT NULL,
+	"uncategorized_count" integer DEFAULT 0 NOT NULL,
 	"observed_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "cash_flow_totals_account_id_competence_pk" PRIMARY KEY("account_id","competence"),
 	CONSTRAINT "cash_flow_totals_competence_format" CHECK ("cash_flow_totals"."competence" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
-	CONSTRAINT "cash_flow_totals_non_negative" CHECK ("cash_flow_totals"."inflow_cents" >= 0 AND "cash_flow_totals"."outflow_cents" >= 0)
+	CONSTRAINT "cash_flow_totals_non_negative" CHECK ("cash_flow_totals"."inflow_cents" >= 0 AND "cash_flow_totals"."outflow_cents" >= 0),
+	CONSTRAINT "cash_flow_totals_counts" CHECK ("cash_flow_totals"."uncategorized_count" >= 0 AND "cash_flow_totals"."uncategorized_count" <= "cash_flow_totals"."posted_count")
 );
 --> statement-breakpoint
 ALTER TABLE "connections" ADD COLUMN "transactions_status" text;--> statement-breakpoint

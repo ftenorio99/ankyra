@@ -901,6 +901,9 @@ describe("fluxo de caixa do mês (SPEC-117 CA17)", () => {
       competence: ["text", "NO"],
       inflow_cents: ["bigint", "NO"],
       outflow_cents: ["bigint", "NO"],
+      // Só contagens das lançadas e das sem categoria (RN-29).
+      posted_count: ["integer", "NO"],
+      uncategorized_count: ["integer", "NO"],
       observed_at: ["timestamp with time zone", "NO"],
     };
     expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());

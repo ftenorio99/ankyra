@@ -13,14 +13,12 @@ import { signedCentsFrom } from "./money";
 /**
  * Normalização das transações das contas de depósito (SPEC-117, RN-29). Lê só
  * `id`, `date`, `type`, `status`, `amount`, `currencyCode`,
- * `amountInAccountCurrency` e `category`; nunca `description`,
+ * `amountInAccountCurrency` e `categoryId`; nunca `category` (o texto),
+ * `description`,
  * `descriptionRaw`, `paymentData`, `merchant`, `creditCardMetadata` nem
  * `balance` (minimização, ADR 0011). As transações vivem só na memória durante
  * a sincronização: o banco guarda apenas os totais por conta e competência.
  */
-
-/** Categoria da Pluggy para transferência entre contas do mesmo titular. */
-export const OWN_TRANSFER_CATEGORY_PREFIX = "same person transfer";
 
 const BRL = "BRL";
 
@@ -67,17 +65,16 @@ export function normalizeTransaction(
   const cents = signedCentsFrom(rawAmount);
   if (!cents.ok || cents.cents === null) return null;
 
-  const category = stringField(resource, "category");
-  const ownTransfer =
-    category !== null &&
-    category.trim().toLowerCase().startsWith(OWN_TRANSFER_CATEGORY_PREFIX);
+  // O código da categoria decide a transferência própria no núcleo (grupo
+  // `04`); ausente quando o enriquecimento de categorias não veio.
+  const categoryId = stringField(resource, "categoryId")?.trim() ?? null;
 
   return {
     status,
     direction,
     amountCents: Math.abs(cents.cents),
     date,
-    ownTransfer,
+    categoryId,
   };
 }
 

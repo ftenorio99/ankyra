@@ -58,14 +58,18 @@ async function seedAccount(
 
 function totals(
   accountId: string,
-  values: Record<string, [number, number]>,
+  values: Record<string, [number, number] | [number, number, number, number]>,
 ): CashFlowTotalValues[] {
-  return Object.entries(values).map(([competence, [inflow, outflow]]) => ({
-    accountId,
-    competence,
-    inflowCents: inflow,
-    outflowCents: outflow,
-  }));
+  return Object.entries(values).map(
+    ([competence, [inflow, outflow, posted = 0, uncategorized = 0]]) => ({
+      accountId,
+      competence,
+      inflowCents: inflow,
+      outflowCents: outflow,
+      postedCount: posted,
+      uncategorizedCount: uncategorized,
+    }),
+  );
 }
 
 function replace(
@@ -178,6 +182,55 @@ describe("replaceCashFlowTotals (SPEC-117 CA8/CA12)", () => {
       { accountId: account, competence: "2026-11", inflow: 100, outflow: 50 },
       { accountId: account, competence: "2026-12", inflow: 300, outflow: 20 },
     ]);
+  });
+
+  it("CA19: RN-29 grava e substitui as lançadas e as sem categoria por conta e competência", async () => {
+    const connectionId = await seedConnection();
+    const account = await seedAccount(connectionId, "a");
+    const counts = async () =>
+      db
+        .select({
+          competence: cashFlowTotals.competence,
+          posted: cashFlowTotals.postedCount,
+          uncategorized: cashFlowTotals.uncategorizedCount,
+        })
+        .from(cashFlowTotals)
+        .orderBy(cashFlowTotals.competence);
+    await replace(
+      connectionId,
+      T1,
+      totals(account, {
+        "2026-11": [100, 50, 8, 8],
+        "2026-12": [300, 0, 5, 1],
+      }),
+    );
+    expect(await counts()).toEqual([
+      { competence: "2026-11", posted: 8, uncategorized: 8 },
+      { competence: "2026-12", posted: 5, uncategorized: 1 },
+    ]);
+    await replace(
+      connectionId,
+      T2,
+      totals(account, {
+        "2026-11": [100, 50, 8, 0],
+        "2026-12": [300, 0, 6, 0],
+      }),
+    );
+    expect(await counts()).toEqual([
+      { competence: "2026-11", posted: 8, uncategorized: 0 },
+      { competence: "2026-12", posted: 6, uncategorized: 0 },
+    ]);
+  });
+
+  it("CA17: o banco recusa mais sem categoria que lançadas", async () => {
+    const connectionId = await seedConnection();
+    const account = await seedAccount(connectionId, "a");
+    await expect(
+      replace(connectionId, T1, totals(account, { "2026-12": [1, 1, 1, 2] }), [
+        "2026-12",
+      ]),
+    ).rejects.toThrow();
+    expect(await stored()).toEqual([]);
   });
 
   it("CA12: data anterior à gravada é stale e não muda nada", async () => {
@@ -464,6 +517,8 @@ describe("listMonthTotals (SPEC-117 CA15)", () => {
         competence: "2026-12",
         inflowCents: 20,
         outflowCents: 1,
+        postedCount: 0,
+        uncategorizedCount: 0,
         observedAt: T1,
       },
     ]);
