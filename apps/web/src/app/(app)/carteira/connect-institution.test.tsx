@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConnectionDto } from "../../../server/contracts/open-finance";
-import { ConnectInstitution, isSyncStale } from "./connect-institution";
+import {
+  ConnectInstitution,
+  accountsStatusLabel,
+  isSyncStale,
+} from "./connect-institution";
 
 function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
   return {
@@ -15,12 +20,16 @@ function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
     lastAcquired: true,
     lastRejected: 0,
     lastSyncedAt: "2026-12-08T12:00:00.000Z",
+    accountsStatus: null,
+    accountsSyncedAt: null,
     ...overrides,
   };
 }
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
 });
 
 describe("frescor em ConnectInstitution (SPEC-85 CA7)", () => {
@@ -57,5 +66,92 @@ describe("frescor em ConnectInstitution (SPEC-85 CA7)", () => {
     expect(
       screen.getByText(/Sincronização desatualizada \(há mais de 7 dias\)\./),
     ).toBeInTheDocument();
+  });
+});
+
+describe("estado das contas (SPEC-113 CA15)", () => {
+  it("rótulos de cada estado das contas", () => {
+    expect(accountsStatusLabel("not_authorized")).toBe(
+      "precisa autorizar contas",
+    );
+    expect(accountsStatusLabel("failed")).toBe(
+      "contas não atualizadas na última tentativa",
+    );
+    expect(accountsStatusLabel("ok")).toBeNull();
+    expect(accountsStatusLabel(null)).toBeNull();
+  });
+
+  it("texto da seção cita o saldo das contas", () => {
+    render(
+      <ConnectInstitution initialConnections={[]} environment="sandbox" />,
+    );
+    expect(
+      screen.getByText(
+        "Conecte uma instituição para trazer as posições e o saldo das contas automaticamente.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("CA15: not_authorized mostra o estado, Sincronizar novamente e Reautorizar, que pede o token com o itemId e abre o widget", async () => {
+    vi.stubEnv("NEXT_PUBLIC_FAKE_CONNECT", "1");
+    const calls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({
+          url,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (url === "/api/open-finance/token") {
+          return new Response(JSON.stringify({ connectToken: "tok" }), {
+            status: 200,
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            connections: [conn({ accountsStatus: "not_authorized" })],
+          }),
+          { status: 200 },
+        );
+      }),
+    );
+    const connection = conn({ accountsStatus: "not_authorized" });
+    render(
+      <ConnectInstitution
+        initialConnections={[connection]}
+        environment="sandbox"
+      />,
+    );
+    expect(screen.getByText(/precisa autorizar contas/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Sincronizar novamente" }),
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reautorizar" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("fake-connect")).toBeInTheDocument(),
+    );
+    expect(calls).toContainEqual({
+      url: "/api/open-finance/token",
+      body: { itemId: connection.itemId },
+    });
+  });
+
+  it("CA15: failed mostra o estado sem botão novo; ok não acrescenta nada", () => {
+    render(
+      <ConnectInstitution
+        initialConnections={[
+          conn({ id: "a", accountsStatus: "failed" }),
+          conn({ id: "b", accountsStatus: "ok", connectorName: "Nubank" }),
+        ]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getByText(/contas não atualizadas na última tentativa/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reautorizar" })).toBeNull();
+    expect(screen.queryByText(/precisa autorizar contas/)).toBeNull();
   });
 });

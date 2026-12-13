@@ -391,3 +391,75 @@ describe("PlanSimulator: imposto estimado (CA13, RN-15)", () => {
     expect(screen.queryByText(TAX_NOTE)).not.toBeInTheDocument();
   });
 });
+
+describe("PlanSimulator: aporte sugerido pelo saldo (SPEC-114 CA12)", () => {
+  const SUGGESTION = {
+    status: "available" as const,
+    suggestedCents: 449_900,
+    availableCashCents: 800_000,
+    reserveCents: 200_000,
+    dueObligationsCents: 150_050,
+    obligationsConsidered: true,
+    syncedAt: "2026-12-12T12:00:00.000Z",
+  };
+
+  function renderWithSuggestion() {
+    return render(
+      <PlanSimulator
+        initial={V2}
+        initialContributionText="5.000,00"
+        suggestion={SUGGESTION}
+        now="2026-12-13T12:00:00.000Z"
+      />,
+    );
+  }
+  const useButton = () =>
+    screen.getByRole("button", { name: "Usar R$ 4.499 como aporte" });
+
+  it("RN-27: ao abrir, o campo tem o aporte padrão e nada é pedido", async () => {
+    renderWithSuggestion();
+    expect(field()).toHaveValue("5.000,00");
+    await advance(1_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("RN-27: 'Usar' copia 4.499,00 para o campo e recalcula na hora, sem a espera", async () => {
+    fetchMock.mockImplementation(() => reply(simulationOf(449_900)));
+    renderWithSuggestion();
+    fireEvent.click(useButton());
+    expect(field()).toHaveValue("4.499,00");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1]?.body))).toEqual({
+      contributionCents: 449_900,
+      mode: "contribution",
+    });
+    await advance(0);
+    expect(screen.getByText("R$ 4.499,00")).toBeInTheDocument();
+  });
+
+  it("RN-27: 'Usar' cancela o pedido pendente da digitação", async () => {
+    fetchMock.mockImplementation(() => reply(simulationOf(449_900)));
+    renderWithSuggestion();
+    type("1.234,00");
+    fireEvent.click(useButton());
+    await advance(1_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(field()).toHaveValue("4.499,00");
+  });
+
+  it("RN-27: depois de 'Usar', o valor digitado fica e nada o troca", async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      reply(simulationOf(JSON.parse(String(init?.body)).contributionCents)),
+    );
+    renderWithSuggestion();
+    type("2.000,00");
+    await advance(1_000);
+    expect(field()).toHaveValue("2.000,00");
+    fireEvent.click(useButton());
+    await advance(0);
+    type("1.000,00");
+    await advance(1_000);
+    expect(field()).toHaveValue("1.000,00");
+    expect(screen.getByText("R$ 1.000,00")).toBeInTheDocument();
+  });
+});

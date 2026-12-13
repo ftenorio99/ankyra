@@ -20,9 +20,10 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/evolucao`                                              | Janela e séries em base 100 (cota teórica, CDI, LCI 92%) e a cota real, que a rota lê dos fechamentos do usuário da sessão; as referências dos testes são da #54                                                                                                                                                                                           | RN-16 a RN-18        |
 | `GET /api/aprender`                                              | Lições com a leitura de cada uma e o progresso                                                                                                                                                                                                                                             | RF-50                |
 | `POST /api/aprender/:licao/lida`                                 | Corpo: `{ read }`. Marca ou desmarca; idempotente                                                                                                                                                                                                                                          | RF-50                |
-| `GET /api/preferencias` · `PUT /api/preferencias`                | Tema, aporte padrão, arredondamento                                                                                                                                                                                                                                                        | RN-09                |
+| `GET /api/preferencias` · `PATCH /api/preferencias`              | Tema, aporte padrão, reserva (`reserveCents`, SPEC-114), ordem mínima e arredondamento. `PATCH` é parcial; `reserveCents` é inteiro de 0 a 99.999.999.999.999 centavos, e negativo, fracionário, texto ou acima do teto dá 422 `dados-invalidos` com `campos: [{ "campo": "reserveCents" }]`, sem o valor. `GET` sem linha devolve `reserveCents: 0` | RN-09, RN-27 |
 | `GET /api/exportar`                                              | CSV dos fechamentos                                                                                                                                                                                                                                                                        |                      |
 | `POST /api/jobs/selic` · `focus` · `series-mensais` · `open-finance` · `lembretes` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
+| `GET /api/financas`                                              | Finanças do usuário (épico 9): nesta etapa, o bloco `caixa` (caixa disponível). Só lê o banco | RN-26 |
 | `GET /api/saude`                                                 | Estado do app e frescor por fonte (`source_freshness`), sem dados pessoais nem texto de erro; 503 `banco-indisponivel` sem banco                                                                                                                                                           | RN-23                |
 
 ## Contratos
@@ -190,6 +191,18 @@ Esquemas em `apps/web/src/server/contracts/positions.ts`. Campos em inglês (os 
 - A cota teórica usa aporte inicial de 100000 e mensal de 5000 fixos: `theoretical`, `cdi` e `lci` são iguais para qualquer usuário. Só `real` depende do usuário, e a rota lê só os fechamentos do usuário da sessão.
 - Um mês final sem as seis classes encerra a série sem erro; um mês faltando no meio dá 503 `serie-incompleta`. `USD` e meses depois de `fim` são ignorados. Depois de 2029-10 a série continua e só `window.month` para em 36.
 - 401 `nao-autenticado` sem sessão, antes de ler os fechamentos; 503 `serie-incompleta` e `banco-indisponivel` (também quando a leitura dos fechamentos falha). Toda resposta leva `Cache-Control: no-store`, e o log traz só a classe do erro (e a competência que falta dos retornos), nunca valores, competências do usuário nem o id dele.
+
+### Finanças (`/api/financas`, SPEC-113)
+
+`GET /api/financas` não tem corpo nem parâmetros. Devolve as finanças do usuário da sessão, montadas por `loadFinances` (`server/finances/service.ts`), o mesmo serviço que a Carteira usa no servidor. Só lê o banco, nunca a Pluggy. Cada spec do épico 9 acrescenta o seu bloco ao mesmo DTO (`caixa`, depois `cartoes`, `emprestimos`, `mes`, `obrigacoes`, `estado`).
+
+- 200 com `FinancesDto`: `{ caixa: CashDto }`, com `CashDto = { totalCents, syncedAt, stale, accounts }`. `totalCents` é o caixa disponível de RN-26 (`availableCash` do núcleo), nunca negativo; `syncedAt` é a data da origem da conta mais antiga que entrou (ISO), ou `null` sem conta; `stale` é `true` quando ela passou de 7 dias; `accounts` é quantas contas entraram. Nunca lista contas individuais.
+- Só entram contas de conexões do ambiente configurado (`PLUGGY_ENVIRONMENT`): sandbox e produção não se misturam.
+- 401 `nao_autenticado` sem sessão, respondido pelo `proxy.ts` antes da rota (o handler mantém a defesa com `nao-autenticado`, que a rota real não alcança); 503 `banco-indisponivel` quando o banco falha. Outros métodos respondem 405. Toda resposta leva `Cache-Control: no-store`, e o log traz só a classe do erro.
+
+### Open Finance: estado das contas na conexão (SPEC-113)
+
+`ConnectionDto` (em `GET /api/open-finance/conexoes` e na resposta do `POST`) ganha `accountsStatus` (`"ok" | "not_authorized" | "failed" | null`; nulo = ainda não tentado) e `accountsSyncedAt` (ISO ou `null`). O `POST /api/open-finance/token` passa a pedir à Pluggy os produtos `REQUESTED_PRODUCTS` (`INVESTMENTS`, `ACCOUNTS`, `CREDIT_CARDS`, `TRANSACTIONS`, `LOANS`), com e sem `itemId`. A resposta, os contadores do job e o `source_freshness` continuam refletindo só os investimentos.
 
 ## Interfaces futuras
 

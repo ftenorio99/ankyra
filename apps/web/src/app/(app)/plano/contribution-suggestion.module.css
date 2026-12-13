@@ -1,0 +1,7 @@
+/* Linha "Sugerido pelo saldo" (SPEC-114): texto e botão "Usar" lado a lado. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

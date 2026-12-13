@@ -25,6 +25,7 @@ export default async function ProfilePage() {
         <PlanPreferencesForm
           initial={{
             defaultContributionCents: prefs.defaultContributionCents,
+            reserveCents: prefs.reserveCents,
             minOrderCents: prefs.minOrderCents,
             roundLotCents: prefs.roundLotCents,
           }}

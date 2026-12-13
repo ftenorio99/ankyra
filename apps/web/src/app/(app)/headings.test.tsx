@@ -18,6 +18,11 @@ vi.mock("../../server/positions/session-positions", () => ({
 vi.mock("../../server/open-finance/session-connections", () => ({
   loadSessionConnections: async () => [],
 }));
+vi.mock("../../server/finances/session-finances", () => ({
+  loadSessionFinances: async () => ({
+    caixa: { totalCents: 0, syncedAt: null, stale: false, accounts: 0 },
+  }),
+}));
 vi.mock("../../server/open-finance/session-investments", () => ({
   loadSessionInvestmentReviewSummary: async () => ({
     totalCount: 0,
@@ -30,6 +35,7 @@ vi.mock("../../server/plan/session-plan", () => ({
   loadSessionPlan: async () => ({
     status: "ready",
     defaultContributionCents: 500_000,
+    suggestion: null,
     simulation: {
       competence: "2026-11",
       planType: "contribution",

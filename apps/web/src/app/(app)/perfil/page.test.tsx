@@ -18,6 +18,7 @@ const PREFS = {
   defaultContributionCents: 500_000,
   minOrderCents: 10_000,
   roundLotCents: 1_000,
+  reserveCents: 200_000,
   methodologyVersion: "v1",
 };
 
@@ -47,6 +48,19 @@ describe("Perfil (SPEC-50 CA6, CA12)", () => {
     expect(screen.getByLabelText(/Ordem mínima/)).toHaveValue("100,00");
     expect(screen.getByLabelText(/Múltiplo de arredondamento/)).toHaveValue(
       "10,00",
+    );
+  });
+
+  it("SPEC-114 CA7: a reserva abre com o valor salvo, depois do aporte padrão, com a nota", async () => {
+    await renderWith();
+    const reserve = screen.getByLabelText(/Reserva/);
+    expect(reserve).toHaveValue("2.000,00");
+    expect(reserve).toHaveAccessibleDescription(
+      "Valor que fica na conta e não entra no aporte sugerido pelo saldo.",
+    );
+    const inputs = screen.getAllByRole("textbox").map((input) => input.id);
+    expect(inputs.indexOf("reserveCents")).toBe(
+      inputs.indexOf("defaultContributionCents") + 1,
     );
   });
 

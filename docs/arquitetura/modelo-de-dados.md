@@ -22,6 +22,8 @@ Uma linha por usuário.
 | `metodologia_versao`     | text         | `v1`                         |
 | `atualizado_em`          | timestamptz  |                              |
 
+No código, a tabela é `preferences`, com colunas em inglês. A SPEC-114 (migração `0018_preferences_reserve.sql`) acrescenta `reserve_cents bigint not null default 0`, com `CHECK (reserve_cents >= 0)` (`preferences_reserve_cents_non_negative`): a reserva que fica na conta e sai do aporte sugerido pelo saldo (RN-27). As linhas existentes ficam com 0. A reserva não entra no cálculo das ordens.
+
 ### `posicoes`
 
 Posição atual de cada ativo do usuário.
@@ -153,6 +155,36 @@ Avisos enviados pelo Telegram (SPEC-94). Uma linha por evento, gravada só depoi
 | `sent_at` | timestamptz | instante do envio                                                                                  |
 
 Índice único `notification_log_kind_key_idx` em `(kind, key)`: o mesmo evento nunca é registrado duas vezes.
+
+### `accounts` e o estado por recurso em `connections` (SPEC-113)
+
+Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). Sem número de conta, agência, CPF/CNPJ nem titular (minimização, ADR 0011): `name` é o nome do produto ou um rótulo fixo do subtipo. Migração `0017`.
+
+| Coluna                    | Tipo           | Observação                                                                                 |
+| ------------------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| `id`                      | uuid; PK       | `gen_random_uuid()`                                                                        |
+| `connection_id`           | uuid           | FK `connections.id`, `ON DELETE CASCADE`                                                   |
+| `user_id`                 | text           | FK `user.id`, `ON DELETE CASCADE`                                                          |
+| `source_account_id`       | text           | `id` da conta na Pluggy                                                                    |
+| `kind`                    | text           | `CHECK IN ('deposit', 'credit_card')`: `BANK` → `deposit`, `CREDIT` → `credit_card`        |
+| `subtype`                 | text, nulo     | como vem da Pluggy (`CHECKING_ACCOUNT`, `SAVINGS_ACCOUNT`, `CREDIT_CARD`)                  |
+| `name`                    | text           | nome do produto; texto com 4 ou mais dígitos vira o rótulo do subtipo                      |
+| `balance_cents`           | bigint, nulo   | depósito: saldo contábil (`closingBalance ?? balance`); cartão: fatura aberta. Com sinal   |
+| `available_balance_cents` | bigint, nulo   | só depósito: saldo disponível (`balance`). Com sinal                                       |
+| `credit_limit_cents`      | bigint, nulo   | só cartão                                                                                  |
+| `balance_due_date`        | date, nulo     | só cartão: vencimento da fatura                                                            |
+| `currency_code`           | text, nulo     | moeda não-BRL fica com os valores nulos                                                    |
+| `observed_at`             | timestamptz    | data da origem, igual para o conjunto da conexão                                           |
+| `created_at`, `updated_at` | timestamptz   |                                                                                            |
+
+Índice único `accounts_source_idx` em `(connection_id, source_account_id)` e índice em `user_id`. `CHECK` `accounts_card_fields_only_on_cards`: limite e vencimento só em cartão.
+
+**Estado por recurso em `connections`.** Cada recurso coletado além dos investimentos tem duas colunas, no padrão `<recurso>_status` e `<recurso>_synced_at`:
+
+- `<recurso>_status`: text, nulo, `CHECK IN ('ok', 'not_authorized', 'failed')`. Nulo quer dizer "ainda não tentado".
+- `<recurso>_synced_at`: timestamptz, nulo. Data da origem do último conjunto válido do recurso; a troca do conjunto é monotônica por ela.
+
+A SPEC-113 cria `accounts_status` e `accounts_synced_at`. Uma falha num recurso grava só o status e mantém o último conjunto válido; os investimentos não são afetados.
 
 ## Regras de integridade
 
