@@ -75,7 +75,7 @@ Na mesma sincronização dos investimentos, trazer as contas (de depósito e de 
      - `credit_limit_cents` vem de `creditData.creditLimit`, que não pode ser negativo: limite negativo rejeita a conta.
      - `balance_due_date` vem de `creditData.balanceDueDate`, quando for uma data `AAAA-MM-DD` válida. Data malformada vira `null` sem rejeitar a conta.
      - `available_balance_cents` fica nulo.
-   - **Conversão:** `money.ts` ganha `signedCentsFrom(value)`. Ela segue a mesma regra decimal-exata de `centsFrom` ("meio para longe de zero", simétrica), mas aceita o sinal: `-10.005` dá `-1001`. Também ganha `convertAccountMoney(resource)`. `centsFrom` e `convertInvestmentMoney` não mudam. Valor malformado ou com overflow rejeita a conta.
+   - **Conversão:** `money.ts` ganha `signedCentsFrom(value)`. Ela segue a mesma regra decimal-exata de `centsFrom` ("meio para longe de zero", simétrica), mas aceita o sinal: `-10.005` dá `-1001`. Também ganha `convertAccountMoney(resource, kind)`, que só lê o campo do tipo da conta: `closingBalance` na de depósito e `creditLimit` no cartão. `centsFrom` e `convertInvestmentMoney` não mudam. Valor malformado ou com overflow rejeita a conta.
    - **`observed_at`:** é `productSyncedAt(item, "accounts")`, a data da origem, igual para todas as contas do conjunto. Sem essa data, a coleta é `failed`, porque RN-26 precisa da data.
 4. **Coleta dentro de `syncConnection`.** A ordem é: depois de `saveAcquisition` (investimentos) e com o `connection.id` que ela devolve, chama `collectResource` para `accounts`.
    - A busca percorre as páginas 1..`totalPages` de `/accounts` com a mesma validação de completude dos investimentos: metadados inteiros, `total`/`totalPages` iguais entre páginas, `id` sem duplicata e quantidade igual a `total`. A função `fetchAllInvestments` vira um `fetchAllPages(fetchPage)` genérico usado pelos dois.
@@ -84,7 +84,7 @@ Na mesma sincronização dos investimentos, trazer as contas (de depósito e de 
      - Se `observedAt` é **anterior** ao gravado, o snapshot é antigo: `stale`, nada muda.
      - Se é **igual**, os dados já são conhecidos: `unchanged`. Só `accounts_status` vai para `ok`.
      - Se é **posterior**, ou não há data gravada: upsert por `(connection_id, source_account_id)`, apagando as contas que sumiram; depois `accounts_status = 'ok'` e `accounts_synced_at = observedAt`.
-   - `not_authorized` e `failed` gravam só `accounts_status` (função `recordResourceStatus`, em `resource-repository.ts`, novo, sob a mesma trava). As contas e o `accounts_synced_at` anteriores ficam como estão.
+   - `not_authorized` e `failed` gravam só `accounts_status` (função `recordResourceStatus`, em `resource-repository.ts`, novo, sob a mesma trava). As contas e o `accounts_synced_at` anteriores ficam como estão. Com a data do snapshot conhecida, o estado não é rebaixado quando ela é anterior ao `accounts_synced_at` gravado.
    - Se `syncConnection` lança antes da etapa das contas (item inexistente, dono ou ambiente errado, falha nos investimentos), as contas não são tentadas nessa execução, e o comportamento atual dos investimentos não muda. Se a coleta das contas falha, `syncConnection` **não** lança: os investimentos já gravados ficam valendo, e a resposta, os contadores do job e o `source_freshness` continuam refletindo só os investimentos, como hoje.
    - `SyncResult` ganha `accounts: ResourceOutcome`. O job periódico trata `accounts.rateLimited === true` como um `429`: interrompe o lote do mesmo jeito (`rateLimited: true`, as conexões seguintes vão para `skipped`), mas conta a conexão atual pelo resultado dos investimentos.
 5. **Estado por recurso na conexão.** Este é o mecanismo do épico. Em `connections` entram duas colunas novas:
@@ -107,7 +107,7 @@ Na mesma sincronização dos investimentos, trazer as contas (de depósito e de 
      - `syncedAt` é o `oldestObservedAt` em ISO.
      - `accounts` é quantas contas entraram no total.
    - As contas lidas são só as do usuário **e** de conexões do ambiente configurado (`connections.environment = readPluggyEnvironment()`). Assim, uma conta de sandbox nunca entra no caixa de produção, e o contrário também.
-   - `GET /api/financas` (`apps/web/src/app/api/financas/route.ts` e `handler.ts`) responde `200 { caixa }` com `Cache-Control: no-store`. Sem sessão, responde `401 { erro: { codigo: "nao-autenticado" } }` (mesma `readSessionUserId` das rotas de sessão; o `proxy.ts` não libera a rota). Outros métodos respondem `405`.
+   - `GET /api/financas` (`apps/web/src/app/api/financas/route.ts` e `handler.ts`) responde `200 { caixa }` com `Cache-Control: no-store`. Sem sessão, a rota real responde `401 { erro: { codigo: "nao_autenticado" } }` pelo `proxy.ts`, que não libera a rota; o handler, chamado sem sessão (mesma `readSessionUserId` das rotas de sessão), responde `401 nao-autenticado` como defesa. Outros métodos respondem `405`.
    - A rota não depende das credenciais da Pluggy: só lê o banco.
 8. **Carteira (`/carteira`).**
    - A página lê `loadFinances` no servidor (`session-finances.ts`), junto com as conexões.
@@ -250,6 +250,9 @@ Na mesma sincronização dos investimentos, trazer as contas (de depósito e de 
 - **"Precisa autorizar" por `item.products` e por `403`.** É o sinal documentado e barato, sem chamada extra fora da sincronização (regra da story). A alternativa de ler `/items/{id}/resources` e `/consents` a cada sincronização gastaria mais chamadas, e esses endpoints existem só em Open Finance.
 - **Todos os produtos do épico no Connect Token desde já.** Assim o usuário autoriza uma vez. Pedir não grava: a minimização vale para o que é guardado (ADR 0011). A alternativa de pedir só `ACCOUNTS` agora obrigaria a reautorizar de novo nas SPEC-116 e 117.
 - **Conta rejeitada impede a troca do conjunto**, como nos investimentos. Um caixa errado por falta de uma conta é pior que um caixa antigo com data. A alternativa de gravar o conjunto parcial mostraria um total menor sem aviso.
+- **Conta de depósito em BRL sem saldo é rejeitada.** Com `balance` e `closingBalance` nulos, a conta seria gravada com saldos nulos e `availableCash` a pularia, e o caixa ficaria menor sem aviso. Rejeitá-la torna a coleta `failed` e preserva o último conjunto válido, como qualquer conta rejeitada. Com só um dos dois presente, a conta entra. Moeda estrangeira continua com valores nulos, porque já não entra no caixa por regra.
+- **Cada tipo de conta só lê os seus campos.** `creditLimit` só é convertido no cartão e `closingBalance` só na conta de depósito. Assim, um campo que não se aplica ao tipo e vem malformado não rejeita a conta.
+- **Estado do recurso monotônico pela data do snapshot.** `recordResourceStatus` recebe a data do snapshot (`productSyncedAt`) e não grava `failed`/`not_authorized` quando ela é anterior ao `<recurso>_synced_at`, para um snapshot velho que chega depois de um conjunto novo `ok` não rebaixar o rótulo. Data igual ou posterior, ou sem data, grava o estado.
 - **`observed_at` é a data da origem**, nunca `now()`, como na SPEC-85. Sem essa data, a coleta falha, porque RN-26 exige mostrar a data.
 - **Leitura filtrada pelo ambiente configurado**, para sandbox e produção não se misturarem no caixa.
 - **A linha do caixa fica na seção Posições da Carteira** (opção do contrato), sem seção nova: a tela `/financas` nasce na SPEC-118.
