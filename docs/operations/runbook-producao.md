@@ -50,7 +50,9 @@ nano .env && chmod 600 .env
 # 4. Acesso ao GHCR
 echo '<token read:packages>' | docker login ghcr.io -u ftenorio99 --password-stdin
 
-# 5. Primeira subida, sem site público: app em 127.0.0.1:3010 e banco em 127.0.0.1:5433.
+# 5. Primeira subida, sem site público: app em 127.0.0.1:3020 e banco em 127.0.0.1:5433.
+#    As portas vêm de ANKYRA_FIRST_ACCESS_PORT e ANKYRA_FIRST_ACCESS_DB_PORT (padrão 3020 e 5433).
+#    Se alguma estiver ocupada no servidor (ss -tlnp | grep :3020), defina outra no .env.
 #    Em etapas, olhando a memória entre elas.
 docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml pull
 docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait db web
@@ -63,14 +65,18 @@ docker stats --no-stream && free -h   # o "available" deve continuar acima de ~8
 **Criar a conta** (o primeiro cadastro é o único usuário; ninguém mais consegue se cadastrar depois). No seu computador:
 
 ```bash
-ssh -N -L 3000:127.0.0.1:3010 -L 5433:127.0.0.1:5433 root@n8n
+ssh -N -L 3000:127.0.0.1:3020 -L 5433:127.0.0.1:5433 root@n8n
 ```
+
+O túnel local fica sempre em `localhost:3000`: o arquivo de primeiro acesso define `BETTER_AUTH_URL: http://localhost:3000` para que o Better Auth aceite o cadastro vindo do túnel (com o endereço público, o cadastro responde `403 INVALID_ORIGIN`). Se você trocou `ANKYRA_FIRST_ACCESS_PORT`, ajuste só o lado direito do `-L` (`3000:127.0.0.1:<porta>`).
 
 Com o túnel aberto, entre em `http://localhost:3000/entrar` e use "Criar acesso". Ainda com o túnel, rode a carga histórica a partir do seu clone do repositório (uma vez só; repetir é seguro):
 
 ```bash
 DATABASE_URL='postgres://ankyra:<POSTGRES_PASSWORD>@localhost:5433/ankyra' npm run dados:semente
 ```
+
+Se você trocou `ANKYRA_FIRST_ACCESS_DB_PORT`, ajuste a porta na `DATABASE_URL` e no `-L` do túnel.
 
 Feche o túnel e, no servidor, suba **sem** o arquivo de primeiro acesso (nenhuma porta fica publicada):
 
