@@ -212,7 +212,8 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
       card("zerado", 0, "2026-12-01", at),
     ]);
     await setReserve(50_000);
-    // A vencida sem pagamento registrado fica fora da soma (pode já estar paga).
+    // A vencida sem pagamento registrado fica fora da soma (pode já estar
+    // paga) e marca as obrigações como incompletas.
     expect(await loadContributionSuggestion(db, USER, SANDBOX)).toEqual({
       status: "available",
       suggestedCents: 130_000,
@@ -220,7 +221,7 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
       reserveCents: 50_000,
       dueObligationsCents: 20_000,
       obligationsConsidered: true,
-      obligationsIncomplete: false,
+      obligationsIncomplete: true,
       syncedAt: at.toISOString(),
     });
   });
