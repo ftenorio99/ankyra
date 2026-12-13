@@ -1,7 +1,8 @@
 import type { AssetClass, PlanKind, PlanReason } from "@ankyra/core";
 import { civilDateInSaoPaulo } from "../../../lib/civil-date";
-import { formatBRL } from "../../../lib/format";
+import { formatBRL, formatBRLShort, formatDayMonth } from "../../../lib/format";
 import type {
+  ContributionSuggestionDto,
   OrderTaxDto,
   PlanSimulation,
 } from "../../../server/contracts/plan";
@@ -206,4 +207,77 @@ export function closeModeText(
   outsideCalendar: boolean,
 ): string {
   return `Modo: ${modeLabel(planType)}${outsideCalendar ? " · fora da regra" : ""}`;
+}
+
+/**
+ * Textos do aporte sugerido pelo saldo (SPEC-114, RN-27). Sempre "Sugerido
+ * pelo saldo": o app não recomenda quanto aplicar (ADR 0008).
+ */
+export const SUGGESTION_TEXT = {
+  headline: (value: string) => `Sugerido pelo saldo: ${value}`,
+  action: "Usar",
+  actionLabel: (value: string) => `Usar ${value} como aporte`,
+  withObligations: (cash: string, reserve: string, obligations: string) =>
+    `Caixa ${cash} − reserva ${reserve} − obrigações ${obligations}`,
+  withoutObligations: (cash: string, reserve: string) =>
+    `Caixa ${cash} − reserva ${reserve} · obrigações não consideradas`,
+  synced: (date: string) => `sincronizado em ${date}`,
+  obligationsIncomplete:
+    "Há obrigações sem valor informado; o desconto pode ser maior.",
+  stale: (date: string) =>
+    `Sem sugestão pelo saldo: o caixa foi sincronizado em ${date}, há mais de 7 dias.`,
+  noAccounts:
+    "Sem sugestão pelo saldo: nenhuma conta de depósito sincronizada.",
+} as const;
+
+export type SuggestionLines =
+  | {
+      kind: "available";
+      headline: string;
+      detail: string;
+      actionLabel: string;
+      /** Aviso de obrigação sem valor (RN-30), ou `null`. */
+      notice: string | null;
+    }
+  | { kind: "reason"; text: string };
+
+/** Linhas da sugestão para a tela; `null` sem conexão (a tela fica como antes). */
+export function suggestionLines(
+  suggestion: ContributionSuggestionDto | null,
+  now: Date,
+): SuggestionLines | null {
+  if (suggestion === null) return null;
+  if (suggestion.status === "no_accounts") {
+    return { kind: "reason", text: SUGGESTION_TEXT.noAccounts };
+  }
+  const date = formatDayMonth(suggestion.syncedAt, now);
+  if (suggestion.status === "stale") {
+    return { kind: "reason", text: SUGGESTION_TEXT.stale(date) };
+  }
+  const value = formatBRLShort(suggestion.suggestedCents);
+  const cash = formatBRLShort(suggestion.availableCashCents);
+  const reserve = formatBRLShort(suggestion.reserveCents);
+  const terms =
+    suggestion.obligationsConsidered && suggestion.dueObligationsCents !== null
+      ? SUGGESTION_TEXT.withObligations(
+          cash,
+          reserve,
+          formatBRLShort(suggestion.dueObligationsCents),
+        )
+      : SUGGESTION_TEXT.withoutObligations(cash, reserve);
+  return {
+    kind: "available",
+    headline: SUGGESTION_TEXT.headline(value),
+    detail: `${terms} · ${SUGGESTION_TEXT.synced(date)}`,
+    actionLabel: SUGGESTION_TEXT.actionLabel(value),
+    notice:
+      suggestion.obligationsConsidered && suggestion.obligationsIncomplete
+        ? SUGGESTION_TEXT.obligationsIncomplete
+        : null,
+  };
+}
+
+/** Valor da sugestão no formato do campo, sem o "R$ " ("4.499,00"). */
+export function suggestionFieldText(cents: number): string {
+  return formatBRL(cents).replace(/^R\$ /, "");
 }

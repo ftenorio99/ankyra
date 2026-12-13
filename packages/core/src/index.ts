@@ -9,6 +9,7 @@ export {
 export {
   type CivilDate,
   type Competence,
+  addDays,
   addMonths,
   competenceFromDate,
   isCivilDate,
@@ -133,3 +134,45 @@ export {
   estimateSaleTax,
   taxTreatment,
 } from "./tax";
+export { type AvailableCash, type CashAccount, availableCash } from "./cash";
+export {
+  type SuggestedContribution,
+  type SuggestedContributionInput,
+  suggestedContribution,
+} from "./suggested-contribution";
+export {
+  OBLIGATION_HORIZON_DAYS,
+  type Obligation,
+  type ObligationSource,
+  type ObligationState,
+  classifyObligation,
+  dueObligationsIncomplete,
+  dueObligationsTotal,
+  loanObligation,
+} from "./obligations";
+export {
+  type CreditCard,
+  type CreditCardSummary,
+  creditCardObligation,
+  summarizeCreditCard,
+} from "./credit-cards";
+export {
+  type LoanInput,
+  type LoanMissingField,
+  type LoanPeriodicity,
+  type LoansSummary,
+  type NextInstallmentInput,
+  isLoanIncomplete,
+  isLoanSettled,
+  loanMissingFields,
+  nextInstallmentDueDate,
+  summarizeLoans,
+} from "./loans";
+export {
+  type CashFlowTotals,
+  type CashFlowTransaction,
+  type MonthCashFlow,
+  cashFlowByCompetence,
+  countsInCashFlow,
+  monthCashFlow,
+} from "./cash-flow";

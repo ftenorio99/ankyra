@@ -4,6 +4,7 @@ import {
   formatInstantDate,
   formatPercent,
 } from "../../../lib/format";
+import { loadSessionFinances } from "../../../server/finances/session-finances";
 import { loadSessionPortfolio } from "../../../server/portfolio/session-portfolio";
 import { loadSessionConnections } from "../../../server/open-finance/session-connections";
 import { loadSessionInvestmentReviewSummary } from "../../../server/open-finance/session-investments";
@@ -11,6 +12,7 @@ import { readPluggyEnvironment } from "../../../server/open-finance/config";
 import styles from "../screen.module.css";
 import { WhyLink } from "../why-link";
 import { BLOCK_ORDER, BLOCK_TEXT } from "./block-roles";
+import { cashLineText } from "./cash-line";
 import { ConnectInstitution } from "./connect-institution";
 import { OutsideStrategyList } from "./posicoes/outside-strategy-list";
 import { PortfolioBlocks, type PortfolioBlockView } from "./portfolio-blocks";
@@ -22,7 +24,11 @@ export const metadata = { title: "Carteira · Ankyra" };
 export default async function PortfolioPage() {
   const { positions, updatedAt, summary, blocks, signal, risk } =
     await loadSessionPortfolio();
-  const connections = await loadSessionConnections();
+  const now = new Date();
+  const [connections, finances] = await Promise.all([
+    loadSessionConnections(),
+    loadSessionFinances(now),
+  ]);
   const mappingSummary = await loadSessionInvestmentReviewSummary();
   const environment = readPluggyEnvironment();
 
@@ -105,6 +111,9 @@ export default async function PortfolioPage() {
             ? "Nenhuma posição informada."
             : `Última atualização: ${formatInstantDate(updatedAt)}.`}
         </p>
+        {connections.length > 0 && (
+          <p className={styles.plain}>{cashLineText(finances.caixa, now)}</p>
+        )}
         <div className={styles.footerAction}>
           <ActionLink href="/carteira/posicoes">
             {updatedAt === null ? "Informar posições" : "Atualizar posições"}

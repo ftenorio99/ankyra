@@ -46,6 +46,7 @@ describe("esquema do banco (CA2)", () => {
         "default_contribution_cents",
         "methodology_version",
         "min_order_cents",
+        "reserve_cents",
         "round_lot_cents",
         "theme",
         "updated_at",
@@ -58,6 +59,9 @@ describe("esquema do banco (CA2)", () => {
     expect(byName.round_lot_cents?.column_default).toBe("1000");
     expect(byName.methodology_version?.column_default).toContain("'v1'");
     expect(byName.default_contribution_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.column_default).toBe("0");
+    expect(byName.reserve_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.is_nullable).toBe("NO");
   });
 
   it("o índice single_user existe na tabela user", async () => {
@@ -414,6 +418,574 @@ describe("tabela notification_log (SPEC-94 CA10)", () => {
     expect(statements).toHaveLength(2);
     expect(statements[0]?.trim()).toMatch(/^CREATE TABLE "notification_log"/);
     expect(statements[1]?.trim()).toMatch(/^CREATE UNIQUE INDEX/);
+  });
+});
+
+describe("tabela accounts e estado por recurso (SPEC-113 CA17)", () => {
+  const user = "schema-accounts-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'contas@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  async function insertAccount(
+    connectionId: string,
+    values: {
+      source?: string;
+      kind?: string;
+      limit?: number | null;
+      due?: string | null;
+    } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, credit_limit_cents, balance_due_date, observed_at) VALUES (${connectionId}, ${user}, ${values.source ?? "acc-1"}, ${values.kind ?? "deposit"}, 'Conta corrente', ${values.limit ?? null}, ${values.due ?? null}, now())`,
+    );
+  }
+
+  it("CA17: colunas, tipos e nulidade do modelo de dados", async () => {
+    const rows = await columns("accounts");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      id: ["uuid", "NO"],
+      connection_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      source_account_id: ["text", "NO"],
+      kind: ["text", "NO"],
+      subtype: ["text", "YES"],
+      name: ["text", "NO"],
+      balance_cents: ["bigint", "YES"],
+      available_balance_cents: ["bigint", "YES"],
+      credit_limit_cents: ["bigint", "YES"],
+      balance_due_date: ["date", "YES"],
+      currency_code: ["text", "YES"],
+      observed_at: ["timestamp with time zone", "NO"],
+      created_at: ["timestamp with time zone", "NO"],
+      updated_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "accounts_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "accounts_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA17: índice único em (connection_id, source_account_id)", async () => {
+    const index = await getDb().execute<{ indexdef: string }>(
+      sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'accounts_source_idx'`,
+    );
+    expect(index.rows[0]?.indexdef).toContain("UNIQUE");
+    expect(index.rows[0]?.indexdef).toContain(
+      "(connection_id, source_account_id)",
+    );
+
+    const connectionId = await seedConnection();
+    await insertAccount(connectionId);
+    await expect(insertAccount(connectionId)).rejects.toThrow();
+  });
+
+  it("CA17: CHECK de kind e dos campos de cartão", async () => {
+    const connectionId = await seedConnection();
+    await expect(
+      insertAccount(connectionId, { kind: "savings" }),
+    ).rejects.toThrow();
+    await expect(
+      insertAccount(connectionId, { source: "a2", limit: 1000 }),
+    ).rejects.toThrow();
+    await expect(
+      insertAccount(connectionId, { source: "a3", due: "2026-12-20" }),
+    ).rejects.toThrow();
+    await insertAccount(connectionId, {
+      source: "card",
+      kind: "credit_card",
+      limit: 500_000,
+      due: "2026-12-20",
+    });
+  });
+
+  it("CA17: CHECK de accounts_status em connections", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET accounts_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET accounts_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA17: apagar a conexão apaga as contas (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'accounts' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+
+    const connectionId = await seedConnection();
+    await insertAccount(connectionId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${connectionId}`,
+    );
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM accounts`,
+    );
+    expect(left.rows[0]?.total).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("a migração 0017 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0017_accounts.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "accounts"/);
+  });
+});
+
+describe("reserva em preferences (SPEC-114 CA5)", () => {
+  const user = "schema-reserve-user";
+
+  it("CA5: linha nova fica com reserva 0 e o banco recusa reserva negativa", async () => {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'reserva@example.test')`,
+    );
+    await getDb().execute(
+      sql`INSERT INTO preferences (user_id) VALUES (${user})`,
+    );
+    const row = await getDb().execute<{ reserve_cents: string }>(
+      sql`SELECT reserve_cents FROM preferences WHERE user_id = ${user}`,
+    );
+    expect(Number(row.rows[0]?.reserve_cents)).toBe(0);
+    await getDb().execute(
+      sql`UPDATE preferences SET reserve_cents = 200000 WHERE user_id = ${user}`,
+    );
+    await expect(
+      getDb().execute(
+        sql`UPDATE preferences SET reserve_cents = -1 WHERE user_id = ${user}`,
+      ),
+    ).rejects.toThrow();
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("a migração 0018 só acrescenta a coluna e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0018_preferences_reserve.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(
+      /ADD COLUMN "reserve_cents" bigint DEFAULT 0 NOT NULL/,
+    );
+    expect(migration).toMatch(/preferences_reserve_cents_non_negative/);
+  });
+});
+
+describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
+  const user = "schema-cards-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'cartoes@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cards', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  it("CA16: credit_cards_status e credit_cards_synced_at são nulos por padrão", async () => {
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "credit_cards_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "credit_cards_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: CHECK de credit_cards_status", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: a migração 0019 só acrescenta as colunas e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0019_credit_cards_status.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/ADD COLUMN "credit_cards_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "credit_cards_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_credit_cards_status_values/);
+  });
+});
+
+describe("empréstimos (SPEC-116 CA16)", () => {
+  const user = "schema-loans-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'emprestimos@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-loans', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  async function insertLoan(
+    connectionId: string,
+    values: {
+      source?: string;
+      balance?: number | null;
+      installment?: number | null;
+      rate?: number | null;
+    } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO loans (connection_id, user_id, source_loan_id, product_name, outstanding_balance_cents, installment_cents, interest_rate, observed_at) VALUES (${connectionId}, ${user}, ${values.source ?? "loan-1"}, 'Crédito pessoal', ${values.balance ?? null}, ${values.installment ?? null}, ${values.rate ?? null}, now())`,
+    );
+  }
+
+  it("CA16: colunas, tipos e nulidade do modelo de dados", async () => {
+    const rows = await columns("loans");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      id: ["uuid", "NO"],
+      connection_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      source_loan_id: ["text", "NO"],
+      product_name: ["text", "NO"],
+      outstanding_balance_cents: ["bigint", "YES"],
+      installment_cents: ["bigint", "YES"],
+      interest_rate: ["numeric", "YES"],
+      next_due_date: ["date", "YES"],
+      maturity_date: ["date", "YES"],
+      currency_code: ["text", "YES"],
+      observed_at: ["timestamp with time zone", "NO"],
+      created_at: ["timestamp with time zone", "NO"],
+      updated_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find((row) => row.column_name === "loans_status");
+    const syncedAt = connection.find(
+      (row) => row.column_name === "loans_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: índice único em (connection_id, source_loan_id) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'loans'`,
+    );
+    const byName = Object.fromEntries(
+      indexes.rows.map((row) => [row.indexname, row.indexdef]),
+    );
+    expect(byName.loans_source_idx).toContain("UNIQUE");
+    expect(byName.loans_source_idx).toContain(
+      "(connection_id, source_loan_id)",
+    );
+    expect(byName.loans_user_id_idx).toContain("(user_id)");
+
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await expect(insertLoan(connectionId)).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de valores não negativos", async () => {
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId, {
+      source: "ok",
+      balance: 0,
+      installment: 0,
+      rate: 0,
+    });
+    await expect(
+      insertLoan(connectionId, { source: "b", balance: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "i", installment: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "r", rate: -0.1 }),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de loans_status em connections", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET loans_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET loans_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: apagar a conexão apaga os empréstimos (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'loans' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${connectionId}`,
+    );
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM loans`,
+    );
+    expect(left.rows[0]?.total).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA16: a migração 0020 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0020_loans.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "loans"/);
+    expect(migration).toMatch(/ADD COLUMN "loans_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "loans_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_loans_status_values/);
+  });
+});
+
+describe("fluxo de caixa do mês (SPEC-117 CA17)", () => {
+  const user = "schema-cash-flow-user";
+
+  async function seedAccount(): Promise<{
+    connectionId: string;
+    accountId: string;
+  }> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'fluxo@example.test')`,
+    );
+    const connection = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cash-flow', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    const connectionId = connection.rows[0]!.id;
+    const account = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, currency_code, observed_at) VALUES (${connectionId}, ${user}, 'acc-1', 'deposit', 'Conta', 'BRL', now()) RETURNING id`,
+    );
+    return { connectionId, accountId: account.rows[0]!.id };
+  }
+
+  async function insertTotal(
+    accountId: string,
+    values: { competence?: string; inflow?: number; outflow?: number } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO cash_flow_totals (account_id, user_id, competence, inflow_cents, outflow_cents, observed_at) VALUES (${accountId}, ${user}, ${values.competence ?? "2026-12"}, ${values.inflow ?? 0}, ${values.outflow ?? 0}, now())`,
+    );
+  }
+
+  async function countTotals(): Promise<number> {
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM cash_flow_totals`,
+    );
+    return left.rows[0]?.total ?? -1;
+  }
+
+  it("CA17: colunas, tipos e nulidade, sem coluna de transação", async () => {
+    const rows = await columns("cash_flow_totals");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      account_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      competence: ["text", "NO"],
+      inflow_cents: ["bigint", "NO"],
+      outflow_cents: ["bigint", "NO"],
+      observed_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "transactions_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "transactions_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA17: chave primária (account_id, competence) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'cash_flow_totals'`,
+    );
+    const defs = indexes.rows.map((row) => row.indexdef);
+    expect(
+      defs.some(
+        (def) =>
+          def.includes("UNIQUE") && def.includes("(account_id, competence)"),
+      ),
+    ).toBe(true);
+    expect(
+      indexes.rows.find(
+        (row) => row.indexname === "cash_flow_totals_user_id_idx",
+      )?.indexdef,
+    ).toContain("(user_id)");
+
+    const { accountId } = await seedAccount();
+    await insertTotal(accountId);
+    await expect(insertTotal(accountId)).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-11" });
+  });
+
+  it("CA17: CHECK de competência e de valores não negativos", async () => {
+    const { accountId } = await seedAccount();
+    for (const competence of ["2026-13", "2026-1", "26-12", "2026-00", "x"]) {
+      await expect(insertTotal(accountId, { competence })).rejects.toThrow();
+    }
+    await expect(
+      insertTotal(accountId, { competence: "2026-01", inflow: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertTotal(accountId, { competence: "2026-02", outflow: -1 }),
+    ).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-03" });
+    expect(await countTotals()).toBe(1);
+  });
+
+  it("CA17: CHECK de transactions_status em connections", async () => {
+    const { connectionId } = await seedAccount();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET transactions_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET transactions_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA17: apagar a conta ou a conexão apaga os totais (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'cash_flow_totals' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    let seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM accounts WHERE id = ${seeded.accountId}`,
+    );
+    expect(await countTotals()).toBe(0);
+
+    seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${seeded.connectionId}`,
+    );
+    expect(await countTotals()).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA17: a migração 0021 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0021_cash_flow_totals.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "cash_flow_totals"/);
+    expect(migration).toMatch(/ADD COLUMN "transactions_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "transactions_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_transactions_status_values/);
   });
 });
 

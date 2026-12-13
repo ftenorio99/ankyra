@@ -9,6 +9,7 @@ const DEFAULTS = {
   defaultContributionCents: 500_000,
   minOrderCents: 10_000,
   roundLotCents: 1_000,
+  reserveCents: 0,
 };
 
 // Devolve as preferências aos padrões: o plano.spec.ts, que roda depois, espera o aporte de R$ 5.000.
@@ -62,6 +63,39 @@ test("perfil: tema persiste mesmo sem cookie, valores gravados voltam depois da 
     await expect(page.getByLabel(/Múltiplo de arredondamento/)).toHaveValue(
       "5,00",
     );
+  });
+
+  await test.step("salvar a reserva, relê-la depois da recarga e recusar negativa (SPEC-114 CA7)", async () => {
+    const reserve = page.getByLabel(/Reserva/);
+    await expect(reserve).toHaveValue("0,00");
+    await expect(
+      page.getByText(
+        "Valor que fica na conta e não entra no aporte sugerido pelo saldo.",
+      ),
+    ).toBeVisible();
+    await reserve.fill("2.000,00");
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(page.getByText("Preferências salvas.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(/Reserva/)).toHaveValue("2.000,00");
+
+    let patched = false;
+    page.on("request", (request) => {
+      if (
+        request.url().endsWith("/api/preferencias") &&
+        request.method() === "PATCH"
+      ) {
+        patched = true;
+      }
+    });
+    await page.getByLabel(/Reserva/).fill("-10");
+    await page.getByRole("button", { name: "Salvar" }).click();
+    await expect(
+      page.getByText(
+        "Valor inválido. Use números, com vírgula para os centavos.",
+      ),
+    ).toBeVisible();
+    expect(patched).toBe(false);
   });
 
   await test.step("a versão da metodologia e o aviso aparecem", async () => {

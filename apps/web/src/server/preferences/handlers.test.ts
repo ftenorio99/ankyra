@@ -3,6 +3,7 @@ import { METHODOLOGY_VERSION } from "../plan/simulation";
 import type { PreferenceRow, PreferencesRepository } from "./repository";
 import { DEFAULT_PREFERENCE_ROW } from "./repository";
 import { handleGetPreferences, handlePatchPreferences } from "./handlers";
+import { MAX_PREFERENCE_CENTS } from "../contracts/preferences";
 
 const NOW = new Date("2026-11-24T12:00:00Z");
 
@@ -45,6 +46,7 @@ describe("GET /api/preferencias (SPEC-50 CA1)", () => {
       defaultContributionCents: 500_000,
       minOrderCents: 10_000,
       roundLotCents: 1_000,
+      reserveCents: 0,
       methodologyVersion: METHODOLOGY_VERSION,
     });
   });
@@ -57,6 +59,7 @@ describe("PATCH /api/preferencias (SPEC-50 CA2, CA4)", () => {
       defaultContributionCents: 300_000,
       minOrderCents: 10_000,
       roundLotCents: 1_000,
+      reserveCents: 0,
     });
     const response = await handlePatchPreferences(
       patch({ theme: "dark" }),
@@ -106,6 +109,48 @@ describe("PATCH /api/preferencias (SPEC-50 CA2, CA4)", () => {
       { campo: "roundLotCents" },
     ]);
   });
+});
+
+describe("reserva em /api/preferencias (SPEC-114 CA6, CA15)", () => {
+  it("CA6: GET sem linha devolve reserveCents 0", async () => {
+    const response = await handleGetPreferences(deps());
+    expect((await response.json()).reserveCents).toBe(0);
+  });
+
+  it.each([0, 200_000, MAX_PREFERENCE_CENTS])(
+    "CA6: PATCH com reserveCents %i grava e devolve o valor",
+    async (value) => {
+      const repository = fakeRepository();
+      const response = await handlePatchPreferences(
+        patch({ reserveCents: value }),
+        deps(repository),
+      );
+      expect(response.status).toBe(200);
+      expect((await response.json()).reserveCents).toBe(value);
+      expect((await repository.read("user-1")).reserveCents).toBe(value);
+    },
+  );
+
+  it.each([
+    ["negativa", -987_654],
+    ["fracionária", 1234.5],
+    ["texto", "987654"],
+    ["acima do teto", MAX_PREFERENCE_CENTS + 1],
+  ])(
+    "CA6/CA15: reserva %s dá 422 com o nome do campo e sem o valor",
+    async (_label, value) => {
+      const repository = fakeRepository();
+      const response = await handlePatchPreferences(
+        patch({ reserveCents: value }),
+        deps(repository),
+      );
+      expect(response.status).toBe(422);
+      const text = await response.text();
+      expect(JSON.parse(text).erro.campos).toEqual([{ campo: "reserveCents" }]);
+      expect(text).not.toContain(String(value));
+      expect((await repository.read("user-1")).reserveCents).toBe(0);
+    },
+  );
 });
 
 describe("autenticação e banco (SPEC-50 CA5)", () => {

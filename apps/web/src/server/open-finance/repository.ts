@@ -28,6 +28,22 @@ export type ConnectionRow = {
   lastRejected: number;
   lastSyncedAt: Date | null;
   consentExpiresAt: Date | null;
+  /** Estado da coleta das contas (SPEC-113); nulo = ainda não tentada. */
+  accountsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de contas. */
+  accountsSyncedAt: Date | null;
+  /** Estado da coleta dos cartões (SPEC-115); nulo = ainda não tentada. */
+  creditCardsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de cartões. */
+  creditCardsSyncedAt: Date | null;
+  /** Estado da coleta dos empréstimos (SPEC-116); nulo = ainda não tentada. */
+  loansStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de empréstimos. */
+  loansSyncedAt: Date | null;
+  /** Estado da coleta das transações (SPEC-117); nulo = ainda não tentada. */
+  transactionsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem dos últimos totais válidos do fluxo de caixa. */
+  transactionsSyncedAt: Date | null;
 };
 
 /** Campos da conexão a gravar (o `itemId` é a chave do upsert). */
@@ -84,6 +100,14 @@ const connectionColumns = {
   lastRejected: connections.lastRejected,
   lastSyncedAt: connections.lastSyncedAt,
   consentExpiresAt: connections.consentExpiresAt,
+  accountsStatus: connections.accountsStatus,
+  accountsSyncedAt: connections.accountsSyncedAt,
+  creditCardsStatus: connections.creditCardsStatus,
+  creditCardsSyncedAt: connections.creditCardsSyncedAt,
+  loansStatus: connections.loansStatus,
+  loansSyncedAt: connections.loansSyncedAt,
+  transactionsStatus: connections.transactionsStatus,
+  transactionsSyncedAt: connections.transactionsSyncedAt,
 };
 
 const toConnection = (row: {
@@ -586,6 +610,18 @@ export async function listConnections(
     .from(connections)
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
+}
+
+/** Uma conexão por id, como o repositório a devolve; `null` se não existe. */
+export async function findConnectionById(
+  db: Database,
+  id: string,
+): Promise<ConnectionRow | null> {
+  const [row] = await db
+    .select(connectionColumns)
+    .from(connections)
+    .where(eq(connections.id, id));
+  return row ? toConnection(row) : null;
 }
 
 /** Lista conexões do ambiente configurado para sincronização periódica. */

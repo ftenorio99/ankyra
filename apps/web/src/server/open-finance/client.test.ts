@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluggyApiError, PluggyClient, PluggyResponseError } from "./client";
+import {
+  PluggyApiError,
+  PluggyClient,
+  PluggyResponseError,
+  REQUESTED_PRODUCTS,
+} from "./client";
 import type { PluggyConfig } from "./config";
 
 const config: PluggyConfig = {
@@ -72,6 +77,7 @@ describe("PluggyClient", () => {
     });
     expect(token).toBe("token");
     expect(tokenBody).toEqual({
+      products: [...REQUESTED_PRODUCTS],
       itemId: "item-1",
       options: { clientUserId: "user" },
     });
@@ -122,5 +128,284 @@ describe("PluggyClient", () => {
     await expect(client.listInvestments("item", 1)).rejects.toBeInstanceOf(
       PluggyResponseError,
     );
+  });
+
+  it("SPEC-113 CA4: Connect Token sem itemId também pede REQUESTED_PRODUCTS", async () => {
+    let tokenBody: unknown;
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        tokenBody = JSON.parse(String(init?.body));
+        return jsonResponse({ accessToken: "token" });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await client.createConnectToken({ clientUserId: "user" });
+    expect(tokenBody).toEqual({
+      products: [
+        "INVESTMENTS",
+        "ACCOUNTS",
+        "CREDIT_CARDS",
+        "TRANSACTIONS",
+        "LOANS",
+      ],
+      options: { clientUserId: "user" },
+    });
+  });
+
+  it("SPEC-113 CA4: listAccounts chama /accounts com itemId, page e pageSize e a API key", async () => {
+    const calls: FetchCall[] = [];
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({
+          page: 2,
+          results: [{ id: "acc-1" }],
+          total: 1,
+          totalPages: 1,
+        });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const page = await client.listAccounts("item-9", 2);
+    expect(page).toEqual({
+      results: [{ id: "acc-1" }],
+      total: 1,
+      totalPages: 1,
+    });
+    const call = calls.find((c) => c.url.includes("/accounts"));
+    const url = new URL(call!.url);
+    expect(url.pathname).toBe("/accounts");
+    expect(url.searchParams.get("itemId")).toBe("item-9");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("pageSize")).toBe("500");
+    expect(call!.init?.method).toBe("GET");
+    expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+      "key",
+    );
+  });
+
+  it("SPEC-113 CA4: listAccounts lança PluggyApiError com o status e sem dados", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: [] }, 403);
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listAccounts("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyApiError);
+    expect(error).toMatchObject({ status: 403, operation: "list accounts" });
+  });
+
+  it("SPEC-113 CA4: página de contas malformada vira PluggyResponseError", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: "x", total: -1, totalPages: 1 });
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await expect(client.listAccounts("item", 1)).rejects.toBeInstanceOf(
+      PluggyResponseError,
+    );
+  });
+
+  it("SPEC-116 CA1: listLoans chama /loans com itemId, page e pageSize e a API key", async () => {
+    const calls: FetchCall[] = [];
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({
+          page: 3,
+          results: [{ id: "loan-1" }],
+          total: 1,
+          totalPages: 1,
+        });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const page = await client.listLoans("item-7", 3);
+    expect(page).toEqual({
+      results: [{ id: "loan-1" }],
+      total: 1,
+      totalPages: 1,
+    });
+    const call = calls.find((c) => c.url.includes("/loans"));
+    const url = new URL(call!.url);
+    expect(url.pathname).toBe("/loans");
+    expect(url.searchParams.get("itemId")).toBe("item-7");
+    expect(url.searchParams.get("page")).toBe("3");
+    expect(url.searchParams.get("pageSize")).toBe("500");
+    expect(call!.init?.method).toBe("GET");
+    expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+      "key",
+    );
+  });
+
+  it("SPEC-116 CA1: listLoans lança PluggyApiError com a operação e o status", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: [] }, 500);
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listLoans("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyApiError);
+    expect(error).toMatchObject({ status: 500, operation: "list loans" });
+  });
+
+  it("SPEC-116 CA1: página de empréstimos malformada vira PluggyResponseError", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({
+        results: [{ id: "x" }],
+        total: 1.5,
+        totalPages: 1,
+      });
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listLoans("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyResponseError);
+    expect(error).toMatchObject({ operation: "list loans" });
+  });
+
+  describe("listTransactions (SPEC-117 CA4)", () => {
+    function clientWith(
+      respond: (url: URL) => Response,
+      calls: FetchCall[] = [],
+    ) {
+      const fetchImpl = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          calls.push({ url, init });
+          if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+          return respond(new URL(url));
+        },
+      );
+      return new PluggyClient(
+        config,
+        fetchImpl as unknown as typeof fetch,
+        () => 0,
+      );
+    }
+
+    it("chama /v2/transactions com accountId, dateFrom, dateTo e a API key e extrai o cursor de next", async () => {
+      const calls: FetchCall[] = [];
+      const client = clientWith(
+        () =>
+          jsonResponse({
+            results: [{ id: "tx-1" }],
+            next: "?accountId=acc-1&dateFrom=2026-10-31&after=cursor%2B2",
+          }),
+        calls,
+      );
+      const page = await client.listTransactions("acc-1", {
+        dateFrom: "2026-10-31",
+        dateTo: "2027-01-01",
+      });
+      expect(page).toEqual({ results: [{ id: "tx-1" }], after: "cursor+2" });
+      const call = calls.find((c) => c.url.includes("/transactions"));
+      const url = new URL(call!.url);
+      expect(url.pathname).toBe("/v2/transactions");
+      expect(url.searchParams.get("accountId")).toBe("acc-1");
+      expect(url.searchParams.get("dateFrom")).toBe("2026-10-31");
+      expect(url.searchParams.get("dateTo")).toBe("2027-01-01");
+      expect(url.searchParams.has("after")).toBe(false);
+      expect(url.searchParams.has("page")).toBe(false);
+      expect(call!.init?.method).toBe("GET");
+      expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+        "key",
+      );
+    });
+
+    it("manda o cursor em after e devolve after nulo quando next é nulo", async () => {
+      const calls: FetchCall[] = [];
+      const client = clientWith(
+        () => jsonResponse({ results: [], next: null }),
+        calls,
+      );
+      const page = await client.listTransactions("acc-1", {
+        dateFrom: "2026-10-31",
+        dateTo: "2027-01-01",
+        after: "abc&x=1",
+      });
+      expect(page).toEqual({ results: [], after: null });
+      const url = new URL(calls.at(-1)!.url);
+      expect(url.searchParams.get("after")).toBe("abc&x=1");
+      expect(url.searchParams.has("x")).toBe(false);
+    });
+
+    it("next sem after vira PluggyResponseError", async () => {
+      const client = clientWith(() =>
+        jsonResponse({ results: [], next: "?accountId=acc-1" }),
+      );
+      const error = await client
+        .listTransactions("acc-1", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyResponseError);
+      expect(error).toMatchObject({ operation: "list transactions" });
+    });
+
+    it("resposta malformada vira PluggyResponseError sem dado da transação", async () => {
+      const client = clientWith(() =>
+        jsonResponse({
+          results: [{ id: "tx-1", description: "SEGREDO-DESCRICAO" }],
+          total: 1,
+        }),
+      );
+      const error = await client
+        .listTransactions("acc-secreta", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyResponseError);
+      expect(String(error.message)).not.toMatch(/SEGREDO|acc-secreta|tx-1/);
+    });
+
+    it("erro HTTP vira PluggyApiError com operação e status, sem o accountId", async () => {
+      const client = clientWith(() =>
+        jsonResponse({ message: "SEGREDO-DESCRICAO" }, 429),
+      );
+      const error = await client
+        .listTransactions("acc-secreta", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyApiError);
+      expect(error).toMatchObject({
+        status: 429,
+        operation: "list transactions",
+      });
+      expect(String(error.message)).not.toMatch(/SEGREDO|acc-secreta/);
+    });
   });
 });

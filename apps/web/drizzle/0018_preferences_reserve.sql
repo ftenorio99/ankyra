@@ -1,0 +1,2 @@
+ALTER TABLE "preferences" ADD COLUMN "reserve_cents" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "preferences" ADD CONSTRAINT "preferences_reserve_cents_non_negative" CHECK ("preferences"."reserve_cents" >= 0);

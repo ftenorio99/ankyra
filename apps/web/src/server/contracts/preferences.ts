@@ -25,6 +25,8 @@ export const patchPreferencesSchema = z
     defaultContributionCents: centsFrom(0).optional(),
     minOrderCents: centsFrom(0).optional(),
     roundLotCents: centsFrom(1).optional(),
+    // Reserva (SPEC-114): sai do aporte sugerido pelo saldo (RN-27).
+    reserveCents: centsFrom(0).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
@@ -39,5 +41,6 @@ export type PreferencesDto = {
   defaultContributionCents: number;
   minOrderCents: number;
   roundLotCents: number;
+  reserveCents: number;
   methodologyVersion: string;
 };

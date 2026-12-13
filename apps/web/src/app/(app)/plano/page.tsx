@@ -57,7 +57,7 @@ export default async function PlanPage() {
     );
   }
 
-  const { simulation, defaultContributionCents } = plan;
+  const { simulation, defaultContributionCents, suggestion } = plan;
   const notices = (
     <>
       {simulation.warnings.includes("stale-positions") && (
@@ -82,6 +82,8 @@ export default async function PlanPage() {
           "",
         )}
         notices={notices}
+        suggestion={suggestion}
+        now={new Date().toISOString()}
       />
       <ActionLink href="/plano/historico">{CLOSE_TEXT.historyLink}</ActionLink>
       <WhyLink screen="plan" />
