@@ -28,6 +28,10 @@ export type ConnectionRow = {
   lastRejected: number;
   lastSyncedAt: Date | null;
   consentExpiresAt: Date | null;
+  /** Estado da coleta das contas (SPEC-113); nulo = ainda não tentada. */
+  accountsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de contas. */
+  accountsSyncedAt: Date | null;
 };
 
 /** Campos da conexão a gravar (o `itemId` é a chave do upsert). */
@@ -84,6 +88,8 @@ const connectionColumns = {
   lastRejected: connections.lastRejected,
   lastSyncedAt: connections.lastSyncedAt,
   consentExpiresAt: connections.consentExpiresAt,
+  accountsStatus: connections.accountsStatus,
+  accountsSyncedAt: connections.accountsSyncedAt,
 };
 
 const toConnection = (row: {
@@ -586,6 +592,18 @@ export async function listConnections(
     .from(connections)
     .where(eq(connections.userId, userId));
   return rows.map(toConnection);
+}
+
+/** Uma conexão por id, como o repositório a devolve; `null` se não existe. */
+export async function findConnectionById(
+  db: Database,
+  id: string,
+): Promise<ConnectionRow | null> {
+  const [row] = await db
+    .select(connectionColumns)
+    .from(connections)
+    .where(eq(connections.id, id));
+  return row ? toConnection(row) : null;
 }
 
 /** Lista conexões do ambiente configurado para sincronização periódica. */

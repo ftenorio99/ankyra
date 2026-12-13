@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { groupByClass, type Position } from "@ankyra/core";
 import { getDb } from "../../db/client";
-import { connections, investments, positions } from "../../db/schema";
+import { accounts, connections, investments, positions } from "../../db/schema";
 import {
   AcquisitionFailedError,
   EnvironmentIncompatibleError,
@@ -12,7 +12,11 @@ import {
   validateItemForToken,
   type SyncInput,
 } from "./connection";
-import type { PluggyClient, PluggyResource } from "./client";
+import {
+  PluggyApiError,
+  type PluggyClient,
+  type PluggyResource,
+} from "./client";
 import type { PluggyConfig } from "./config";
 import {
   ConnectionConflictError,
@@ -1373,5 +1377,303 @@ describe("syncConnection", () => {
     expect(afterManualQty?.quantity).toBe("20");
     expect(afterManualQty?.quantitySource).toBe("manual");
     expect(afterManualQty?.valueCents).toBe(210_000);
+  });
+});
+
+describe("syncConnection: contas (SPEC-113)", () => {
+  const T1 = "2026-12-10T10:00:00.000Z";
+  const T2 = "2026-12-11T10:00:00.000Z";
+
+  function checking(overrides: Record<string, unknown> = {}): PluggyResource {
+    return {
+      id: "acc-checking",
+      type: "BANK",
+      subtype: "CHECKING_ACCOUNT",
+      name: "Conta Corrente",
+      number: "0001/12345-6",
+      balance: 1500,
+      currencyCode: "BRL",
+      bankData: { transferNumber: "0001/12345-6", closingBalance: 1600 },
+      owner: "Fulano de Tal",
+      taxNumber: "000.000.000-00",
+      ...overrides,
+    };
+  }
+
+  function card(overrides: Record<string, unknown> = {}): PluggyResource {
+    return {
+      id: "acc-card",
+      type: "CREDIT",
+      subtype: "CREDIT_CARD",
+      name: "Mastercard Black",
+      number: "1234",
+      balance: 320.55,
+      currencyCode: "BRL",
+      creditData: {
+        creditLimit: 10000,
+        availableCreditLimit: 9679.45,
+        balanceDueDate: "2026-12-20",
+      },
+      ...overrides,
+    };
+  }
+
+  function accountsClient(
+    item: Record<string, unknown>,
+    listAccounts: PluggyClient["listAccounts"],
+  ): PluggyClient {
+    return makeClient({
+      getItem: async () => itemResource({ lastUpdatedAt: T1, ...item }),
+      listInvestments: async () => ({
+        results: [investmentResource()],
+        total: 1,
+        totalPages: 1,
+      }),
+      listAccounts,
+    });
+  }
+
+  function okAccounts(results: PluggyResource[]) {
+    return vi.fn(async () => ({
+      results,
+      total: results.length,
+      totalPages: 1,
+    }));
+  }
+
+  async function connectionState() {
+    const [row] = await db
+      .select({
+        status: connections.accountsStatus,
+        syncedAt: connections.accountsSyncedAt,
+      })
+      .from(connections);
+    return row;
+  }
+
+  async function storedAccounts() {
+    return db.select().from(accounts).orderBy(accounts.sourceAccountId);
+  }
+
+  async function seedValidSet() {
+    await syncConnection(
+      input(accountsClient({}, okAccounts([checking(), card()]))),
+    );
+    expect(await storedAccounts()).toHaveLength(2);
+  }
+
+  it("CA6: grava contas de depósito e cartão com a data da origem, nunca now()", async () => {
+    const statusDetailDate = "2026-12-10T09:00:00.000Z";
+    const result = await syncConnection({
+      ...input(
+        accountsClient(
+          {
+            products: ["INVESTMENTS", "ACCOUNTS"],
+            statusDetail: { accounts: { lastUpdatedAt: statusDetailDate } },
+          },
+          okAccounts([checking(), card()]),
+        ),
+      ),
+      now: () => new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(result.accounts).toEqual({ status: "ok", count: 2 });
+    expect(result.investments).toBe(1);
+    expect(result.connection.accountsStatus).toBe("ok");
+    expect(result.connection.accountsSyncedAt?.toISOString()).toBe(
+      statusDetailDate,
+    );
+
+    const state = await connectionState();
+    expect(state?.status).toBe("ok");
+    expect(state?.syncedAt?.toISOString()).toBe(statusDetailDate);
+
+    const [cardRow, checkingRow] = await storedAccounts();
+    expect(checkingRow).toMatchObject({
+      kind: "deposit",
+      subtype: "CHECKING_ACCOUNT",
+      name: "Conta Corrente",
+      availableBalanceCents: 150_000,
+      balanceCents: 160_000,
+      creditLimitCents: null,
+      balanceDueDate: null,
+      currencyCode: "BRL",
+    });
+    expect(checkingRow?.observedAt.toISOString()).toBe(statusDetailDate);
+    expect(cardRow).toMatchObject({
+      kind: "credit_card",
+      balanceCents: 32_055,
+      availableBalanceCents: null,
+      creditLimitCents: 1_000_000,
+      balanceDueDate: "2026-12-20",
+    });
+    // Nada de número, titular ou CPF gravado.
+    const serialized = JSON.stringify(await storedAccounts());
+    expect(serialized).not.toContain("12345");
+    expect(serialized).not.toContain("Fulano");
+    expect(serialized).not.toContain("000.000.000-00");
+  });
+
+  it("CA6: sem statusDetail.accounts, usa item.lastUpdatedAt", async () => {
+    await syncConnection(input(accountsClient({}, okAccounts([checking()]))));
+    const state = await connectionState();
+    expect(state?.syncedAt?.toISOString()).toBe(T1);
+  });
+
+  it("CA6: conta que sumiu na origem é apagada na troca do conjunto", async () => {
+    await seedValidSet();
+    await syncConnection(
+      input(accountsClient({ lastUpdatedAt: T2 }, okAccounts([checking()]))),
+    );
+    const rows = await storedAccounts();
+    expect(rows.map((r) => r.sourceAccountId)).toEqual(["acc-checking"]);
+  });
+
+  it.each([
+    [
+      "/accounts respondendo 500",
+      {},
+      vi.fn(async () => {
+        throw new PluggyApiError("list accounts", 500);
+      }),
+    ],
+    [
+      "página incompleta",
+      {},
+      vi.fn(async () => ({ results: [checking()], total: 2, totalPages: 1 })),
+    ],
+    [
+      "conta rejeitada (moeda ausente)",
+      {},
+      okAccounts([checking({ currencyCode: undefined, balance: 1 }), card()]),
+    ],
+    [
+      "PARTIAL_SUCCESS com accounts.isUpdated = false",
+      {
+        executionStatus: "PARTIAL_SUCCESS",
+        statusDetail: {
+          investments: { isUpdated: true },
+          accounts: { isUpdated: false },
+        },
+      },
+      okAccounts([checking({ balance: 1 })]),
+    ],
+  ])(
+    "CA7: falha parcial (%s) grava investimentos, não lança e preserva as contas",
+    async (_, item, listAccounts) => {
+      await seedValidSet();
+      const before = await storedAccounts();
+
+      const result = await syncConnection(
+        input(
+          accountsClient(
+            { lastUpdatedAt: T2, ...item },
+            listAccounts as PluggyClient["listAccounts"],
+          ),
+        ),
+      );
+      expect(result.accounts.status).toBe("failed");
+      expect(result.acquired).toBe(true);
+      expect(result.investments).toBe(1);
+      expect(result.connection.lastSyncedAt?.toISOString()).toBe(T2);
+      expect(result.connection.accountsStatus).toBe("failed");
+
+      const state = await connectionState();
+      expect(state?.status).toBe("failed");
+      expect(state?.syncedAt?.toISOString()).toBe(T1);
+      expect(await storedAccounts()).toEqual(before);
+    },
+  );
+
+  it("CA7: falta da data da origem é falha, sem fabricar now()", async () => {
+    const result = await syncConnection(
+      input(
+        makeClient({
+          getItem: async () => itemResource(),
+          listAccounts: okAccounts([checking()]),
+        }),
+      ),
+    );
+    expect(result.accounts.status).toBe("failed");
+    expect(result.acquired).toBe(true);
+    expect(await storedAccounts()).toHaveLength(0);
+  });
+
+  it("CA8: item.products sem ACCOUNTS dá not_authorized sem chamar /accounts", async () => {
+    await seedValidSet();
+    const listAccounts = okAccounts([checking()]);
+    const result = await syncConnection(
+      input(
+        accountsClient(
+          { lastUpdatedAt: T2, products: ["INVESTMENTS"] },
+          listAccounts,
+        ),
+      ),
+    );
+    expect(listAccounts).not.toHaveBeenCalled();
+    expect(result.accounts).toEqual({ status: "not_authorized" });
+    expect(result.acquired).toBe(true);
+    expect(result.connection.accountsStatus).toBe("not_authorized");
+    const state = await connectionState();
+    expect(state?.status).toBe("not_authorized");
+    expect(state?.syncedAt?.toISOString()).toBe(T1);
+    expect(await storedAccounts()).toHaveLength(2);
+  });
+
+  it("CA8: 403 em /accounts dá not_authorized sem afetar os investimentos", async () => {
+    const result = await syncConnection(
+      input(
+        accountsClient({}, async () => {
+          throw new PluggyApiError("list accounts", 403);
+        }),
+      ),
+    );
+    expect(result.accounts).toEqual({ status: "not_authorized" });
+    expect(result.acquired).toBe(true);
+    expect(result.investments).toBe(1);
+    expect((await connectionState())?.status).toBe("not_authorized");
+  });
+
+  it("CA8: item sem o campo products tenta a coleta", async () => {
+    const listAccounts = okAccounts([checking()]);
+    const result = await syncConnection(
+      input(accountsClient({}, listAccounts)),
+    );
+    expect(listAccounts).toHaveBeenCalled();
+    expect(result.accounts.status).toBe("ok");
+  });
+
+  it.each([
+    [{ status: "UPDATING" }],
+    [{ status: "WAITING_USER_INPUT" }],
+    [{ status: "WAITING_USER_ACTION" }],
+    [{ status: "UPDATED", executionStatus: "USER_AUTHORIZATION_PENDING" }],
+    [{ status: "LOGIN_ERROR" }],
+    [{ status: "OUTDATED" }],
+  ])(
+    "CA10: item %o não chama /accounts nem muda o estado das contas",
+    async (item) => {
+      await seedValidSet();
+      const before = await storedAccounts();
+      const listAccounts = okAccounts([checking({ balance: 1 })]);
+      const result = await syncConnection(
+        input(accountsClient({ lastUpdatedAt: T2, ...item }, listAccounts)),
+      );
+      expect(listAccounts).not.toHaveBeenCalled();
+      expect(result.accounts).toEqual({ status: "skipped" });
+      const state = await connectionState();
+      expect(state?.status).toBe("ok");
+      expect(state?.syncedAt?.toISOString()).toBe(T1);
+      expect(await storedAccounts()).toEqual(before);
+    },
+  );
+
+  it("CA10: item de outro usuário lança antes das contas", async () => {
+    const listAccounts = okAccounts([checking()]);
+    await expect(
+      syncConnection(
+        input(accountsClient({ clientUserId: "outro" }, listAccounts)),
+      ),
+    ).rejects.toBeInstanceOf(ItemNotAuthorizedError);
+    expect(listAccounts).not.toHaveBeenCalled();
   });
 });

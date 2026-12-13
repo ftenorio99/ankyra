@@ -19,6 +19,21 @@ export type CentsResult =
  * silêncio.
  */
 export function centsFrom(value: unknown): CentsResult {
+  const result = signedCentsFrom(value);
+  if (!result.ok && result.reason === "invalid") return result;
+  if (result.ok && result.cents === null) return result;
+  // Qualquer sinal de menos (inclusive `-0` e negativo com overflow) é recusado.
+  const text = typeof value === "number" ? value.toString() : String(value);
+  if (text.trim().startsWith("-")) return { ok: false, reason: "negative" };
+  return result;
+}
+
+/**
+ * Como `centsFrom`, mas aceita valor negativo (saldo devedor de conta, SPEC-113),
+ * com o mesmo arredondamento "meio para longe de zero", simétrico: `-10.005`
+ * dá `-1001`. `-0` vira `0`.
+ */
+export function signedCentsFrom(value: unknown): CentsResult {
   if (value === null || value === undefined) return { ok: true, cents: null };
   const text =
     typeof value === "number" ? value.toString() : String(value).trim();
@@ -33,10 +48,8 @@ export function centsFrom(value: unknown): CentsResult {
   const third = frac.charCodeAt(2);
   let cents = Number(intPart) * 100 + head;
   if (third >= 0x35 /* '5' */) cents += 1; // metade ou mais: para longe de zero
-  const result = negative ? -cents : cents;
-  if (negative) return { ok: false, reason: "negative" };
-  if (!Number.isSafeInteger(result)) return { ok: false, reason: "overflow" };
-  return { ok: true, cents: result };
+  if (!Number.isSafeInteger(cents)) return { ok: false, reason: "overflow" };
+  return { ok: true, cents: negative && cents !== 0 ? -cents : cents };
 }
 
 /** `balance_cents` e `amount_original_cents` convertidos de um recurso Pluggy. */
@@ -82,5 +95,58 @@ export function convertInvestmentMoney(resource: {
     balanceCents: balance.ok ? balance.cents : null,
     amountOriginalCents: amount.ok ? amount.cents : null,
     rejected: !balance.ok || !amount.ok,
+  };
+}
+
+/** Valores de uma conta do agregador convertidos para centavos (SPEC-113). */
+export type ConvertedAccountMoney = {
+  /** `balance`, com sinal: disponível na conta de depósito, fatura no cartão. */
+  balanceCents: number | null;
+  /** `bankData.closingBalance`, com sinal: saldo contábil da conta de depósito. */
+  closingBalanceCents: number | null;
+  /** `creditData.creditLimit`, nunca negativo. */
+  creditLimitCents: number | null;
+  /** Algum valor presente não pôde ser convertido, ou a moeda é ausente/inválida. */
+  rejected: boolean;
+};
+
+function nested(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * Converte os valores de uma conta (depósito ou cartão) com a mesma política de
+ * moeda dos investimentos: só BRL explícito vira centavos; estrangeira válida
+ * fica com os valores nulos; ausente ou inválida rejeita. Saldos aceitam sinal
+ * (cheque especial, fatura com crédito); limite negativo rejeita.
+ */
+export function convertAccountMoney(resource: {
+  balance?: unknown;
+  currencyCode?: unknown;
+  bankData?: unknown;
+  creditData?: unknown;
+}): ConvertedAccountMoney {
+  const currency =
+    typeof resource.currencyCode === "string"
+      ? resource.currencyCode.trim().toUpperCase()
+      : "";
+  if (currency !== BRL) {
+    return {
+      balanceCents: null,
+      closingBalanceCents: null,
+      creditLimitCents: null,
+      rejected: !CURRENCY_CODE.test(currency),
+    };
+  }
+  const balance = signedCentsFrom(resource.balance);
+  const closing = signedCentsFrom(nested(resource.bankData).closingBalance);
+  const limit = centsFrom(nested(resource.creditData).creditLimit);
+  return {
+    balanceCents: balance.ok ? balance.cents : null,
+    closingBalanceCents: closing.ok ? closing.cents : null,
+    creditLimitCents: limit.ok ? limit.cents : null,
+    rejected: !balance.ok || !closing.ok || !limit.ok,
   };
 }
