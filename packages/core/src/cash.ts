@@ -26,8 +26,19 @@ export type AvailableCash = {
   accounts: number;
 };
 
-/** Limite de saldo antigo: mais de 7 dias (igual a RN-14). */
-const STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
+/** Limite de dado antigo: mais de 7 dias (igual a RN-14), inclusivo. */
+export const STALE_AFTER_DAYS = 7;
+const STALE_AFTER_MS = STALE_AFTER_DAYS * 24 * 60 * 60 * 1000;
+
+/**
+ * RN-26/RN-28: dado da origem em `observedAt` é antigo em `now` quando passou
+ * de 7 dias (exatamente 7 dias ainda vale).
+ */
+export function isStaleObservation(observedAt: Date, now: Date): boolean {
+  assertDate(observedAt, "observedAt");
+  assertDate(now, "now");
+  return now.getTime() - observedAt.getTime() > STALE_AFTER_MS;
+}
 
 /**
  * Subtipos que entram no caixa. A conta de pagamento chega como conta corrente;

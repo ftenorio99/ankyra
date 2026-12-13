@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type CashAccount, availableCash } from "../src/cash";
+import {
+  type CashAccount,
+  availableCash,
+  isStaleObservation,
+} from "../src/cash";
 
 const NOW = new Date("2026-12-13T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -172,5 +176,17 @@ describe("availableCash: data e saldo antigo (CA3)", () => {
       availableCash([account({ observedAt: new Date("x") })], NOW),
     ).toThrow(RangeError);
     expect(() => availableCash([account()], new Date("x"))).toThrow(RangeError);
+  });
+});
+
+describe("isStaleObservation (SPEC-118)", () => {
+  it("RN-26: exatamente 7 dias ainda vale; um segundo a mais é antigo", () => {
+    expect(isStaleObservation(new Date(NOW.getTime() - 7 * DAY), NOW)).toBe(
+      false,
+    );
+    expect(
+      isStaleObservation(new Date(NOW.getTime() - 7 * DAY - 1000), NOW),
+    ).toBe(true);
+    expect(() => isStaleObservation(new Date("x"), NOW)).toThrow(RangeError);
   });
 });

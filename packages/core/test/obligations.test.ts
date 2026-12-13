@@ -224,3 +224,22 @@ describe("parcelas de empréstimo (SPEC-116, CA6)", () => {
     ).toBe(false);
   });
 });
+
+describe("obrigações de recurso desatualizado (SPEC-118)", () => {
+  it("RN-28: vencida ou próxima de recurso antigo fica fora da soma e deixa as obrigações incompletas", () => {
+    const list: Obligation[] = [
+      { ...obligation("2026-12-20", 30_000), outdated: true },
+      obligation("2026-12-15", 10_000),
+    ];
+    expect(dueObligationsTotal(list, TODAY)).toBe(10_000);
+    expect(dueObligationsIncomplete(list, TODAY)).toBe(true);
+  });
+
+  it("RN-28: obrigação futura de recurso antigo não deixa as obrigações incompletas", () => {
+    const list: Obligation[] = [
+      { ...obligation("2027-03-01", 30_000), outdated: true },
+    ];
+    expect(dueObligationsTotal(list, TODAY)).toBe(0);
+    expect(dueObligationsIncomplete(list, TODAY)).toBe(false);
+  });
+});

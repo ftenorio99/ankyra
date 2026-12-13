@@ -134,7 +134,13 @@ export {
   estimateSaleTax,
   taxTreatment,
 } from "./tax";
-export { type AvailableCash, type CashAccount, availableCash } from "./cash";
+export {
+  type AvailableCash,
+  type CashAccount,
+  STALE_AFTER_DAYS,
+  availableCash,
+  isStaleObservation,
+} from "./cash";
 export {
   type SuggestedContribution,
   type SuggestedContributionInput,
@@ -186,3 +192,18 @@ export {
   monthCashFlow,
   monthCategoryCoverage,
 } from "./cash-flow";
+export {
+  type AlertSeverity,
+  type FinancialHealth,
+  type FinancialHealthInput,
+  type FinancialHealthState,
+  HEALTH_ALERT_ORDER,
+  HEALTH_ALERT_SEVERITY,
+  HIGH_CARD_USAGE_BASIS_POINTS,
+  type HealthAlert,
+  type HealthAlertCode,
+  type HealthAlertFacts,
+  type HealthObligationInput,
+  INSTALLMENTS_INFLOW_SHARE_BASIS_POINTS,
+  financialHealth,
+} from "./financial-health";

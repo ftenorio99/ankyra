@@ -17,6 +17,13 @@ export type Obligation = {
   amountCents: Cents | null;
   /** Vencimento; `null` = sem data. */
   dueDate: CivilDate | null;
+  /**
+   * O recurso de origem está desatualizado (sincronizado há mais de 7 dias ou
+   * com a última coleta não autorizada ou com falha). Vencida ou próxima, fica
+   * fora da soma e deixa as obrigações incompletas, como o caixa antigo de
+   * RN-26 fica fora do aporte. Ausente = atualizado.
+   */
+  outdated?: boolean;
 };
 
 /**
@@ -66,7 +73,10 @@ function isDue(state: ObligationState): boolean {
   return state === "overdue" || state === "upcoming";
 }
 
-/** RN-28: soma das vencidas e próximas com valor informado. Lista vazia dá 0. */
+/**
+ * RN-28: soma das vencidas e próximas com valor informado e de recurso
+ * atualizado. Lista vazia dá 0.
+ */
 export function dueObligationsTotal(
   obligations: readonly Obligation[],
   today: CivilDate,
@@ -75,12 +85,16 @@ export function dueObligationsTotal(
   const amounts: Cents[] = [];
   for (const obligation of obligations) {
     if (!isDue(classifyObligation(obligation, today))) continue;
+    if (obligation.outdated === true) continue;
     if (obligation.amountCents !== null) amounts.push(obligation.amountCents);
   }
   return sumCents(amounts);
 }
 
-/** RN-28/RN-30: alguma obrigação vencida ou próxima está sem valor. */
+/**
+ * RN-28/RN-30: alguma obrigação vencida ou próxima está sem valor ou vem de um
+ * recurso desatualizado.
+ */
 export function dueObligationsIncomplete(
   obligations: readonly Obligation[],
   today: CivilDate,
@@ -89,7 +103,7 @@ export function dueObligationsIncomplete(
   return obligations.some(
     (obligation) =>
       isDue(classifyObligation(obligation, today)) &&
-      obligation.amountCents === null,
+      (obligation.amountCents === null || obligation.outdated === true),
   );
 }
 
