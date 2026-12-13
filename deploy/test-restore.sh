@@ -54,6 +54,9 @@ echo "$config" | jq -e '.services.backup.networks | keys == ["internal"]' > /dev
 echo "$config" | jq -e '.services.scheduler.networks | keys == ["internal"]' > /dev/null || fail "scheduler fora da rede interna"
 echo "$config" | jq -e '.services.web.networks | keys == ["internal", "proxy"]' > /dev/null || fail "web sem as redes interna e do proxy"
 echo "$config" | jq -e '[.services[] | select(.mem_limit == null)] | length == 0' > /dev/null || fail "serviço sem limite de memória"
+echo "$config" | jq -e '[.services[] | select(.memswap_limit != .mem_limit or .oom_score_adj != 500)] | length == 0' > /dev/null \
+  || fail "serviço sem memswap_limit igual ao mem_limit ou sem oom_score_adj 500"
+echo "$config" | jq -e '([.services[].mem_limit | tonumber] | add) <= 850000000' > /dev/null || fail "soma dos limites de memória acima de 850 MB"
 echo "$config" | jq -e '.services.scheduler.environment.TZ == "America/Sao_Paulo"' > /dev/null || fail "scheduler sem TZ"
 first="$(docker compose -p "$project" --project-directory "$work" -f "$work/compose.prod.yml" -f "$work/compose.primeiro-acesso.yml" config --format json)"
 echo "$first" | jq -e '[.services[] | (.ports // [])[] | "\(.host_ip):\(.published)"] | sort == ["127.0.0.1:3010", "127.0.0.1:5433"]' > /dev/null \
