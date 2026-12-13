@@ -803,6 +803,25 @@ Arquivos: `packages/core/src/loans.ts` e `obligations.ts` (`loanObligation`); em
 
 Arquivos: `packages/core/src/cash-flow.ts`; em `apps/web/src`, `db/schema.ts` + migração `0021_cash_flow_totals.sql`, `server/open-finance/` (`client.ts`, `resource-sync.ts`, `resource-repository.ts`, `transactions.ts`, `cash-flow-repository.ts`, `cash-flow-sync.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/contracts/open-finance.ts`.
 
+### Open Finance: eventos do webhook e reprocessamento (SPEC-119)
+
+| Português                          | Inglês                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| evento do webhook                  | `webhookEvent` (`WebhookEventRow`, `WebhookEventDto`, tabela `open_finance_webhook_events`)            |
+| falhou                             | `"failed"`                                                                                             |
+| tentativas                         | `attempts`                                                                                             |
+| último erro                        | `lastError` (`last_error`; `WebhookErrorCode`, `WebhookEventErrorCode`)                                |
+| códigos da falha                   | `rate-limited`, `provider-error`, `item-not-found`, `item-rejected`, `sync-failed`                     |
+| traduzir a exceção em código       | `toWebhookErrorCode`                                                                                   |
+| evento preso                       | `processing-timeout` (`WEBHOOK_STUCK_AFTER_SECONDS = 900`, `effectiveWebhookEventStatus`)              |
+| processamento comum                | `processWebhookEvent`                                                                                  |
+| marcar falha                       | `failWebhookEvent`                                                                                     |
+| reprocessar                        | `claimWebhookEventForReprocess`, `handleReprocessWebhookEvent`                                         |
+| lista de eventos                   | `listWebhookEventsForUser`, `handleListWebhookEvents`, `loadSessionWebhookEvents`, `WebhookEventList`  |
+| evento do usuário                  | `findWebhookEventForUser` (dono e ambiente pela conexão do mesmo `item_id`)                            |
+
+Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0022_webhook_event_failures.sql`, `server/open-finance/` (`repository.ts`, `webhook.ts`, `webhook-error-code.ts`, `webhook-events.ts`, `session-webhook-events.ts`), `server/contracts/open-finance.ts`, `app/api/open-finance/eventos/`, `app/(app)/perfil/eventos/`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |

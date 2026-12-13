@@ -229,6 +229,27 @@ PK `(account_id, competence)` e índice em `user_id`. `CHECK` `cash_flow_totals_
 
 `connections` ganha `transactions_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `transactions_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. Só as contas com `kind = 'deposit'` e `currency_code = 'BRL'` ganham totais, sempre da competência corrente e da anterior (pela data de São Paulo). A troca é monotônica por `transactions_synced_at`, sob a mesma trava por `itemId`: data anterior à gravada é descartada; igual ou posterior **substitui** todos os totais da conexão (nunca soma), o que apaga a competência que saiu da janela e as contas que deixaram de ser elegíveis. A data igual também regrava porque a janela depende do dia: na virada do mês, o mesmo conjunto produz competências diferentes.
 
+### `open_finance_webhook_events` (SPEC-85, SPEC-119)
+
+Eventos recebidos pelo webhook da Pluggy, deduplicados por `event_id` com *fencing* por `claim_token`. A SPEC-119 (migração `0022`) acrescenta o estado `failed`, as tentativas e o último erro.
+
+| Coluna         | Tipo        | Observação                                                                                   |
+| -------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `event_id`     | uuid        | PK; o `eventId` da Pluggy                                                                    |
+| `event`        | text        | tipo do evento (`item/updated`, …)                                                           |
+| `item_id`      | uuid        | item da Pluggy; o dono é o da conexão com o mesmo `item_id` no ambiente (sem `user_id`)      |
+| `status`       | text        | `processing`, `processed` ou `failed`                                                        |
+| `claim_token`  | uuid        | dono do *claim*; concluir ou marcar falha exige o mesmo token em `processing`                |
+| `claimed_at`   | timestamptz | início do *claim* atual                                                                      |
+| `received_at`  | timestamptz | primeira entrega                                                                             |
+| `processed_at` | timestamptz | conclusão                                                                                    |
+| `attempts`     | integer     | vezes que o evento foi reivindicado; padrão `1`                                              |
+| `last_error`   | text        | código curto da última falha, só em `failed`                                                 |
+
+`CHECK`s: `open_finance_webhook_events_status_values` (`status IN ('processing', 'processed', 'failed')`), `open_finance_webhook_events_attempts_positive` (`attempts >= 1`), `open_finance_webhook_events_last_error_values` (`last_error IN ('rate-limited', 'provider-error', 'item-not-found', 'item-rejected', 'sync-failed')`) e `open_finance_webhook_events_failed_has_error` (`(status = 'failed') = (last_error IS NOT NULL)`). Índice `open_finance_webhook_events_received_at_idx` em `received_at`, para a listagem. Os eventos gravados antes da migração ficam com `attempts = 1` e `last_error = null`.
+
+Estados: um evento novo entra `processing`. Sucesso (inclusive coleta com `LOGIN_ERROR` ou `OUTDATED`) e evento ignorado vão a `processed`; exceção no processamento vai a `failed` com o código (`failWebhookEvent`), sem apagar a linha. Uma nova entrega da Pluggy reivindica `failed` ou `processing` com *claim* de 300 s ou mais; o reprocessamento manual, `failed` ou `processing` com *claim* de 15 min ou mais. Os dois somam uma tentativa e limpam `last_error`. Um evento em `processing` há 15 min ou mais aparece como falha (`processing-timeout`) só na leitura.
+
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.
