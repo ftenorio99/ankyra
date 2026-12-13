@@ -714,7 +714,10 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
     itemId: string,
     environment: string,
     observedAt: Date,
-    perAccount: Record<string, Record<string, [number, number]>>,
+    perAccount: Record<
+      string,
+      Record<string, [number, number] | [number, number, number, number]>
+    >,
   ) {
     await seed(
       itemId,
@@ -738,11 +741,13 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
       competences: ["2026-11", "2026-12"],
       totals: rows.flatMap((row) =>
         Object.entries(perAccount[row.source]!).map(
-          ([competence, [inflow, outflow]]) => ({
+          ([competence, [inflow, outflow, posted = 0, uncategorized = 0]]) => ({
             accountId: row.id,
             competence,
             inflowCents: inflow,
             outflowCents: outflow,
+            postedCount: posted,
+            uncategorizedCount: uncategorized,
           }),
         ),
       ),
@@ -768,6 +773,9 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
         resultCents: -100_000,
         accounts: 2,
         syncedAt: older.toISOString(),
+        postedCount: 0,
+        uncategorizedCount: 0,
+        categoriesUnavailable: false,
       },
       previous: {
         competence: "2026-11",
@@ -776,7 +784,31 @@ describe("fluxo de caixa do mês em loadFinances (SPEC-117 CA15)", () => {
         resultCents: 80_000,
         accounts: 1,
         syncedAt: at.toISOString(),
+        postedCount: 0,
+        uncategorizedCount: 0,
+        categoriesUnavailable: false,
       },
+    });
+  });
+
+  it("CA19: RN-29 soma as lançadas sem categoria das contas e marca categorias indisponíveis pela maioria", async () => {
+    await seedTotals("item-1", "sandbox", at, {
+      a: { "2026-11": [1_000, 0, 10, 1], "2026-12": [1_000, 0, 4, 4] },
+      b: { "2026-11": [1_000, 0, 10, 4], "2026-12": [1_000, 0, 2, 1] },
+    });
+    const { mes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(mes.current).toMatchObject({
+      postedCount: 6,
+      uncategorizedCount: 5,
+      categoriesUnavailable: true,
+    });
+    expect(mes.previous).toMatchObject({
+      postedCount: 20,
+      uncategorizedCount: 5,
+      categoriesUnavailable: false,
     });
   });
 

@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PluggyResource } from "./client";
-import {
-  OWN_TRANSFER_CATEGORY_PREFIX,
-  normalizeTransaction,
-  transactionWindow,
-} from "./transactions";
+import { countsInCashFlow } from "@ankyra/core";
+import { normalizeTransaction, transactionWindow } from "./transactions";
 
 function transaction(overrides: PluggyResource = {}): PluggyResource {
   return {
@@ -15,6 +12,7 @@ function transaction(overrides: PluggyResource = {}): PluggyResource {
     amount: 1234.56,
     currencyCode: "BRL",
     category: null,
+    categoryId: null,
     ...overrides,
   };
 }
@@ -41,7 +39,7 @@ describe("normalizeTransaction (SPEC-117 CA5)", () => {
       direction: "inflow",
       amountCents: 123_456,
       date: "2026-12-10",
-      ownTransfer: false,
+      categoryId: null,
     });
     expect(
       normalizeTransaction(transaction({ type: "DEBIT", amount: -50.1 })),
@@ -87,35 +85,47 @@ describe("normalizeTransaction (SPEC-117 CA5)", () => {
     ).toMatchObject({ status: "PENDING" });
   });
 
-  it("RN-29: marca transferência própria pela categoria Same person transfer", () => {
-    expect(OWN_TRANSFER_CATEGORY_PREFIX).toBe("same person transfer");
-    for (const category of [
-      "Same person transfer",
-      "  Same person transfer - PIX ",
-      "SAME PERSON TRANSFER - TED",
-    ]) {
-      expect(normalizeTransaction(transaction({ category }))).toMatchObject({
-        ownTransfer: true,
-      });
-    }
-    for (const category of [
-      null,
-      "Transfer - Internal",
-      "Credit card payment",
-      "Transfers",
-    ]) {
-      expect(normalizeTransaction(transaction({ category }))).toMatchObject({
-        ownTransfer: false,
+  it("RN-29: lê o categoryId (sem espaços nas pontas) e nunca o texto da categoria", () => {
+    expect(
+      normalizeTransaction(
+        transaction({ categoryId: " 04020000 ", category: "Qualquer texto" }),
+      ),
+    ).toMatchObject({ categoryId: "04020000" });
+    for (const categoryId of [null, undefined, "", "  ", 4020000]) {
+      expect(normalizeTransaction(transaction({ categoryId }))).toMatchObject({
+        categoryId: null,
       });
     }
   });
 
+  it("RN-29: transferência própria pelo categoryId 04 (e filhas), não pelo texto", () => {
+    for (const categoryId of ["04000000", "04010000", "04020000", "04030000"]) {
+      const value = normalizeTransaction(transaction({ categoryId }));
+      expect(value).not.toBeNull();
+      expect(countsInCashFlow(value!)).toBe(false);
+    }
+    // O texto "Same person transfer" sem categoryId não exclui.
+    const textOnly = normalizeTransaction(
+      transaction({ category: "Same person transfer", categoryId: null }),
+    );
+    expect(countsInCashFlow(textOnly!)).toBe(true);
+    // Pagamento de fatura (05100000) e transferência para terceiros contam.
+    for (const categoryId of ["05100000", "05090004", "05060000"]) {
+      const value = normalizeTransaction(
+        transaction({ categoryId, type: "DEBIT" }),
+      );
+      expect(countsInCashFlow(value!)).toBe(true);
+    }
+  });
+
   it("RN-29: operationType de mesma instituição não marca transferência própria", () => {
-    expect(
-      normalizeTransaction(
-        transaction({ operationType: "TRANSFERENCIA_MESMA_INSTITUICAO" }),
-      ),
-    ).toMatchObject({ ownTransfer: false });
+    const value = normalizeTransaction(
+      transaction({
+        operationType: "TRANSFERENCIA_MESMA_INSTITUICAO",
+        categoryId: "05060000",
+      }),
+    );
+    expect(countsInCashFlow(value!)).toBe(true);
   });
 
   it("RN-29: rejeita sem id, date, type ou status, ou com valor inválido", () => {

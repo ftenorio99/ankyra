@@ -351,6 +351,61 @@ describe("PluggyClient", () => {
       );
     });
 
+    it("extrai o after do next no formato real (query string relativa com cursor codificado) e não manda parâmetros fora da lista", async () => {
+      // Formato observado no Cata-Centavo e na documentação: `next` começa com
+      // "?", não tem host nem caminho e traz só accountId e o cursor.
+      const accountId = "562b795d-1653-429f-be86-74ead9502813";
+      const cursor = "eyJpZCI6IjEyMyIsImRhdGUiOiIyMDI2LTEyLTA1In0=/+";
+      const calls: FetchCall[] = [];
+      let hop = 0;
+      const client = clientWith(() => {
+        hop += 1;
+        return jsonResponse({
+          results: [{ id: `tx-${hop}` }],
+          next:
+            hop === 1
+              ? `?accountId=${accountId}&after=${encodeURIComponent(cursor)}`
+              : null,
+        });
+      }, calls);
+      const query = { dateFrom: "2026-10-31", dateTo: "2027-01-01" };
+      const first = await client.listTransactions(accountId, query);
+      expect(first.after).toBe(cursor);
+      const second = await client.listTransactions(accountId, {
+        ...query,
+        after: first.after,
+      });
+      expect(second).toEqual({ results: [{ id: "tx-2" }], after: null });
+
+      const urls = calls
+        .filter((c) => c.url.includes("/transactions"))
+        .map((c) => new URL(c.url));
+      expect(urls).toHaveLength(2);
+      for (const url of urls) {
+        expect(url.pathname).toBe("/v2/transactions");
+        // Só os parâmetros documentados: a API recusa os outros com 400
+        // (`pageSize`, `page`, `from`, `to`...).
+        for (const key of url.searchParams.keys()) {
+          expect(["accountId", "dateFrom", "dateTo", "after"]).toContain(key);
+        }
+      }
+      expect(urls[1]!.searchParams.get("after")).toBe(cursor);
+      expect(urls[1]!.searchParams.get("accountId")).toBe(accountId);
+    });
+
+    it("aceita next também como URL completa e recusa next sem cursor", async () => {
+      const client = clientWith(() =>
+        jsonResponse({
+          results: [],
+          next: "https://api.example.test/v2/transactions?accountId=a&after=c1",
+        }),
+      );
+      expect(
+        (await client.listTransactions("a", { dateFrom: "x", dateTo: "y" }))
+          .after,
+      ).toBe("c1");
+    });
+
     it("manda o cursor em after e devolve after nulo quando next é nulo", async () => {
       const calls: FetchCall[] = [];
       const client = clientWith(

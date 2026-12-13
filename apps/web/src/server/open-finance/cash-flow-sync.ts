@@ -158,6 +158,8 @@ export async function collectTransactions(
           competence,
           inflowCents: value.inflowCents,
           outflowCents: value.outflowCents,
+          postedCount: value.postedCount,
+          uncategorizedCount: value.uncategorizedCount,
         });
       }
     }
