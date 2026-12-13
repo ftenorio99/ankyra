@@ -1,6 +1,6 @@
 # EPIC-4: Carteira e plano do mês
 
-**Estado:** rascunho de stories · **Fase:** MVP (fecha o MVP) · **Depende de:** Épicos 1, 2 e stories 3.1, 3.2, 3.4
+**Estado:** concluído · **Fase:** MVP (fecha o MVP) · **Depende de:** Épicos 1, 2 e stories 3.1, 3.2, 3.4
 
 ## Objetivo
 Entregar a rotina mensal completa com dados reais: informar posições, ver a conclusão do mês, gerar as ordens, concluir e consultar o histórico.

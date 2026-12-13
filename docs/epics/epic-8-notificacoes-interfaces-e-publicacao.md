@@ -1,6 +1,6 @@
 # EPIC-8: Notificações, interfaces e publicação
 
-**Estado:** planejado · **Fase:** Integrações
+**Estado:** em andamento (8.1 e 8.2 concluídas; app em produção desde 13/12/2026) · **Fase:** Integrações
 
 ## Objetivo
 Colocar o app em produção e avisar o usuário na hora certa, sem que ele precise lembrar.

@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Os épicos 1 a 7 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender e Open Finance. O épico 8 (publicação, jobs agendados, lembretes e interfaces de leitura) está em andamento. A ordem de leitura para entender o produto:
+Os épicos 1 a 7 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender e Open Finance. O app está em produção desde 13/12/2026, com jobs agendados e cópias diárias (épico 8, stories 8.1 e 8.2). Faltam os lembretes e as interfaces de leitura (8.3 a 8.6). A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|

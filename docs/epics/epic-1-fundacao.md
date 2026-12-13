@@ -1,6 +1,6 @@
 # EPIC-1: Fundação
 
-**Estado:** pronto para iniciar · **Fase:** MVP · **Depende de:** nada
+**Estado:** concluído · **Fase:** MVP · **Depende de:** nada
 
 ## Objetivo
 Ter o repositório executável: monorepo, aplicação web vazia com login, banco, sistema visual com claro e escuro, navegação entre as telas e portões de qualidade rodando.
