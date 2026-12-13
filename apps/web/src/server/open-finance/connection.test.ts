@@ -9,6 +9,7 @@ import {
   ItemNotAuthorizedError,
   ItemNotFoundError,
   syncConnection,
+  validateItemForToken,
   type SyncInput,
 } from "./connection";
 import type { PluggyClient, PluggyResource } from "./client";
@@ -74,6 +75,26 @@ function input(
   return { userId: USER, itemId, config, client, db };
 }
 
+/**
+ * Cria um segundo usuário para os casos que dependem de "mais de um usuário".
+ * O índice `single_user` garante um único usuário no produto, então o teste o
+ * remove temporariamente e o recria no fim.
+ */
+async function withSecondUser(run: () => Promise<void>): Promise<void> {
+  await db.execute(sql`DROP INDEX IF EXISTS "single_user"`);
+  await db.execute(
+    sql`INSERT INTO "user" (id, name, email) VALUES ('outro-usuario', 'Outro', 'outro@example.test')`,
+  );
+  try {
+    await run();
+  } finally {
+    await db.execute(sql`DELETE FROM "user" WHERE id = 'outro-usuario'`);
+    await db.execute(
+      sql`CREATE UNIQUE INDEX IF NOT EXISTS "single_user" ON "user" ((true))`,
+    );
+  }
+}
+
 beforeEach(async () => {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
   await db.execute(
@@ -83,6 +104,43 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await db.execute(sql`TRUNCATE TABLE "user" CASCADE`);
+});
+
+describe("validateItemForToken", () => {
+  it("aceita item com dono igual ao usuário (CA1)", async () => {
+    await expect(
+      validateItemForToken(makeClient(), CONFIG, USER, "item-1", db),
+    ).resolves.toBeUndefined();
+  });
+
+  it("recusa item de outro usuário (CA2)", async () => {
+    const client = makeClient({
+      getItem: async () => itemResource({ clientUserId: "outro" }),
+    });
+    await expect(
+      validateItemForToken(client, CONFIG, USER, "item-1", db),
+    ).rejects.toBeInstanceOf(ItemNotAuthorizedError);
+  });
+
+  it("aceita item sem dono com um único usuário (CA5)", async () => {
+    const client = makeClient({
+      getItem: async () => itemResource({ clientUserId: null }),
+    });
+    await expect(
+      validateItemForToken(client, CONFIG, USER, "item-1", db),
+    ).resolves.toBeUndefined();
+  });
+
+  it("recusa item sem dono com mais de um usuário (CA5)", async () => {
+    await withSecondUser(async () => {
+      const client = makeClient({
+        getItem: async () => itemResource({ clientUserId: null }),
+      });
+      await expect(
+        validateItemForToken(client, CONFIG, USER, "item-1", db),
+      ).rejects.toBeInstanceOf(ItemNotAuthorizedError);
+    });
+  });
 });
 
 describe("syncConnection", () => {
@@ -121,6 +179,27 @@ describe("syncConnection", () => {
     await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
       ItemNotAuthorizedError,
     );
+  });
+
+  it("aceita item sem dono quando o app tem um único usuário (CA3)", async () => {
+    const client = makeClient({
+      getItem: async () => itemResource({ clientUserId: null }),
+    });
+    const result = await syncConnection(input(client));
+    expect(result.imported).toBe(true);
+    const rows = await listConnections(db, USER);
+    expect(rows).toHaveLength(1);
+  });
+
+  it("recusa item sem dono quando o app tem mais de um usuário (CA4)", async () => {
+    await withSecondUser(async () => {
+      const client = makeClient({
+        getItem: async () => itemResource({ clientUserId: null }),
+      });
+      await expect(syncConnection(input(client))).rejects.toBeInstanceOf(
+        ItemNotAuthorizedError,
+      );
+    });
   });
 
   it("recusa item de ambiente incompatível (CA18)", async () => {
