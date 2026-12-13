@@ -4,7 +4,10 @@ import {
   collectResource,
   detailCollected,
   fetchAllPages,
+  IGNORED_RECORD,
   IncompletePagesError,
+  RESOURCE_DETAIL_KEY,
+  RESOURCE_PRODUCT,
   itemNotReady,
   productAuthorization,
   productCollected,
@@ -307,5 +310,65 @@ describe("collectResource (SPEC-113)", () => {
     vi.mocked(recordResourceStatus).mockRejectedValueOnce(new Error("db"));
     const { input } = run({ normalize: () => null });
     expect(await collectResource(input)).toEqual({ status: "failed" });
+  });
+});
+
+describe("recurso loans (SPEC-116)", () => {
+  const ITEM = {
+    status: "UPDATED",
+    executionStatus: "PARTIAL_SUCCESS",
+    lastUpdatedAt: "2026-12-10T10:00:00Z",
+    products: ["INVESTMENTS", "LOANS"],
+    statusDetail: {
+      loans: { isUpdated: true, lastUpdatedAt: "2026-12-09T08:00:00Z" },
+      accounts: { isUpdated: false },
+    },
+  };
+
+  it("CA9: produto LOANS e chave loans do statusDetail", () => {
+    expect(RESOURCE_PRODUCT.loans).toBe("LOANS");
+    expect(RESOURCE_DETAIL_KEY.loans).toBe("loans");
+    expect(productAuthorization(ITEM, "loans")).toBe("authorized");
+    expect(productAuthorization({ products: ["ACCOUNTS"] }, "loans")).toBe(
+      "not_authorized",
+    );
+  });
+
+  it("CA8: PARTIAL_SUCCESS vale por produto e a data vem de statusDetail.loans", () => {
+    expect(productCollected(ITEM, "loans")).toBe(true);
+    expect(productCollected(ITEM, "accounts")).toBe(false);
+    expect(
+      productCollected(
+        { ...ITEM, statusDetail: { loans: { isUpdated: false } } },
+        "loans",
+      ),
+    ).toBe(false);
+    expect(productSyncedAt(ITEM, "loans")).toEqual(
+      new Date("2026-12-09T08:00:00Z"),
+    );
+  });
+
+  it("CA3: registro ignorado não é gravado nem conta como rejeitado", async () => {
+    const save = vi.fn(async (values: string[]) => ({
+      status: "ok" as const,
+      count: values.length,
+    }));
+    const outcome = await collectResource<string>({
+      db: {} as never,
+      item: ITEM,
+      itemId: "item",
+      connectionId: "conn",
+      resource: "loans",
+      fetchPage: async () => ({
+        results: [{ id: "a" }, { id: "overdraft" }],
+        total: 2,
+        totalPages: 1,
+      }),
+      normalize: (record) =>
+        record.id === "overdraft" ? IGNORED_RECORD : String(record.id),
+      save,
+    });
+    expect(outcome).toEqual({ status: "ok", count: 1 });
+    expect(save).toHaveBeenCalledWith(["a"], new Date("2026-12-09T08:00:00Z"));
   });
 });

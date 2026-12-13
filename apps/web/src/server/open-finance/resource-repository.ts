@@ -24,6 +24,12 @@ const RESOURCE_COLUMNS = {
     statusKey: "creditCardsStatus",
     syncedAtKey: "creditCardsSyncedAt",
   },
+  loans: {
+    status: connections.loansStatus,
+    syncedAt: connections.loansSyncedAt,
+    statusKey: "loansStatus",
+    syncedAtKey: "loansSyncedAt",
+  },
 } as const satisfies Record<SyncedResource, unknown>;
 
 /** Resultado da gravação de um conjunto. */

@@ -680,4 +680,62 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
       );
     },
   );
+
+  it("SPEC-116 CA11: 429 em /loans interrompe o lote e conta a conexão pelos investimentos", async () => {
+    const t1 = new Date("2026-12-08T10:00:00Z");
+    for (const itemId of [ITEM_ID, ITEM_ID_2, ITEM_ID_3]) {
+      await syncConnection({
+        userId: USER,
+        itemId,
+        config: CONFIG,
+        db,
+        client: makeClient({ lastUpdatedAt: t1.toISOString() }),
+      });
+    }
+    const rows = await db
+      .select({ itemId: connections.itemId })
+      .from(connections)
+      .orderBy(connections.id);
+    const firstId = rows[0]!.itemId;
+
+    const t2 = new Date("2026-12-09T10:00:00Z");
+    const getItem = vi.fn(async (id: string) => ({
+      id,
+      clientUserId: USER,
+      status: "UPDATED",
+      executionStatus: "SUCCESS",
+      lastUpdatedAt: t2.toISOString(),
+      connector: { id: 601, name: "Itaú", isSandbox: true },
+    }));
+    const client = {
+      getItem,
+      listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listAccounts: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listLoans: async () => {
+        throw new PluggyApiError("list loans", 429);
+      },
+    } as unknown as PluggyClient;
+
+    const summary = await runOpenFinanceSyncJob({
+      readConfig: () => CONFIG,
+      createClient: () => client,
+      db,
+      now: () => new Date("2026-12-09T15:00:00Z"),
+    });
+    expect(summary).toMatchObject({
+      processed: 1,
+      skipped: 2,
+      rateLimited: true,
+    });
+    expect(getItem).toHaveBeenCalledTimes(1);
+    expect(getItem).toHaveBeenCalledWith(firstId);
+    const [first] = await db
+      .select({
+        accountsStatus: connections.accountsStatus,
+        loansStatus: connections.loansStatus,
+      })
+      .from(connections)
+      .where(eq(connections.itemId, firstId));
+    expect(first).toEqual({ accountsStatus: "ok", loansStatus: "failed" });
+  });
 });

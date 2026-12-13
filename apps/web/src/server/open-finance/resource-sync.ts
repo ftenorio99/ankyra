@@ -7,7 +7,7 @@ import {
 
 /**
  * Coleta genérica de um recurso do Open Finance além dos investimentos (SPEC-113):
- * contas agora; empréstimos (SPEC-116) e transações (SPEC-117) depois, só
+ * contas e cartões, empréstimos (SPEC-116) e transações (SPEC-117) depois, só
  * acrescentando o seu recurso aqui. Cada recurso tem o próprio estado na conexão
  * (`<recurso>_status`, `<recurso>_synced_at`) e uma falha nele nunca derruba os
  * investimentos nem os outros recursos: `collectResource` nunca lança.
@@ -18,18 +18,20 @@ import {
  * depósito e `credit_cards` os cartões (SPEC-115): vêm da mesma chamada
  * `/accounts`, mas de produtos diferentes na Pluggy.
  */
-export type SyncedResource = "accounts" | "credit_cards";
+export type SyncedResource = "accounts" | "credit_cards" | "loans";
 
 /** Produto da Pluggy (`item.products`, Connect Token) de cada recurso. */
 export const RESOURCE_PRODUCT: Record<SyncedResource, string> = {
   accounts: "ACCOUNTS",
   credit_cards: "CREDIT_CARDS",
+  loans: "LOANS",
 };
 
 /** Chave do recurso em `item.statusDetail`. */
 export const RESOURCE_DETAIL_KEY: Record<SyncedResource, string> = {
   accounts: "accounts",
   credit_cards: "creditCards",
+  loans: "loans",
 };
 
 /** Estado gravado em `<recurso>_status`. */
@@ -221,6 +223,9 @@ function apiStatus(error: unknown): number | undefined {
     : undefined;
 }
 
+/** Registro fora do escopo do recurso (ex.: cheque especial nos empréstimos). */
+export const IGNORED_RECORD = Symbol("ignored-record");
+
 export type CollectResourceInput<T> = {
   db: Database;
   item: PluggyResource;
@@ -229,8 +234,14 @@ export type CollectResourceInput<T> = {
   resource: SyncedResource;
   /** Uma página do recurso na Pluggy. */
   fetchPage: (page: number) => Promise<ResourcePage>;
-  /** Normaliza um registro; `null` = rejeitado (impede a troca do conjunto). */
-  normalize: (record: PluggyResource, observedAt: Date) => T | null;
+  /**
+   * Normaliza um registro; `null` = rejeitado (impede a troca do conjunto) e
+   * `IGNORED_RECORD` = fora do escopo (não é gravado nem conta como rejeitado).
+   */
+  normalize: (
+    record: PluggyResource,
+    observedAt: Date,
+  ) => T | null | typeof IGNORED_RECORD;
   /** Grava o conjunto completo sob a trava do item, com monotonicidade. */
   save: (values: T[], observedAt: Date) => Promise<ResourceSaveResult>;
 };
@@ -271,12 +282,15 @@ export type CollectResourcesInput<T> = {
   fetchPage: (page: number) => Promise<ResourcePage>;
   /** Sub-recurso de um registro; `null` = registro rejeitado. */
   classify: (record: PluggyResource) => SyncedResource | null;
-  /** Normaliza um registro do sub-recurso; `null` = rejeitado. */
+  /**
+   * Normaliza um registro do sub-recurso; `null` = rejeitado e
+   * `IGNORED_RECORD` = fora do escopo (ignorado, sem rejeitar).
+   */
   normalize: (
     resource: SyncedResource,
     record: PluggyResource,
     observedAt: Date,
-  ) => T | null;
+  ) => T | null | typeof IGNORED_RECORD;
   /** Grava o conjunto completo de um sub-recurso, sob a trava do item. */
   save: (
     resource: SyncedResource,
@@ -400,6 +414,7 @@ export async function collectResources<T>(
           record,
           observedAt.get(resource) as Date,
         );
+        if (value === IGNORED_RECORD) continue;
         if (value !== null) {
           bucket.push(value);
           accepted = true;

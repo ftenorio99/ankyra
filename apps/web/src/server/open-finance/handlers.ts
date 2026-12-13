@@ -73,6 +73,8 @@ export function toConnectionDto(row: ConnectionRow): ConnectionDto {
     accountsSyncedAt: row.accountsSyncedAt?.toISOString() ?? null,
     creditCardsStatus: row.creditCardsStatus,
     creditCardsSyncedAt: row.creditCardsSyncedAt?.toISOString() ?? null,
+    loansStatus: row.loansStatus,
+    loansSyncedAt: row.loansSyncedAt?.toISOString() ?? null,
   };
 }
 

@@ -11,6 +11,8 @@ import {
   normalizeAccount,
 } from "./accounts";
 import { replaceAccounts } from "./accounts-repository";
+import { normalizeLoan } from "./loans";
+import { replaceLoans } from "./loans-repository";
 import { convertInvestmentMoney } from "./money";
 import {
   ConnectionConflictError,
@@ -21,6 +23,8 @@ import {
   type InvestmentValues,
 } from "./repository";
 import {
+  IGNORED_RECORD,
+  collectResource,
   collectResources,
   detailCollected,
   fetchAllPages,
@@ -161,6 +165,8 @@ export type SyncResult = {
   accounts: ResourceOutcome;
   /** Coleta dos cartões (SPEC-115), da mesma busca das contas. */
   creditCards: ResourceOutcome;
+  /** Coleta dos empréstimos (SPEC-116), depois das contas. */
+  loans: ResourceOutcome;
 };
 
 /**
@@ -412,9 +418,39 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
   const accounts = outcomes.accounts ?? { status: "skipped" };
   const creditCards = outcomes.credit_cards ?? { status: "skipped" };
 
-  // A conexão devolvida reflete o estado das contas e cartões depois da coleta.
+  // 7. Empréstimos (SPEC-116), depois das contas. Com a Pluggy limitando as
+  // chamadas (`429` em `/accounts`), não são tentados nesta execução.
+  const accountsRateLimited =
+    (accounts.status === "failed" && accounts.rateLimited === true) ||
+    (creditCards.status === "failed" && creditCards.rateLimited === true);
+  const loans: ResourceOutcome = accountsRateLimited
+    ? { status: "skipped" }
+    : await collectResource({
+        db,
+        item,
+        itemId,
+        connectionId: result.connection.id,
+        resource: "loans",
+        fetchPage: (page) => client.listLoans(itemId, page),
+        normalize: (record, observedAt) => {
+          const value = normalizeLoan(record, observedAt);
+          return value === "ignored" ? IGNORED_RECORD : value;
+        },
+        save: (values, observedAt) =>
+          replaceLoans(db, {
+            userId,
+            itemId,
+            connectionId: result.connection.id,
+            observedAt,
+            loans: values,
+          }),
+      });
+
+  // A conexão devolvida reflete o estado dos recursos depois da coleta.
   const connection =
-    accounts.status === "skipped" && creditCards.status === "skipped"
+    accounts.status === "skipped" &&
+    creditCards.status === "skipped" &&
+    loans.status === "skipped"
       ? result.connection
       : ((await findConnectionById(db, result.connection.id).catch(
           () => null,
@@ -431,5 +467,6 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     rejected,
     accounts,
     creditCards,
+    loans,
   };
 }

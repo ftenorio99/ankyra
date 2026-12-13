@@ -80,11 +80,29 @@ export function creditCardsStatusLabel(
   return null;
 }
 
-/** Contas ou cartões precisam de nova autorização: um só "Reautorizar". */
+/**
+ * Estado dos empréstimos da conexão (SPEC-116), ao lado dos de contas e
+ * cartões. `ok` e nulo não acrescentam nada.
+ */
+export function loansStatusLabel(
+  status: ConnectionDto["loansStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar empréstimos";
+  if (status === "failed") {
+    return "empréstimos não atualizados na última tentativa";
+  }
+  return null;
+}
+
+/**
+ * Contas, cartões ou empréstimos precisam de nova autorização: um só
+ * "Reautorizar", porque o Connect Token pede todos os produtos.
+ */
 export function needsReauthorization(connection: ConnectionDto): boolean {
   return (
     connection.accountsStatus === "not_authorized" ||
-    connection.creditCardsStatus === "not_authorized"
+    connection.creditCardsStatus === "not_authorized" ||
+    connection.loansStatus === "not_authorized"
   );
 }
 
@@ -111,6 +129,8 @@ function connectionLabel(connection: ConnectionDto): string {
   if (accounts !== null) parts.push(accounts);
   const cards = creditCardsStatusLabel(connection.creditCardsStatus);
   if (cards !== null) parts.push(cards);
+  const loans = loansStatusLabel(connection.loansStatus);
+  if (loans !== null) parts.push(loans);
   return parts.join(" · ");
 }
 
