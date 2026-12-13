@@ -114,27 +114,41 @@ export const rateLimit = pgTable("rate_limit", {
 });
 
 // Preferências: uma linha por usuário. Dinheiro em centavos (ADR 0007).
-export const preferences = pgTable("preferences", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  theme: text("theme").notNull().default("system"),
-  defaultContributionCents: bigint("default_contribution_cents", {
-    mode: "number",
-  })
-    .notNull()
-    .default(500000),
-  minOrderCents: bigint("min_order_cents", { mode: "number" })
-    .notNull()
-    .default(10000),
-  roundLotCents: bigint("round_lot_cents", { mode: "number" })
-    .notNull()
-    .default(1000),
-  methodologyVersion: text("methodology_version").notNull().default("v1"),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const preferences = pgTable(
+  "preferences",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    theme: text("theme").notNull().default("system"),
+    defaultContributionCents: bigint("default_contribution_cents", {
+      mode: "number",
+    })
+      .notNull()
+      .default(500000),
+    minOrderCents: bigint("min_order_cents", { mode: "number" })
+      .notNull()
+      .default(10000),
+    roundLotCents: bigint("round_lot_cents", { mode: "number" })
+      .notNull()
+      .default(1000),
+    methodologyVersion: text("methodology_version").notNull().default("v1"),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // Reserva (SPEC-114): valor que fica na conta e sai do aporte sugerido
+    // pelo saldo (RN-27). Negativa aumentaria a sugestão, por isso o CHECK.
+    reserveCents: bigint("reserve_cents", { mode: "number" })
+      .notNull()
+      .default(0),
+  },
+  (table) => [
+    check(
+      "preferences_reserve_cents_non_negative",
+      sql`${table.reserveCents} >= 0`,
+    ),
+  ],
+);
 
 // Meta Selic diária (série 432 do SGS). O valor é `numeric(6,2)` e trafega como
 // texto do começo ao fim, sem passar por ponto flutuante.
@@ -374,6 +388,20 @@ export const connections = pgTable(
     lastRejected: integer("last_rejected").notNull().default(0),
     lastSyncedAt: timestamp("last_synced_at", { withTimezone: true }),
     consentExpiresAt: timestamp("consent_expires_at", { withTimezone: true }),
+    // Estado por recurso (SPEC-113): `<recurso>_status` é o resultado da última
+    // tentativa de coleta daquele recurso (nulo = ainda não tentado) e
+    // `<recurso>_synced_at`, a data da origem do último conjunto válido. Uma
+    // falha num recurso não derruba os investimentos nem os outros recursos.
+    accountsStatus: text("accounts_status"),
+    accountsSyncedAt: timestamp("accounts_synced_at", { withTimezone: true }),
+    /** Estado da coleta dos cartões (SPEC-115), como `accounts_status`. */
+    creditCardsStatus: text("credit_cards_status"),
+    creditCardsSyncedAt: timestamp("credit_cards_synced_at", {
+      withTimezone: true,
+    }),
+    /** Estado da coleta dos empréstimos (SPEC-116), como `accounts_status`. */
+    loansStatus: text("loans_status"),
+    loansSyncedAt: timestamp("loans_synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -384,6 +412,18 @@ export const connections = pgTable(
   (table) => [
     uniqueIndex("connections_item_id_idx").on(table.itemId),
     index("connections_user_id_idx").on(table.userId),
+    check(
+      "connections_accounts_status_values",
+      sql`${table.accountsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_credit_cards_status_values",
+      sql`${table.creditCardsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_loans_status_values",
+      sql`${table.loansStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
   ],
 );
 
@@ -443,6 +483,100 @@ export const investments = pgTable(
     check(
       "investments_mapped_has_class",
       sql`${table.mappingStatus} <> 'mapped' OR ${table.assetClass} IS NOT NULL`,
+    ),
+  ],
+);
+
+// Contas do Open Finance (SPEC-113): de depósito (`deposit`) e de cartão
+// (`credit_card`). Sem número de conta, agência nem titular (minimização): `name`
+// é o nome do produto. Dinheiro em centavos com sinal (ADR 0007); moeda não-BRL
+// fica com os valores nulos e `currency_code` preenchido. `observed_at` é a data
+// da origem, igual para todo o conjunto da conexão.
+export const accounts = pgTable(
+  "accounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceAccountId: text("source_account_id").notNull(),
+    kind: text("kind").notNull(),
+    subtype: text("subtype"),
+    name: text("name").notNull(),
+    balanceCents: bigint("balance_cents", { mode: "number" }),
+    availableBalanceCents: bigint("available_balance_cents", {
+      mode: "number",
+    }),
+    creditLimitCents: bigint("credit_limit_cents", { mode: "number" }),
+    balanceDueDate: date("balance_due_date", { mode: "string" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("accounts_source_idx").on(
+      table.connectionId,
+      table.sourceAccountId,
+    ),
+    index("accounts_user_id_idx").on(table.userId),
+    check(
+      "accounts_kind_values",
+      sql`${table.kind} IN ('deposit', 'credit_card')`,
+    ),
+    check(
+      "accounts_card_fields_only_on_cards",
+      sql`${table.kind} = 'credit_card' OR (${table.creditLimitCents} IS NULL AND ${table.balanceDueDate} IS NULL)`,
+    ),
+  ],
+);
+
+// Empréstimos do Open Finance (SPEC-116). Só os campos que as regras usam:
+// nome do produto (nunca número de contrato), saldo devedor, parcela, taxa anual
+// (fração), próximo vencimento, vencimento final e data observada. Dinheiro em
+// centavos (ADR 0007); moeda não-BRL fica com os valores nulos e `currency_code`
+// preenchido. `observed_at` é a data da origem, igual para o conjunto da conexão.
+export const loans = pgTable(
+  "loans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceLoanId: text("source_loan_id").notNull(),
+    productName: text("product_name").notNull(),
+    outstandingBalanceCents: bigint("outstanding_balance_cents", {
+      mode: "number",
+    }),
+    installmentCents: bigint("installment_cents", { mode: "number" }),
+    interestRate: numeric("interest_rate", { mode: "number" }),
+    nextDueDate: date("next_due_date", { mode: "string" }),
+    maturityDate: date("maturity_date", { mode: "string" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("loans_source_idx").on(table.connectionId, table.sourceLoanId),
+    index("loans_user_id_idx").on(table.userId),
+    check(
+      "loans_non_negative_values",
+      sql`(${table.outstandingBalanceCents} IS NULL OR ${table.outstandingBalanceCents} >= 0) AND (${table.installmentCents} IS NULL OR ${table.installmentCents} >= 0) AND (${table.interestRate} IS NULL OR ${table.interestRate} >= 0)`,
     ),
   ],
 );

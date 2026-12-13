@@ -47,6 +47,40 @@ Retorno de `GLOBAL` em reais: `(1 + retorno do VT) × (1 + variação da PTAX) �
 
 Não há API estável. Mantido à mão em `config/copom.json` (lista de datas de reunião), revisado todo dezembro com o calendário publicado pelo Banco Central.
 
+## Pluggy: contas (SPEC-113)
+
+O Open Finance (Pluggy, ADR 0010 e 0011) é lido só para leitura. Além dos investimentos, a mesma sincronização (botão, job e webhook) lê as contas do item.
+
+- **Endpoint:** `GET /accounts?itemId=&page=&pageSize=500`, paginado como `/investments` (`{ results, total, totalPages }`, validado com Zod). A coleta percorre todas as páginas e exige metadados inteiros e consistentes, `id` sem duplicata e quantidade igual a `total` (`fetchAllPages`).
+- **Campos usados:** `id`, `type` (`BANK` → `deposit`, `CREDIT` → `credit_card`), `subtype`, `marketingName`/`name`, `currencyCode`, `balance`, `bankData.closingBalance`, `creditData.creditLimit` e `creditData.balanceDueDate`. Na conta de depósito, `balance` é o saldo **disponível** e `closingBalance` o **contábil** (cai em `balance` quando nulo); `automaticallyInvestedBalance` não é somado. No cartão, `balance` é a fatura aberta. `number`, `transferNumber`, `taxNumber`, `owner` e `bankData.overdraft*` nunca são lidos.
+- **Valores:** lidos em reais com casas decimais, como os investimentos, e convertidos para centavos com sinal (`signedCentsFrom`). Só `BRL` explícito converte; moeda estrangeira válida fica com valores nulos; moeda ausente ou inválida rejeita a conta, e uma conta rejeitada impede a troca do conjunto.
+- **Data:** `statusDetail.accounts.lastUpdatedAt` e, na falta dele, `item.lastUpdatedAt`. Nunca `now()`; sem data, a coleta falha.
+- **Produtos:** o Connect Token pede `products = REQUESTED_PRODUCTS` (`INVESTMENTS`, `ACCOUNTS`, `CREDIT_CARDS`, `TRANSACTIONS`, `LOANS`) na conexão e na reconexão, para o usuário autorizar o épico 9 de uma vez. Itens criados sem `products` coletam o que a assinatura do time habilita.
+- **"Precisa autorizar":** `item.products` presente e sem `ACCOUNTS`, ou `403` em `/accounts`, dá `accounts_status = 'not_authorized'`; a Carteira mostra "precisa autorizar contas" e o botão "Reautorizar" (fluxo de reconexão: token com `itemId` e widget com `updateItem`). Item pendente ou em erro não tenta a coleta. Outras falhas dão `failed`; `429` interrompe o lote do job.
+
+## Pluggy: cartões de crédito (SPEC-115)
+
+Consulta em `docs.pluggy.ai/docs/accounts` em 13/12/2026.
+
+- **Produto separado:** os cartões (`type = CREDIT`) vêm do mesmo `GET /accounts` das contas de depósito, mas são o produto `CREDIT_CARDS`, separado de `ACCOUNTS`, com chave própria `statusDetail.creditCards`. A coleta faz **uma só busca** e decide cada produto à parte (`collectResources` em `resource-sync.ts`): produto fora de `item.products` dá `not_authorized` para ele (as linhas dele na resposta são ignoradas e o conjunto gravado não muda); produto não coletado (`PARTIAL_SUCCESS` com `isUpdated = false`) ou sem data dá `failed`; os dois produtos fora não chamam `/accounts`. Um `403` dá `not_authorized`, e outro erro, página incompleta ou conta rejeitada dá `failed`, para os dois produtos que iam ser gravados. Estado em `credit_cards_status`/`credit_cards_synced_at`.
+- **Data:** `statusDetail.creditCards.lastUpdatedAt` e, na falta dele, `item.lastUpdatedAt`.
+- **Sinal do `balance`:** é o saldo da fatura aberta ainda não paga. Positivo é o valor devido; negativo quando a fatura anterior foi paga a mais. Nos conectores de Open Finance, é o "limite usado". A fatura aberta é `max(0, balance)` (RN-28): um crédito nunca vira dívida.
+- **`creditData.balanceDueDate`:** vencimento da fatura (`AAAA-MM-DD`), normalmente só devolvido com fatura aberta; ausente fica "sem data". `minimumPayment` e `availableCreditLimit` não são gravados. Relação documentada: `creditLimit = availableCreditLimit + balance + dívida da fatura anterior`.
+
+## Pluggy: empréstimos (SPEC-116)
+
+Consulta em `docs.pluggy.ai/docs/loans`, `v2.docs.pluggy.ai/en/docs/products/loans` e no tipo `Loan` do `pluggy-sdk` em 13/12/2026. A cobertura é só do conector de Open Finance.
+
+- **Endpoint:** `GET /loans?itemId=&page=&pageSize=500`, com a mesma paginação de `/investments` e `/accounts` (`{ results, total, totalPages }`, validada com Zod; `fetchAllPages`). A forma da listagem ainda não foi conferida no sandbox.
+- **Produto e data:** produto `LOANS`, chave `statusDetail.loans`. A coleta é a de `collectResource` (`resource-sync.ts`), depois das contas e na mesma sincronização: fora de `item.products` ou `403` dá `not_authorized`; `PARTIAL_SUCCESS` com `loans.isUpdated = false`, erro, página incompleta, empréstimo rejeitado ou falta de data dão `failed`; `429` dá `failed` com `rateLimited` e interrompe o lote do job. Com `429` em `/accounts`, `/loans` não é chamado naquela execução (`skipped`). Data: `statusDetail.loans.lastUpdatedAt ?? item.lastUpdatedAt`, nunca `now()`.
+- **Campos lidos:** `id`, `kind` (só para ignorar o cheque especial e escolher o rótulo), `productName`, `currencyCode`, `payments.contractOutstandingBalance` (saldo devedor), `payments.releases[]` (`paidDate`, `paidAmount`, `currencyCode`, `isOverParcelPayment`), `interestRates[]` (`taxPeriodicity`, `preFixedRate`), `firstInstallmentDueDate`, `installmentPeriodicity`, `installments.paidInstallments`, `installments.totalNumberOfInstallments` e `dueDate` (vencimento final).
+- **Parcela (derivada):** a Pluggy não informa o valor da parcela. O app usa o `paidAmount` do pagamento **regular** mais recente (`isOverParcelPayment = false`, `paidDate` válido, em BRL ou sem moeda); empate no mesmo dia fica com o primeiro da lista. Pagamentos avulsos e `overParcel` não entram. Sem pagamento regular, a parcela fica nula.
+- **Próximo vencimento (derivado):** `nextInstallmentDueDate` (núcleo): `firstInstallmentDueDate + paidInstallments × período`, em meses de calendário (mensal, bimestral, trimestral, semestral, anual), com o dia limitado ao fim do mês. Nulo com periodicidade semanal, quinzenal, irregular ou ausente, com todas as parcelas pagas, sem dado ou depois do `dueDate`.
+- **Taxa:** primeiro item anual (`YEARLY` ou `AA`) com `preFixedRate` numérico e não negativo; taxa só mensal ou só pós-fixada fica nula, sem conversão.
+- **Datas:** os 10 primeiros caracteres quando formam uma data civil válida, sem converter fuso (a meia-noite UTC voltaria um dia em São Paulo); malformada vira nula.
+- **Valores e rejeição:** reais com casas decimais, convertidos por `centsFrom`. Só `BRL` converte; moeda estrangeira válida fica com saldo e parcela nulos; moeda ausente ou inválida, `id` ausente, saldo ou parcela negativos, malformados ou com overflow rejeitam o empréstimo e impedem a troca do conjunto. Campo ausente não rejeita: deixa o empréstimo incompleto (RN-30).
+- **Não lidos:** `contractNumber`, `ipocCode`, `cnpjConsignee`, `warranties`, `contractedFees`, `contractedFinanceCharges`, `disbursementDates`, `settlementDate`, `balloonPayments`, `contractAmount`, e caminhos fora do contrato documentado (`installmentAmount`, `nextDueDate` no topo).
+
 ## Criticidade
 
 | Fonte | Se falhar |

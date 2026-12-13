@@ -121,6 +121,20 @@ export function formatInstantDate(iso: string): string {
   return formatCivilDate(civilDateInSaoPaulo(new Date(iso)));
 }
 
+/**
+ * Instante ISO → "DD/MM" no fuso America/Sao_Paulo; "DD/MM/AAAA" quando o ano
+ * difere do ano de `now` (no mesmo fuso), para um saldo antigo não parecer recente.
+ */
+export function formatDayMonth(iso: string, now: Date = new Date()): string {
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) {
+    throw new RangeError(`formatDayMonth: instante inválido (${iso})`);
+  }
+  const [year, month, day] = civilDateInSaoPaulo(instant).split("-");
+  const currentYear = civilDateInSaoPaulo(now).slice(0, 4);
+  return year === currentYear ? `${day}/${month}` : `${day}/${month}/${year}`;
+}
+
 /** Maior valor aceito nos campos de dinheiro: R$ 999.999.999.999,99. */
 const MAX_INPUT_CENTS = 99_999_999_999_999;
 // Inteiro com milhar por ponto (1.234.567) ou sem separador, e até duas casas.

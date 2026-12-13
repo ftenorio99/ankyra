@@ -281,7 +281,11 @@ describe("conteúdo das respostas (CA19)", () => {
     };
     expect(listedBody.connections).toHaveLength(1);
     expect(Object.keys(listedBody.connections[0]!).sort()).toEqual([
+      "accountsStatus",
+      "accountsSyncedAt",
       "connectorName",
+      "creditCardsStatus",
+      "creditCardsSyncedAt",
       "executionStatus",
       "id",
       "imported",
@@ -289,6 +293,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "lastAcquired",
       "lastRejected",
       "lastSyncedAt",
+      "loansStatus",
+      "loansSyncedAt",
       "status",
     ]);
   });

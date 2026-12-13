@@ -73,3 +73,22 @@ export type PlanBlockedResponse = {
     bloqueios: PlanBlocker[];
   };
 };
+
+/**
+ * Aporte sugerido pelo saldo (SPEC-114, RN-27), lido uma vez no servidor ao
+ * abrir a tela Plano. Nunca troca o campo sozinho: só o botão "Usar" copia o
+ * valor. `null` no lugar do DTO quer dizer "sem conexão no ambiente".
+ */
+export type ContributionSuggestionDto =
+  | {
+      status: "available";
+      suggestedCents: number;
+      availableCashCents: number;
+      reserveCents: number;
+      dueObligationsCents: number | null;
+      obligationsConsidered: boolean;
+      /** ISO, a data mais antiga das contas que entraram no caixa (RN-26). */
+      syncedAt: string;
+    }
+  | { status: "stale"; syncedAt: string }
+  | { status: "no_accounts" };

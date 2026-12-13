@@ -3,9 +3,23 @@ import type { PluggyConfig } from "./config";
 
 /**
  * Cliente HTTP da Pluggy, portado e adaptado do sistema anterior, com `fetch`
- * injetável para os testes. Só as operações necessárias à story 7.1: autenticar
- * (API key), criar Connect Token, ler um item e listar investimentos (paginado).
+ * injetável para os testes. Só as operações necessárias: autenticar (API key),
+ * criar Connect Token, ler um item e listar investimentos, contas e empréstimos
+ * (paginados).
  */
+
+/**
+ * Produtos pedidos no Connect Token (SPEC-113): todos os do épico 9 de uma vez,
+ * para o usuário autorizar uma só vez. Pedir não grava nada: cada recurso só é
+ * gravado pela spec que o usa (minimização, ADR 0011).
+ */
+export const REQUESTED_PRODUCTS = [
+  "INVESTMENTS",
+  "ACCOUNTS",
+  "CREDIT_CARDS",
+  "TRANSACTIONS",
+  "LOANS",
+] as const;
 
 export type PluggyResource = Record<string, unknown>;
 
@@ -14,11 +28,16 @@ export type ConnectTokenInput = {
   clientUserId?: string;
 };
 
-export type InvestmentPage = {
+/** Uma página de uma listagem paginada da Pluggy. */
+export type ResourcePage = {
   results: PluggyResource[];
   total: number;
   totalPages: number;
 };
+
+export type InvestmentPage = ResourcePage;
+export type AccountPage = ResourcePage;
+export type LoanPage = ResourcePage;
 
 export class PluggyApiError extends Error {
   readonly code = "PLUGGY_API_ERROR";
@@ -42,7 +61,7 @@ export class PluggyResponseError extends Error {
 const apiKeySchema = z.object({ apiKey: z.string().min(1) });
 const connectTokenSchema = z.object({ accessToken: z.string().min(1) });
 const itemSchema = z.record(z.string(), z.unknown());
-const investmentsPageSchema = z.object({
+const resourcePageSchema = z.object({
   results: z.array(z.record(z.string(), z.unknown())),
   total: z.number().int().nonnegative(),
   totalPages: z.number().int().nonnegative(),
@@ -107,7 +126,9 @@ export class PluggyClient {
   async createConnectToken(input: ConnectTokenInput = {}): Promise<string> {
     const options: Record<string, string> = {};
     if (input.clientUserId) options.clientUserId = input.clientUserId;
-    const payload: Record<string, unknown> = {};
+    const payload: Record<string, unknown> = {
+      products: [...REQUESTED_PRODUCTS],
+    };
     if (input.itemId) payload.itemId = input.itemId;
     if (Object.keys(options).length > 0) payload.options = options;
     const data = (await this.request(
@@ -144,7 +165,45 @@ export class PluggyClient {
       "list investments",
       `/investments?${query.toString()}`,
       { method: "GET" },
-      investmentsPageSchema,
+      resourcePageSchema,
     )) as InvestmentPage;
+  }
+
+  /** Lista uma página de contas (depósito e cartão) de um item. */
+  async listAccounts(
+    itemId: string,
+    page: number,
+    pageSize = 500,
+  ): Promise<AccountPage> {
+    const query = new URLSearchParams({
+      itemId,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    return (await this.request(
+      "list accounts",
+      `/accounts?${query.toString()}`,
+      { method: "GET" },
+      resourcePageSchema,
+    )) as AccountPage;
+  }
+
+  /** Lista uma página de empréstimos de um item (SPEC-116). */
+  async listLoans(
+    itemId: string,
+    page: number,
+    pageSize = 500,
+  ): Promise<LoanPage> {
+    const query = new URLSearchParams({
+      itemId,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    return (await this.request(
+      "list loans",
+      `/loans?${query.toString()}`,
+      { method: "GET" },
+      resourcePageSchema,
+    )) as LoanPage;
   }
 }

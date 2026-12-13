@@ -55,7 +55,7 @@ No fim, antes de "Sair": "Por quê? Operando a carteira →" (`/aprender/07-oper
 | Abertura | Valor total; "4 blocos. Toque em um para ver os ativos." |
 | Blocos | Lista expansível. Fechado: nome, valor, barra, "38,1% · alvo 40% · −1,9 pp". Aberto: papel do bloco em uma frase e os ativos (código, descrição, valor, peso). Um bloco aberto por vez. |
 | De onde vem o risco | Frase-resumo e três barras: Âncora e Inflação, Brasil, Mundo; volatilidade estimada |
-| Posições | Data da última atualização; botão "Atualizar posições" (manual) ou "Sincronizar" (com Open Finance) |
+| Posições | Data da última atualização; botão "Atualizar posições" (manual) ou "Sincronizar" (com Open Finance); com conexão, a linha "Caixa disponível: R$ X · sincronizado em DD/MM" (RN-26), com o aviso de saldo antigo depois de 7 dias |
 | Fora da estratégia | Só aparece se houver; lista com ação "Mapear" |
 
 Com o sinal **fora**, o bloco Brasil mostra alvo 0% e a frase "Fora pela regra dos juros. O valor fica na Âncora."
@@ -66,7 +66,7 @@ No fim: "Por quê? A Carteira Âncora →" (`/aprender/06-a-carteira-ancora`).
 
 | Seção | Conteúdo |
 |---|---|
-| Abertura | "Quanto você vai aplicar?"; campo de valor (padrão das preferências); seletor "Só aportar / Rebalancear tudo" com a opção da regra pré-selecionada; frase que explica o modo |
+| Abertura | "Quanto você vai aplicar?"; campo de valor (padrão das preferências); com conexão de Open Finance, a linha "Sugerido pelo saldo: R$ X" com a ação "Usar" e, abaixo, a conta (caixa − reserva − obrigações) e a data da sincronização (RN-27); seletor "Só aportar / Rebalancear tudo" com a opção da regra pré-selecionada; frase que explica o modo |
 | Ordens | Uma linha por ordem: veículo, "Comprar · Bloco" ou "Vender · Bloco", valor. Nota de RN-12 abaixo. Em vendas, estimativa de imposto. |
 | Antes de concluir | Três caixas: conferi as posições; enviei as ordens; as ordens foram executadas. Botão "Concluir o mês" habilita com as três marcadas. |
 
@@ -75,6 +75,7 @@ Regras de interação:
 - Escolher o modo diferente do indicado pela regra mostra o aviso de RN-10 no lugar da frase do modo.
 - A linha da Âncora mostra "LCI/LCA ou Tesouro Selic" como destino.
 - Depois de concluído: a tela mostra o fechamento, somente leitura, com link para o histórico.
+- "Usar" copia o valor sugerido para o campo e recalcula as ordens na hora. O campo nunca é trocado sozinho: ao abrir a tela, ele tem o aporte padrão, e um valor digitado fica. Sem sugestão, a linha diz por quê ("nenhuma conta de depósito sincronizada" ou caixa com mais de 7 dias). Sem conexão, a linha não aparece. O fechamento grava o aporte que estiver no campo.
 
 No fim, depois do link do histórico: "Por quê? Operando a carteira →" (`/aprender/07-operando-a-carteira`).
 
@@ -111,7 +112,7 @@ Lições previstas: 1 O desafio do investidor brasileiro · 2 Como testar sem se
 
 ## Perfil (`/perfil`)
 
-Tema (sistema, claro, escuro); aporte padrão; ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; avisos legais; exportar dados; sair.
+Tema (sistema, claro, escuro); aporte padrão; reserva (valor que fica na conta e não entra no aporte sugerido pelo saldo, padrão R$ 0); ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; avisos legais; exportar dados; sair.
 
 ## Finanças (`/financas`)
 
@@ -126,7 +127,7 @@ Tema (sistema, claro, escuro); aporte padrão; ordem mínima e múltiplo de arre
 | Empréstimos | Saldo devedor, parcela, próximo vencimento; aviso de dados incompletos |
 | O mês | Entradas, saídas e resultado da competência (RN-29) |
 
-Na tela Plano, abaixo do campo do aporte: "Sugerido pelo saldo: R$ X" com a conta (caixa − reserva − obrigações) e a ação "Usar" (RN-27).
+O aporte sugerido pelo saldo (RN-27) aparece na tela Plano, não aqui: veja a seção [3. Plano](#3-plano-plano).
 
 ## Fluxo mensal de referência
 

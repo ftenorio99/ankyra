@@ -4,6 +4,7 @@ import {
   formatBRLShort,
   formatCivilDate,
   formatCompetence,
+  formatDayMonth,
   formatInstantDate,
   formatPercent,
   formatPp,
@@ -132,5 +133,30 @@ describe("formatPp e formatSelicRate (SPEC-49)", () => {
   it("taxa Selic em % com duas casas", () => {
     expect(formatSelicRate(14.75)).toBe("14,75%");
     expect(formatSelicRate(14.5)).toBe("14,50%");
+  });
+});
+
+describe("formatDayMonth (SPEC-113 CA14)", () => {
+  const NOW = new Date("2026-12-13T15:00:00.000Z");
+
+  it("CA14: DD/MM no fuso de São Paulo", () => {
+    expect(formatDayMonth("2026-12-12T15:00:00.000Z", NOW)).toBe("12/12");
+    // 02:30 UTC do dia 3 ainda é dia 2 em São Paulo.
+    expect(formatDayMonth("2026-12-03T02:30:00.000Z", NOW)).toBe("02/12");
+  });
+
+  it("CA14: com o ano quando difere do ano de now", () => {
+    expect(formatDayMonth("2025-12-30T15:00:00.000Z", NOW)).toBe("30/12/2025");
+    // Virada do ano: o ano de now também é o de São Paulo.
+    expect(
+      formatDayMonth(
+        "2026-12-31T15:00:00.000Z",
+        new Date("2027-01-01T01:00:00.000Z"),
+      ),
+    ).toBe("31/12");
+  });
+
+  it("instante inválido lança RangeError", () => {
+    expect(() => formatDayMonth("x", NOW)).toThrow(RangeError);
   });
 });

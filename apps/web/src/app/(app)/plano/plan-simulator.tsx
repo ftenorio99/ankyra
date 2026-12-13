@@ -3,10 +3,14 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ListRow, Section, Selector, ValueField } from "../../../components";
 import { formatBRL, parseBRL } from "../../../lib/format";
-import type { PlanSimulation } from "../../../server/contracts/plan";
+import type {
+  ContributionSuggestionDto,
+  PlanSimulation,
+} from "../../../server/contracts/plan";
 import styles from "../screen.module.css";
 import { BLOCK_TEXT } from "../carteira/block-roles";
 import { CompletionChecklist } from "./completion-checklist";
+import { ContributionSuggestion } from "./contribution-suggestion";
 import {
   CLOSE_TEXT,
   DESTINATIONS,
@@ -15,6 +19,7 @@ import {
   TAX_NOTE,
   explanationNote,
   modeSentence,
+  suggestionFieldText,
   taxSentences,
 } from "./plan-text";
 
@@ -31,12 +36,18 @@ export function PlanSimulator({
   initial,
   initialContributionText,
   notices,
+  suggestion = null,
+  now,
 }: {
   initial: PlanSimulation;
   /** Aporte padrão já formatado, sem o "R$ ". */
   initialContributionText: string;
   /** Avisos de posições (RN-14), logo abaixo do título. */
   notices?: ReactNode;
+  /** Aporte sugerido pelo saldo (SPEC-114), lido uma vez no servidor. */
+  suggestion?: ContributionSuggestionDto | null;
+  /** Instante ISO do servidor, para a data da sugestão sair igual na hidratação. */
+  now?: string;
 }) {
   const [text, setText] = useState(initialContributionText);
   const [mode, setMode] = useState<Mode>(initial.planType);
@@ -98,7 +109,7 @@ export function PlanSimulator({
         ? PLAN_MESSAGES.invalid
         : undefined;
 
-  function changeText(next: string) {
+  function changeTextWithDelay(next: string, delay: number) {
     setText(next);
     const parsed = parseBRL(next);
     if (parsed === null) {
@@ -106,7 +117,17 @@ export function PlanSimulator({
       setStatus("waiting");
       return;
     }
-    schedule(parsed, mode, DEBOUNCE_MS);
+    schedule(parsed, mode, delay);
+  }
+
+  function changeText(next: string) {
+    changeTextWithDelay(next, DEBOUNCE_MS);
+  }
+
+  // "Usar" (SPEC-114): copia a sugestão para o campo e recalcula na hora. Só
+  // o clique troca o campo; depois dele, a digitação segue normal.
+  function applySuggestion(suggested: number) {
+    changeTextWithDelay(suggestionFieldText(suggested), 0);
   }
 
   function changeMode(next: string) {
@@ -137,6 +158,11 @@ export function PlanSimulator({
           value={text}
           onChange={changeText}
           error={fieldError}
+        />
+        <ContributionSuggestion
+          suggestion={suggestion}
+          now={now === undefined ? new Date() : new Date(now)}
+          onUse={applySuggestion}
         />
         <Selector
           legend="Modo"
