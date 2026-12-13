@@ -380,6 +380,43 @@ describe("tabela lesson_reads (SPEC-78 CA2)", () => {
   });
 });
 
+describe("tabela notification_log (SPEC-94 CA10)", () => {
+  it("CA10: índice único em (kind, key) e CHECK dos tipos", async () => {
+    const index = await getDb().execute<{ indexdef: string }>(
+      sql`SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'notification_log_kind_key_idx'`,
+    );
+    expect(index.rows[0]?.indexdef).toContain("UNIQUE");
+    expect(index.rows[0]?.indexdef).toContain("(kind, key)");
+
+    await getDb().execute(sql`DELETE FROM notification_log`);
+    await getDb().execute(
+      sql`INSERT INTO notification_log (kind, key, sent_at) VALUES ('plan-available', '2026-12', now())`,
+    );
+    await expect(
+      getDb().execute(
+        sql`INSERT INTO notification_log (kind, key, sent_at) VALUES ('plan-available', '2026-12', now())`,
+      ),
+    ).rejects.toThrow();
+    await expect(
+      getDb().execute(
+        sql`INSERT INTO notification_log (kind, key, sent_at) VALUES ('outro', 'x', now())`,
+      ),
+    ).rejects.toThrow();
+    await getDb().execute(sql`DELETE FROM notification_log`);
+  });
+
+  it("a migração 0016 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0016_notification_log.sql"),
+      "utf8",
+    );
+    const statements = migration.split("--> statement-breakpoint");
+    expect(statements).toHaveLength(2);
+    expect(statements[0]?.trim()).toMatch(/^CREATE TABLE "notification_log"/);
+    expect(statements[1]?.trim()).toMatch(/^CREATE UNIQUE INDEX/);
+  });
+});
+
 // O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
 afterAll(async () => {
   await getPool().end();

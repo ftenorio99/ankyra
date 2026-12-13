@@ -12,7 +12,8 @@ Os horários dos jobs ficam em `apps/web/scripts/scheduler.mjs`, disparados pelo
 | Todo dia, 7h | Job `open-finance` | Reconcilia as conexões do Open Finance. |
 | Todo dia, 3h | Serviço `backup` | Copia o banco, cifrado, para o Cloudflare R2. |
 | Uma vez por mês | Autor | Teste de restauração (`restore.sh latest`, [runbook](runbook-producao.md#cópias)). |
-| Primeiro dia em que a Selic cobre o mês fechado | Sistema | O plano do mês fica disponível; lembrete enviado (Épico 8). |
+| Primeiro dia em que a Selic cobre o mês fechado | Sistema | O plano do mês fica disponível; o job `lembretes` (08:00 e 20:10) manda o lembrete pelo Telegram, uma vez (SPEC-94). |
+| Depois de uma mudança da Selic | Sistema | O job `lembretes` avisa pelo Telegram que a Selic mudou (RN-21). |
 | Primeiros dias úteis | Usuário | Abre Hoje, confere posições, define o aporte, executa na corretora, conclui o mês. |
 | Fechamento de mar, jun, set e dez | Sistema | O plano seguinte é de rebalanceamento integral. |
 | Depois de reunião do Copom com mudança | Sistema | A tela Sinais avisa; a carteira só muda no plano do mês seguinte. |

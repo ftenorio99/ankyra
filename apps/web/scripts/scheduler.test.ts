@@ -30,14 +30,15 @@ function fakeFetch(statuses: Array<number | "network">) {
 const noSleep = async () => {};
 
 describe("scheduler: agenda (SPEC-93 CA1)", () => {
-  it("CA1: tem exatamente os quatro jobs da rotina mensal", () => {
+  it("CA1: tem os jobs da rotina mensal e os lembretes (SPEC-94)", () => {
     expect(JOB_NAMES).toStrictEqual([
       "selic",
       "focus",
       "series-mensais",
       "open-finance",
+      "lembretes",
     ]);
-    expect(SCHEDULE).toHaveLength(4);
+    expect(SCHEDULE).toHaveLength(6);
   });
 
   it("CA2: lê a hora no fuso de São Paulo", () => {
@@ -58,6 +59,8 @@ describe("scheduler: agenda (SPEC-93 CA1)", () => {
     ["2027-01-04T12:00:00Z", []], // dia 4, 09:00
     ["2026-12-12T10:00:00Z", ["open-finance"]], // 07:00
     ["2026-12-12T10:01:00Z", []], // 07:01
+    ["2026-12-12T11:00:00Z", ["lembretes"]], // 08:00 (SPEC-94 CA9)
+    ["2026-12-12T23:10:00Z", ["lembretes"]], // 20:10 (SPEC-94 CA9)
     ["2026-12-12T20:00:00Z", []], // 20:00 UTC = 17:00 em São Paulo
   ])("CA1: em %s dispara %j", (iso, expected) => {
     expect(dueJobs(at(iso))).toStrictEqual(expected);

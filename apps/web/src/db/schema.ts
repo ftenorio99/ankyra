@@ -472,3 +472,22 @@ export const openFinanceWebhookEvents = pgTable(
     ),
   ],
 );
+
+// Registro dos avisos enviados pelo Telegram (SPEC-94): uma linha por evento, gravada só
+// depois do envio confirmado. O índice único em (kind, key) impede mensagem repetida.
+export const notificationLog = pgTable(
+  "notification_log",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: text("kind").notNull(),
+    key: text("key").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("notification_log_kind_key_idx").on(table.kind, table.key),
+    check(
+      "notification_log_kind_values",
+      sql`${table.kind} IN ('plan-available', 'selic-change')`,
+    ),
+  ],
+);

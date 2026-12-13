@@ -141,6 +141,19 @@ Uma linha por lição marcada como lida (RF-50). Desmarcar apaga a linha. Migra�
 | `lesson_slug` (`licao`)     | text; PK composta | nome do arquivo em `content/aprender/` sem `.md`; sem `CHECK` nem FK, porque as lições são arquivos |
 | `read_at` (`lida_em`)       | timestamptz       | instante da marcação; não muda ao marcar de novo                                                 |
 
+### `notification_log`
+
+Avisos enviados pelo Telegram (SPEC-94). Uma linha por evento, gravada só depois de o Telegram confirmar o envio. Não guarda o texto nem dado pessoal. Migração `0016`.
+
+| Coluna    | Tipo        | Observação                                                                                         |
+| --------- | ----------- | -------------------------------------------------------------------------------------------------- |
+| `id`      | uuid; PK    | `gen_random_uuid()`                                                                                |
+| `kind`    | text        | `CHECK IN ('plan-available', 'selic-change')`                                                      |
+| `key`     | text        | competência `AAAA-MM` de `alvo` (`plan-available`) ou data da mudança da Selic (`selic-change`)    |
+| `sent_at` | timestamptz | instante do envio                                                                                  |
+
+Índice único `notification_log_kind_key_idx` em `(kind, key)`: o mesmo evento nunca é registrado duas vezes.
+
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.

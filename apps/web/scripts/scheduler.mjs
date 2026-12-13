@@ -12,9 +12,12 @@ export const SCHEDULE = [
   { job: "focus", hour: 10, minute: 0, weekdays: [1] },
   { job: "series-mensais", hour: 9, minute: 0, days: [3, 6] },
   { job: "open-finance", hour: 7, minute: 0 },
+  // Lembrete do plano e aviso da Selic (SPEC-94): de manhã e logo depois da Selic das 20:00.
+  { job: "lembretes", hour: 8, minute: 0 },
+  { job: "lembretes", hour: 20, minute: 10 },
 ];
 
-export const JOB_NAMES = SCHEDULE.map((entry) => entry.job);
+export const JOB_NAMES = [...new Set(SCHEDULE.map((entry) => entry.job))];
 
 const RETRY_DELAYS_MS = [30_000, 120_000];
 const REQUEST_TIMEOUT_MS = 5 * 60_000;
