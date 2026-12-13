@@ -203,7 +203,7 @@ describe("loadContributionSuggestion (SPEC-114 CA8)", () => {
 });
 
 describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
-  it("RN-27: desconta as faturas vencidas e próximas (RN-28)", async () => {
+  it("RN-27: desconta as faturas próximas; a vencida sem pagamento registrado tem valor desconhecido (RN-28)", async () => {
     const at = new Date(NOW.getTime() - DAY);
     await seed("item-1", "sandbox", at, [
       deposit("a", 200_000, at),
@@ -212,12 +212,13 @@ describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
       card("zerado", 0, "2026-12-01", at),
     ]);
     await setReserve(50_000);
+    // A vencida sem pagamento registrado fica fora da soma (pode já estar paga).
     expect(await loadContributionSuggestion(db, USER, SANDBOX)).toEqual({
       status: "available",
-      suggestedCents: 100_000,
+      suggestedCents: 130_000,
       availableCashCents: 200_000,
       reserveCents: 50_000,
-      dueObligationsCents: 50_000,
+      dueObligationsCents: 20_000,
       obligationsConsidered: true,
       obligationsIncomplete: false,
       syncedAt: at.toISOString(),

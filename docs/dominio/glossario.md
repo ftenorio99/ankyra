@@ -752,7 +752,7 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | faturas do cartão na Pluggy                  | `PluggyClient.listBills(accountId)` (`GET /bills`); `normalizeBill`, `withBill` (`accounts.ts`) |
 | colunas da fatura                            | `bill_total_cents`, `bill_paid_cents`, `bill_due_date`, `bill_closing_date` em `accounts`     |
 | fatura aberta (ciclo corrente)               | não calculada (fora de escopo da SPEC-115)                                                   |
-| fatura como obrigação                        | `creditCardObligation` (sem fatura, fatura zerada ou paga não é obrigação)                   |
+| fatura como obrigação                        | `creditCardObligation(card, today)` (sem fatura, zerada ou paga não é obrigação; vencida sem pagamento registrado tem valor `null`) |
 | obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `items`); `collectObligations` |
 | estado dos cartões na conexão                | `credit_cards_status` (`creditCardsStatus`), `credit_cards_synced_at`                        |
 | precisa autorizar cartões                    | `not_authorized` em `credit_cards_status`                                                    |

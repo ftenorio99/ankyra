@@ -59,7 +59,10 @@ export type CreditCardSummary = {
   creditLimitCents: Cents | null;
   /** Uso do limite (limite usado ÷ limite) em pontos-base, arredondado para baixo. */
   usageBasisPoints: number | null;
-  /** Valor ainda devido da fatura, nunca negativo; `null` = não informado ou sem fatura. */
+  /**
+   * Valor ainda devido da fatura, nunca negativo; `null` = não informado, sem
+   * fatura ou vencida sem pagamento registrado (valor desconhecido).
+   */
   billCents: Cents | null;
   /** Valor total da fatura, nunca negativo; `null` = não informado ou sem fatura. */
   billTotalCents: Cents | null;
@@ -151,15 +154,28 @@ function billDue(bill: CreditCardBill): Cents | null {
 }
 
 /**
- * A fatura a vencer como obrigação (RN-28). Sem fatura ou com fatura quitada
- * (zerada ou paga), não há obrigação (`null`); fatura de valor não informado
- * é obrigação, com valor `null`.
+ * A fatura como obrigação na data civil `today` (RN-28). Sem fatura ou com
+ * fatura quitada (zerada ou paga), não há obrigação (`null`); fatura de valor
+ * não informado é obrigação, com valor `null`.
+ *
+ * Fatura já vencida (vencimento antes de `today`) sem nenhum pagamento
+ * registrado também fica com valor `null` (desconhecido): nos conectores reais
+ * o pagamento só aparece quando a fatura seguinte fecha, então a falta de
+ * pagamento não prova que a fatura está em aberto. Ela continua vencida, mas
+ * fica fora da soma e marca as obrigações como incompletas. Com pagamento
+ * parcial registrado, o restante continua devido.
  */
-export function creditCardObligation(card: CreditCard): Obligation | null {
+export function creditCardObligation(
+  card: CreditCard,
+  today: CivilDate,
+): Obligation | null {
+  assertCivilDate(today, "today");
   if (card.bill === null) return null;
   assertCivilDate(card.bill.dueDate, "dueDate");
-  const amountCents = billDue(card.bill);
+  let amountCents = billDue(card.bill);
   if (amountCents === 0) return null;
+  const pastDue = card.bill.dueDate < today;
+  if (pastDue && (card.bill.paidCents ?? 0) === 0) amountCents = null;
   return { source: "credit_card", amountCents, dueDate: card.bill.dueDate };
 }
 
@@ -197,12 +213,14 @@ export function summarizeCreditCard(
       state: "no_date",
     };
   }
-  const obligation = creditCardObligation(card);
+  const obligation = creditCardObligation(card, today);
   return {
     usedLimitCents,
     creditLimitCents,
     usageBasisPoints,
-    billCents: billDue(bill),
+    // Valor ainda devido, igual ao da obrigação: fatura vencida sem pagamento
+    // registrado tem valor desconhecido (`null`).
+    billCents: obligation === null ? billDue(bill) : obligation.amountCents,
     billTotalCents:
       bill.totalCents === null ? null : Math.max(0, bill.totalCents),
     dueDate: bill.dueDate,
