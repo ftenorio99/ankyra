@@ -1,6 +1,7 @@
 import { SecondaryButton } from "../../../components";
 import type { ContributionSuggestionDto } from "../../../server/contracts/plan";
 import styles from "../screen.module.css";
+import own from "./contribution-suggestion.module.css";
 import { SUGGESTION_TEXT, suggestionLines } from "./plan-text";
 
 /**
@@ -26,8 +27,8 @@ export function ContributionSuggestion({
     suggestion.status === "available" ? suggestion.suggestedCents : 0;
   return (
     <div>
-      <p className={styles.plain}>
-        {lines.headline}{" "}
+      <p className={`${styles.plain} ${own.line}`}>
+        <span>{lines.headline}</span>
         <SecondaryButton
           aria-label={lines.actionLabel}
           onClick={() => onUse(cents)}
