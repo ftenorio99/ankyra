@@ -778,6 +778,30 @@ Arquivos: `packages/core/src/obligations.ts`, `credit-cards.ts` e `competence.ts
 
 Arquivos: `packages/core/src/loans.ts` e `obligations.ts` (`loanObligation`); em `apps/web/src`, `db/schema.ts` + migração `0020_loans.sql`, `server/open-finance/` (`client.ts`, `resource-sync.ts`, `resource-repository.ts`, `loans.ts`, `loans-repository.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/contracts/open-finance.ts`, `server/plan/contribution-suggestion.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-loans.spec.ts`.
 
+### Fluxo de caixa do mês (SPEC-117)
+
+| Português                                          | Inglês                                                                                      |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| totais do fluxo de caixa (tabela)                  | `cash_flow_totals` (uma linha por conta de depósito e competência)                          |
+| transação (na memória)                             | `CashFlowTransaction` (`status`, `direction`, `amountCents`, `date`, `ownTransfer`)          |
+| entradas                                           | `inflow` (`inflowCents`, `inflow_cents`)                                                    |
+| saídas                                             | `outflow` (`outflowCents`, `outflow_cents`)                                                 |
+| resultado do mês                                   | `result` (`resultCents` = entradas − saídas)                                                |
+| totais de uma competência                          | `CashFlowTotals`                                                                            |
+| transação conta no fluxo                           | `countsInCashFlow` (RN-29: lançada e sem transferência própria)                             |
+| entradas e saídas por competência                  | `cashFlowByCompetence`                                                                      |
+| fluxo de caixa do mês (várias contas)              | `monthCashFlow` (`MonthCashFlow`)                                                           |
+| transferência entre contas do próprio usuário      | `ownTransfer` (categoria "Same person transfer", `OWN_TRANSFER_CATEGORY_PREFIX`)            |
+| normalizar transação                               | `normalizeTransaction` (`transactions.ts`)                                                  |
+| janela de leitura                                  | `transactionWindow` (competência corrente e anterior, com um dia de folga)                  |
+| paginação por cursor                               | `fetchAllCursorPages`, `MAX_TRANSACTION_PAGES_PER_ACCOUNT`                                  |
+| gravar e ler os totais                             | `replaceCashFlowTotals`, `readCashFlowCoverage`, `listMonthTotals` (`cash-flow-repository.ts`) |
+| etapa das transações                               | `collectTransactions` (`cash-flow-sync.ts`)                                                 |
+| estado das transações na conexão                   | `transactions_status` (`transactionsStatus`), `transactions_synced_at`                      |
+| bloco do mês em `/api/financas`                    | `mes` (`MonthBlockDto`, `MonthCashFlowDto`: `current`, `previous`)                          |
+
+Arquivos: `packages/core/src/cash-flow.ts`; em `apps/web/src`, `db/schema.ts` + migração `0021_cash_flow_totals.sql`, `server/open-finance/` (`client.ts`, `resource-sync.ts`, `resource-repository.ts`, `transactions.ts`, `cash-flow-repository.ts`, `cash-flow-sync.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/contracts/open-finance.ts`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |

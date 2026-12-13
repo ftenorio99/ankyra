@@ -212,6 +212,23 @@ Empréstimos do Open Finance (produto `LOANS` da Pluggy). Só os campos que as r
 
 `connections` ganha `loans_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `loans_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. A troca do conjunto é monotônica por `loans_synced_at`, sob a mesma trava por `itemId`; um conjunto válido vazio apaga os empréstimos da conexão.
 
+### `cash_flow_totals` (SPEC-117)
+
+Fluxo de caixa do mês (RN-29): só os totais de entradas e saídas por conta de depósito e competência, calculados na memória a cada sincronização a partir das transações da Pluggy (ADR 0011). Nenhuma transação individual, descrição, contraparte, categoria, data ou valor isolado é gravado. Migração `0021`.
+
+| Coluna          | Tipo        | Observação                                                         |
+| --------------- | ----------- | ------------------------------------------------------------------ |
+| `account_id`    | uuid        | FK `accounts.id`, `ON DELETE CASCADE`                              |
+| `user_id`       | text        | FK `user.id`, `ON DELETE CASCADE`                                  |
+| `competence`    | text        | `AAAA-MM` (`CHECK` `cash_flow_totals_competence_format`)           |
+| `inflow_cents`  | bigint      | entradas lançadas da competência                                   |
+| `outflow_cents` | bigint      | saídas lançadas da competência                                     |
+| `observed_at`   | timestamptz | data da origem do conjunto (`transactions_synced_at`), nunca `now` |
+
+PK `(account_id, competence)` e índice em `user_id`. `CHECK` `cash_flow_totals_non_negative`: entradas e saídas nunca negativas. Não há `connection_id`: a conexão vem pela junção com `accounts`, e a FK em cascata apaga os totais quando a conta some ou a conexão é apagada.
+
+`connections` ganha `transactions_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `transactions_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. Só as contas com `kind = 'deposit'` e `currency_code = 'BRL'` ganham totais, sempre da competência corrente e da anterior (pela data de São Paulo). A troca é monotônica por `transactions_synced_at`, sob a mesma trava por `itemId`: data anterior à gravada é descartada; igual ou posterior **substitui** todos os totais da conexão (nunca soma), o que apaga a competência que saiu da janela e as contas que deixaram de ser elegíveis. A data igual também regrava porque a janela depende do dia: na virada do mês, o mesmo conjunto produz competências diferentes.
+
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.
