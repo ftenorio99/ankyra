@@ -4,6 +4,7 @@ import { groupByClass, type Position } from "@ankyra/core";
 import { getDb } from "../../db/client";
 import {
   accounts,
+  cashFlowTotals,
   connections,
   investments,
   loans,
@@ -73,6 +74,7 @@ function makeClient(overrides: Partial<PluggyClient> = {}): PluggyClient {
   return {
     getItem: async () => itemResource(),
     listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
+    listTransactions: async () => ({ results: [], after: null }),
     ...overrides,
   } as unknown as PluggyClient;
 }
@@ -2219,5 +2221,571 @@ describe("syncConnection: empréstimos (SPEC-116)", () => {
     expect(result.loans).toEqual({ status: "skipped" });
     expect(listLoans).not.toHaveBeenCalled();
     expect((await loansState())?.status).toBeNull();
+  });
+});
+
+describe("syncConnection: transações (SPEC-117)", () => {
+  const T1 = "2026-12-10T10:00:00.000Z";
+  const T2 = "2026-12-11T10:00:00.000Z";
+  const NOW = new Date("2026-12-13T15:00:00Z");
+
+  function deposit(id: string, subtype = "CHECKING_ACCOUNT"): PluggyResource {
+    return {
+      id,
+      type: "BANK",
+      subtype,
+      name: subtype === "SAVINGS_ACCOUNT" ? "Poupança" : "Conta Corrente",
+      balance: 1000,
+      currencyCode: "BRL",
+    };
+  }
+
+  function creditCard(): PluggyResource {
+    return {
+      id: "acc-card",
+      type: "CREDIT",
+      subtype: "CREDIT_CARD",
+      name: "Cartão",
+      balance: 100,
+      currencyCode: "BRL",
+      creditData: { creditLimit: 1000, balanceDueDate: "2026-12-20" },
+    };
+  }
+
+  function tx(overrides: Record<string, unknown> = {}): PluggyResource {
+    return {
+      id: `tx-${Math.random().toString(36).slice(2)}`,
+      date: "2026-12-05T15:00:00.000Z",
+      type: "CREDIT",
+      status: "POSTED",
+      amount: 100,
+      currencyCode: "BRL",
+      category: null,
+      description: "SEGREDO-DESCRICAO",
+      descriptionRaw: "SEGREDO-DESCRICAO-BRUTA",
+      paymentData: {
+        payer: { name: "SEGREDO-CONTRAPARTE", documentNumber: { value: "1" } },
+      },
+      merchant: { name: "SEGREDO-LOJA" },
+      ...overrides,
+    };
+  }
+
+  type TxPages = Record<string, PluggyResource[] | (() => never)>;
+
+  function transactionsFake(byAccount: TxPages) {
+    return vi.fn(
+      async (
+        accountId: string,
+        query: { after?: string | null },
+      ): Promise<{ results: PluggyResource[]; after: string | null }> => {
+        const entry = byAccount[accountId];
+        if (typeof entry === "function") entry();
+        // Uma página só por conta: o cursor não é usado aqui.
+        expect(query.after ?? null).toBeNull();
+        return { results: (entry as PluggyResource[]) ?? [], after: null };
+      },
+    );
+  }
+
+  function txClient(
+    item: Record<string, unknown>,
+    listTransactions: ReturnType<typeof transactionsFake>,
+    listAccounts: PluggyClient["listAccounts"] = vi.fn(async () => ({
+      results: [
+        deposit("acc-a"),
+        deposit("acc-b", "SAVINGS_ACCOUNT"),
+        creditCard(),
+      ],
+      total: 3,
+      totalPages: 1,
+    })),
+  ): PluggyClient {
+    return makeClient({
+      getItem: async () => itemResource({ lastUpdatedAt: T1, ...item }),
+      listInvestments: async () => ({
+        results: [investmentResource()],
+        total: 1,
+        totalPages: 1,
+      }),
+      listAccounts,
+      listLoans: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listTransactions:
+        listTransactions as unknown as PluggyClient["listTransactions"],
+    });
+  }
+
+  function run(client: PluggyClient, now = NOW) {
+    return syncConnection({ ...input(client), now: () => now });
+  }
+
+  async function txState() {
+    const [row] = await db
+      .select({
+        status: connections.transactionsStatus,
+        syncedAt: connections.transactionsSyncedAt,
+      })
+      .from(connections);
+    return row;
+  }
+
+  async function storedTotals() {
+    return db
+      .select({
+        source: accounts.sourceAccountId,
+        competence: cashFlowTotals.competence,
+        inflow: cashFlowTotals.inflowCents,
+        outflow: cashFlowTotals.outflowCents,
+        observedAt: cashFlowTotals.observedAt,
+      })
+      .from(cashFlowTotals)
+      .innerJoin(accounts, eq(cashFlowTotals.accountId, accounts.id))
+      .orderBy(accounts.sourceAccountId, cashFlowTotals.competence);
+  }
+
+  function withoutDates(
+    rows: { observedAt: Date; [key: string]: unknown }[],
+  ): Record<string, unknown>[] {
+    return rows.map((row) => {
+      const copy: Record<string, unknown> = { ...row };
+      delete copy.observedAt;
+      return copy;
+    });
+  }
+
+  const BASE: TxPages = {
+    "acc-a": [
+      tx({ amount: 5000 }),
+      tx({ type: "DEBIT", amount: -1200.5, date: "2026-12-06T12:00:00Z" }),
+      tx({ type: "DEBIT", amount: 300, status: "PENDING" }),
+      tx({ amount: 700, category: "Same person transfer - PIX" }),
+      tx({ amount: 4000, date: "2026-11-05T12:00:00Z" }),
+      tx({ amount: 999, date: "2026-10-31T12:00:00Z" }),
+    ],
+    "acc-b": [tx({ type: "DEBIT", amount: 50, date: "2026-11-20T12:00:00Z" })],
+  };
+
+  async function seedValidSet() {
+    const result = await run(txClient({}, transactionsFake(BASE)));
+    expect(result.transactions).toEqual({ status: "ok", count: 4 });
+  }
+
+  const EXPECTED_BASE = [
+    { source: "acc-a", competence: "2026-11", inflow: 400_000, outflow: 0 },
+    {
+      source: "acc-a",
+      competence: "2026-12",
+      inflow: 500_000,
+      outflow: 120_050,
+    },
+    { source: "acc-b", competence: "2026-11", inflow: 0, outflow: 5_000 },
+    { source: "acc-b", competence: "2026-12", inflow: 0, outflow: 0 },
+  ];
+
+  async function expectPreserved() {
+    expect(withoutDates(await storedTotals())).toEqual(EXPECTED_BASE);
+    expect((await txState())?.syncedAt?.toISOString()).toBe(T1);
+  }
+
+  it("CA7: RN-29 grava um total por conta de depósito e competência, sem consultar o cartão, com a data da origem", async () => {
+    const detailDate = "2026-12-10T08:00:00.000Z";
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient(
+        { statusDetail: { transactions: { lastUpdatedAt: detailDate } } },
+        listTransactions,
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "ok", count: 4 });
+    expect(result.investments).toBe(1);
+    expect(result.accounts).toEqual({ status: "ok", count: 2 });
+    expect(result.connection.transactionsStatus).toBe("ok");
+    expect(result.connection.transactionsSyncedAt?.toISOString()).toBe(
+      detailDate,
+    );
+    expect(listTransactions.mock.calls.map(([id]) => id)).toEqual([
+      "acc-a",
+      "acc-b",
+    ]);
+    expect(listTransactions.mock.calls[0]![1]).toEqual({
+      dateFrom: "2026-10-31",
+      dateTo: "2027-01-01",
+      after: null,
+    });
+    const rows = await storedTotals();
+    expect(withoutDates(rows)).toEqual(EXPECTED_BASE);
+    expect(rows.every((r) => r.observedAt.toISOString() === detailDate)).toBe(
+      true,
+    );
+    expect(await txState()).toEqual({
+      status: "ok",
+      syncedAt: new Date(detailDate),
+    });
+  });
+
+  it("CA7: RN-29 23h30 de 31/12 em São Paulo conta em dezembro", async () => {
+    const result = await run(
+      txClient(
+        {},
+        transactionsFake({
+          "acc-a": [tx({ amount: 10, date: "2027-01-01T02:30:00Z" })],
+        }),
+      ),
+      new Date("2027-01-01T02:45:00Z"),
+    );
+    expect(result.transactions).toMatchObject({ status: "ok" });
+    const rows = await storedTotals();
+    expect(
+      rows.find((r) => r.source === "acc-a" && r.competence === "2026-12"),
+    ).toMatchObject({ inflow: 1_000 });
+  });
+
+  it("CA7: segue o cursor de /v2/transactions até o fim", async () => {
+    const listTransactions = vi.fn(
+      async (_id: string, query: { after?: string | null }) =>
+        query.after
+          ? { results: [tx({ id: "tx-2", amount: 2 })], after: null }
+          : { results: [tx({ id: "tx-1", amount: 1 })], after: "cursor-1" },
+    );
+    await run(
+      txClient(
+        {},
+        listTransactions as unknown as ReturnType<typeof transactionsFake>,
+        vi.fn(async () => ({
+          results: [deposit("acc-a")],
+          total: 1,
+          totalPages: 1,
+        })),
+      ),
+    );
+    expect(listTransactions).toHaveBeenCalledTimes(2);
+    expect(listTransactions.mock.calls[1]![1]).toMatchObject({
+      after: "cursor-1",
+    });
+    expect(
+      (await storedTotals()).find((r) => r.competence === "2026-12"),
+    ).toMatchObject({ inflow: 300 });
+  });
+
+  it("CA8: ressincronizar com data igual ou posterior não duplica", async () => {
+    await seedValidSet();
+    const again = await run(txClient({}, transactionsFake(BASE)));
+    expect(again.transactions).toEqual({ status: "unchanged", count: 4 });
+    const later = await run(
+      txClient({ lastUpdatedAt: T2 }, transactionsFake(BASE)),
+    );
+    expect(later.transactions).toEqual({ status: "ok", count: 4 });
+    expect(withoutDates(await storedTotals())).toEqual(EXPECTED_BASE);
+  });
+
+  it("CA9: RN-29 pendente não conta e entra quando passa a lançada na sincronização seguinte", async () => {
+    const pending = tx({
+      id: "tx-p",
+      type: "DEBIT",
+      amount: 80,
+      status: "PENDING",
+    });
+    const accountsOnlyA = vi.fn(async () => ({
+      results: [deposit("acc-a")],
+      total: 1,
+      totalPages: 1,
+    }));
+    await run(
+      txClient({}, transactionsFake({ "acc-a": [pending] }), accountsOnlyA),
+    );
+    expect(
+      (await storedTotals()).find((r) => r.competence === "2026-12"),
+    ).toMatchObject({ outflow: 0 });
+    await run(
+      txClient(
+        { lastUpdatedAt: T2 },
+        transactionsFake({ "acc-a": [{ ...pending, status: "POSTED" }] }),
+        accountsOnlyA,
+      ),
+    );
+    expect(
+      (await storedTotals()).find((r) => r.competence === "2026-12"),
+    ).toMatchObject({ outflow: 8_000 });
+  });
+
+  it.each([
+    [
+      "500",
+      () => {
+        throw new PluggyApiError("list transactions", 500);
+      },
+    ],
+    ["transação rejeitada", [tx(), tx({ type: undefined })]],
+    ["id duplicado", [tx({ id: "dup" }), tx({ id: "dup" })]],
+  ] as const)(
+    "CA10: %s dá failed e preserva os totais, sem afetar investimentos e contas",
+    async (_label, entry) => {
+      await seedValidSet();
+      const result = await run(
+        txClient(
+          { lastUpdatedAt: T2 },
+          transactionsFake({ ...BASE, "acc-b": entry as TxPages[string] }),
+        ),
+      );
+      expect(result.transactions).toEqual({ status: "failed" });
+      expect(result.investments).toBe(1);
+      expect(result.accounts).toEqual({ status: "ok", count: 2 });
+      expect((await txState())?.status).toBe("failed");
+      await expectPreserved();
+    },
+  );
+
+  it("CA10: cursor em laço dá failed e preserva os totais", async () => {
+    await seedValidSet();
+    let n = 0;
+    const loop = vi.fn(async () => ({
+      results: [tx({ id: `loop-${n++}` })],
+      after: "sempre-o-mesmo",
+    }));
+    const result = await run(
+      txClient(
+        { lastUpdatedAt: T2 },
+        loop as unknown as ReturnType<typeof transactionsFake>,
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "failed" });
+    expect(loop).toHaveBeenCalledTimes(2);
+    await expectPreserved();
+  });
+
+  it("CA10: PARTIAL_SUCCESS com transactions.isUpdated = false dá failed sem chamar /v2/transactions", async () => {
+    await seedValidSet();
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient(
+        {
+          lastUpdatedAt: T2,
+          executionStatus: "PARTIAL_SUCCESS",
+          statusDetail: {
+            investments: { isUpdated: true },
+            accounts: { isUpdated: true },
+            transactions: { isUpdated: false },
+          },
+        },
+        listTransactions,
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "failed" });
+    expect(result.accounts).toEqual({ status: "ok", count: 2 });
+    expect(listTransactions).not.toHaveBeenCalled();
+    await expectPreserved();
+  });
+
+  it("CA10: com /accounts falhando, usa o último conjunto válido de contas", async () => {
+    await seedValidSet();
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient({ lastUpdatedAt: T2 }, listTransactions, async () => {
+        throw new PluggyApiError("list accounts", 500);
+      }),
+    );
+    expect(result.accounts).toEqual({ status: "failed" });
+    expect(result.transactions).toEqual({ status: "ok", count: 4 });
+    expect(listTransactions).toHaveBeenCalledTimes(2);
+  });
+
+  it("CA11: item.products sem TRANSACTIONS dá not_authorized sem chamar /v2/transactions", async () => {
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient({ products: ["INVESTMENTS", "ACCOUNTS"] }, listTransactions),
+    );
+    expect(result.transactions).toEqual({ status: "not_authorized" });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect(result.investments).toBe(1);
+    expect(result.accounts).toEqual({ status: "ok", count: 2 });
+    expect(result.connection.transactionsStatus).toBe("not_authorized");
+  });
+
+  it("CA11: 403 em /v2/transactions dá not_authorized e preserva os totais", async () => {
+    await seedValidSet();
+    const result = await run(
+      txClient(
+        { lastUpdatedAt: T2 },
+        transactionsFake({
+          "acc-a": () => {
+            throw new PluggyApiError("list transactions", 403);
+          },
+        }),
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "not_authorized" });
+    expect(result.investments).toBe(1);
+    expect((await txState())?.status).toBe("not_authorized");
+    await expectPreserved();
+  });
+
+  it("CA12: data da origem anterior à gravada é stale e não chama /v2/transactions", async () => {
+    await run(txClient({ lastUpdatedAt: T2 }, transactionsFake(BASE)));
+    const listTransactions = transactionsFake({});
+    const result = await run(txClient({}, listTransactions));
+    expect(result.transactions).toMatchObject({ status: "stale" });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect((await txState())?.syncedAt?.toISOString()).toBe(T2);
+  });
+
+  it("CA12: data igual com as competências gravadas não chama /v2/transactions e volta o estado a ok", async () => {
+    await seedValidSet();
+    await db.update(connections).set({ transactionsStatus: "failed" });
+    const listTransactions = transactionsFake({});
+    const result = await run(txClient({}, listTransactions));
+    expect(result.transactions).toEqual({ status: "unchanged", count: 4 });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect((await txState())?.status).toBe("ok");
+    await expectPreserved();
+  });
+
+  it("CA12: data igual depois da virada do mês regrava as competências novas e apaga a que saiu", async () => {
+    await seedValidSet();
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient({}, listTransactions),
+      new Date("2027-01-02T12:00:00Z"),
+    );
+    expect(result.transactions).toEqual({ status: "unchanged", count: 4 });
+    expect(listTransactions).toHaveBeenCalledTimes(2);
+    expect(listTransactions.mock.calls[0]![1]).toMatchObject({
+      dateFrom: "2026-11-30",
+      dateTo: "2027-02-01",
+    });
+    const rows = await storedTotals();
+    expect([...new Set(rows.map((r) => r.competence))]).toEqual([
+      "2026-12",
+      "2027-01",
+    ]);
+  });
+
+  it("CA13: item pendente ou em erro não chama /v2/transactions nem muda o estado", async () => {
+    await seedValidSet();
+    for (const item of [
+      { status: "UPDATING", lastUpdatedAt: T2 },
+      { status: "LOGIN_ERROR", lastUpdatedAt: T2 },
+    ]) {
+      const listTransactions = transactionsFake({});
+      const result = await run(txClient(item, listTransactions));
+      expect(result.transactions).toEqual({ status: "skipped" });
+      expect(listTransactions).not.toHaveBeenCalled();
+      expect((await txState())?.status).toBe("ok");
+      await expectPreserved();
+    }
+  });
+
+  it("CA13: 429 em /accounts deixa as transações skipped", async () => {
+    const listTransactions = transactionsFake(BASE);
+    const result = await run(
+      txClient({}, listTransactions, async () => {
+        throw new PluggyApiError("list accounts", 429);
+      }),
+    );
+    expect(result.transactions).toEqual({ status: "skipped" });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect((await txState())?.status).toBeNull();
+  });
+
+  it("CA14: 429 em /v2/transactions para as contas restantes e marca rateLimited", async () => {
+    await seedValidSet();
+    const listTransactions = transactionsFake({
+      "acc-a": () => {
+        throw new PluggyApiError("list transactions", 429);
+      },
+    });
+    const result = await run(txClient({ lastUpdatedAt: T2 }, listTransactions));
+    expect(result.transactions).toEqual({
+      status: "failed",
+      rateLimited: true,
+    });
+    expect(listTransactions).toHaveBeenCalledTimes(1);
+    await expectPreserved();
+  });
+
+  it("sem conta de depósito elegível não chama /v2/transactions e fica ok com zero", async () => {
+    const listTransactions = transactionsFake({});
+    const result = await run(
+      txClient(
+        {},
+        listTransactions,
+        vi.fn(async () => ({
+          results: [creditCard()],
+          total: 1,
+          totalPages: 1,
+        })),
+      ),
+    );
+    expect(result.transactions).toEqual({ status: "ok", count: 0 });
+    expect(listTransactions).not.toHaveBeenCalled();
+    expect(await storedTotals()).toEqual([]);
+  });
+
+  it("CA16: nenhuma descrição, contraparte, categoria, id ou valor individual vai para o banco ou para os logs", async () => {
+    const logs: string[] = [];
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map(
+      (level) =>
+        vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+          logs.push(args.map(String).join(" "));
+        }),
+    );
+    try {
+      await run(
+        txClient(
+          {},
+          transactionsFake({
+            "acc-a": [
+              tx({
+                id: "tx-SEGREDO-ID",
+                amount: 777.77,
+                category: "SEGREDO-CATEGORIA",
+              }),
+              tx({ amount: 111.11 }),
+            ],
+            "acc-b": () => {
+              throw new PluggyApiError("list transactions", 500);
+            },
+          }),
+        ),
+      );
+      await run(
+        txClient(
+          { lastUpdatedAt: T2 },
+          transactionsFake({
+            "acc-a": [
+              tx({ id: "tx-SEGREDO-ID-2", amount: 777.77 }),
+              tx({ amount: 111.11 }),
+            ],
+          }),
+        ),
+      );
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+    const tables = await db.execute<{ table_name: string }>(
+      sql`SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`,
+    );
+    let dump = "";
+    for (const { table_name } of tables.rows) {
+      const rows = await db.execute(
+        sql`SELECT row_to_json(t)::text AS row FROM ${sql.identifier(table_name)} t`,
+      );
+      dump += JSON.stringify(rows.rows);
+    }
+    expect(
+      (await storedTotals()).find(
+        (r) => r.source === "acc-a" && r.competence === "2026-12",
+      ),
+    ).toMatchObject({ inflow: 88_888 });
+    const haystack = dump + logs.join("\n");
+    // Valores isolados das duas transações (o total 88888 pode aparecer).
+    for (const marker of [
+      /SEGREDO/,
+      /\b77777\b/,
+      /777\.77/,
+      /\b11111\b/,
+      /111\.11/,
+    ]) {
+      expect(haystack).not.toMatch(marker);
+    }
   });
 });

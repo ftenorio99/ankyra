@@ -66,6 +66,10 @@ export type ConnectionDto = {
   loansStatus: "ok" | "not_authorized" | "failed" | null;
   /** Data da origem do último conjunto válido de empréstimos (ISO). */
   loansSyncedAt: string | null;
+  /** Estado da coleta das transações (SPEC-117); nulo = ainda não tentada. */
+  transactionsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem dos últimos totais do fluxo de caixa (ISO). */
+  transactionsSyncedAt: string | null;
 };
 
 export const pluggyWebhookPayloadSchema = z.object({

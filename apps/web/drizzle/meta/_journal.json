@@ -148,6 +148,13 @@
       "when": 1797198294104,
       "tag": "0020_loans",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797199144317,
+      "tag": "0021_cash_flow_totals",
+      "breakpoints": true
     }
   ]
 }

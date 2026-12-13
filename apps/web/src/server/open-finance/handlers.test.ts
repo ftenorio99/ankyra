@@ -296,6 +296,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "loansStatus",
       "loansSyncedAt",
       "status",
+      "transactionsStatus",
+      "transactionsSyncedAt",
     ]);
   });
 });

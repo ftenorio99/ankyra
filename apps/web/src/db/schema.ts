@@ -402,6 +402,11 @@ export const connections = pgTable(
     /** Estado da coleta dos empréstimos (SPEC-116), como `accounts_status`. */
     loansStatus: text("loans_status"),
     loansSyncedAt: timestamp("loans_synced_at", { withTimezone: true }),
+    /** Estado da coleta das transações (SPEC-117), como `accounts_status`. */
+    transactionsStatus: text("transactions_status"),
+    transactionsSyncedAt: timestamp("transactions_synced_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -423,6 +428,10 @@ export const connections = pgTable(
     check(
       "connections_loans_status_values",
       sql`${table.loansStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_transactions_status_values",
+      sql`${table.transactionsStatus} IN ('ok', 'not_authorized', 'failed')`,
     ),
   ],
 );
@@ -577,6 +586,39 @@ export const loans = pgTable(
     check(
       "loans_non_negative_values",
       sql`(${table.outstandingBalanceCents} IS NULL OR ${table.outstandingBalanceCents} >= 0) AND (${table.installmentCents} IS NULL OR ${table.installmentCents} >= 0) AND (${table.interestRate} IS NULL OR ${table.interestRate} >= 0)`,
+    ),
+  ],
+);
+
+// Fluxo de caixa do mês (SPEC-117, RN-29): só os totais de entradas e saídas
+// por conta de depósito e competência, calculados na memória a cada
+// sincronização (ADR 0011). Nenhuma transação, descrição, contraparte ou valor
+// individual é gravado. `observed_at` é a data da origem do conjunto. A
+// conexão vem pela junção com `accounts`; apagar a conta apaga os totais.
+export const cashFlowTotals = pgTable(
+  "cash_flow_totals",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    competence: text("competence").notNull(),
+    inflowCents: bigint("inflow_cents", { mode: "number" }).notNull(),
+    outflowCents: bigint("outflow_cents", { mode: "number" }).notNull(),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.accountId, table.competence] }),
+    index("cash_flow_totals_user_id_idx").on(table.userId),
+    check(
+      "cash_flow_totals_competence_format",
+      sql`${table.competence} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
+    check(
+      "cash_flow_totals_non_negative",
+      sql`${table.inflowCents} >= 0 AND ${table.outflowCents} >= 0`,
     ),
   ],
 );

@@ -28,6 +28,8 @@ function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
     creditCardsSyncedAt: null,
     loansStatus: null,
     loansSyncedAt: null,
+    transactionsStatus: null,
+    transactionsSyncedAt: null,
     ...overrides,
   };
 }

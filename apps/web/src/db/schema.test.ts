@@ -824,6 +824,171 @@ describe("empréstimos (SPEC-116 CA16)", () => {
   });
 });
 
+describe("fluxo de caixa do mês (SPEC-117 CA17)", () => {
+  const user = "schema-cash-flow-user";
+
+  async function seedAccount(): Promise<{
+    connectionId: string;
+    accountId: string;
+  }> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'fluxo@example.test')`,
+    );
+    const connection = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cash-flow', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    const connectionId = connection.rows[0]!.id;
+    const account = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, currency_code, observed_at) VALUES (${connectionId}, ${user}, 'acc-1', 'deposit', 'Conta', 'BRL', now()) RETURNING id`,
+    );
+    return { connectionId, accountId: account.rows[0]!.id };
+  }
+
+  async function insertTotal(
+    accountId: string,
+    values: { competence?: string; inflow?: number; outflow?: number } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO cash_flow_totals (account_id, user_id, competence, inflow_cents, outflow_cents, observed_at) VALUES (${accountId}, ${user}, ${values.competence ?? "2026-12"}, ${values.inflow ?? 0}, ${values.outflow ?? 0}, now())`,
+    );
+  }
+
+  async function countTotals(): Promise<number> {
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM cash_flow_totals`,
+    );
+    return left.rows[0]?.total ?? -1;
+  }
+
+  it("CA17: colunas, tipos e nulidade, sem coluna de transação", async () => {
+    const rows = await columns("cash_flow_totals");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      account_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      competence: ["text", "NO"],
+      inflow_cents: ["bigint", "NO"],
+      outflow_cents: ["bigint", "NO"],
+      observed_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "transactions_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "transactions_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA17: chave primária (account_id, competence) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'cash_flow_totals'`,
+    );
+    const defs = indexes.rows.map((row) => row.indexdef);
+    expect(
+      defs.some(
+        (def) =>
+          def.includes("UNIQUE") && def.includes("(account_id, competence)"),
+      ),
+    ).toBe(true);
+    expect(
+      indexes.rows.find(
+        (row) => row.indexname === "cash_flow_totals_user_id_idx",
+      )?.indexdef,
+    ).toContain("(user_id)");
+
+    const { accountId } = await seedAccount();
+    await insertTotal(accountId);
+    await expect(insertTotal(accountId)).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-11" });
+  });
+
+  it("CA17: CHECK de competência e de valores não negativos", async () => {
+    const { accountId } = await seedAccount();
+    for (const competence of ["2026-13", "2026-1", "26-12", "2026-00", "x"]) {
+      await expect(insertTotal(accountId, { competence })).rejects.toThrow();
+    }
+    await expect(
+      insertTotal(accountId, { competence: "2026-01", inflow: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertTotal(accountId, { competence: "2026-02", outflow: -1 }),
+    ).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-03" });
+    expect(await countTotals()).toBe(1);
+  });
+
+  it("CA17: CHECK de transactions_status em connections", async () => {
+    const { connectionId } = await seedAccount();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET transactions_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET transactions_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA17: apagar a conta ou a conexão apaga os totais (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'cash_flow_totals' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    let seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM accounts WHERE id = ${seeded.accountId}`,
+    );
+    expect(await countTotals()).toBe(0);
+
+    seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${seeded.connectionId}`,
+    );
+    expect(await countTotals()).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA17: a migração 0021 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0021_cash_flow_totals.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "cash_flow_totals"/);
+    expect(migration).toMatch(/ADD COLUMN "transactions_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "transactions_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_transactions_status_values/);
+  });
+});
+
 // O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
 afterAll(async () => {
   await getPool().end();
