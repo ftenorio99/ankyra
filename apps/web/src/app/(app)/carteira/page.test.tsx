@@ -3,6 +3,8 @@ import type { SelicSeries } from "@ankyra/core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CashDto, FinancesDto } from "../../../server/contracts/finances";
+import type { ConnectionDto } from "../../../server/contracts/open-finance";
 import type {
   PositionDto,
   PositionsResponse,
@@ -16,8 +18,23 @@ const loadSessionPositions = vi.fn<() => Promise<PositionsResponse>>();
 vi.mock("../../../server/positions/session-positions", () => ({
   loadSessionPositions: () => loadSessionPositions(),
 }));
+const loadSessionConnections = vi.fn<() => Promise<ConnectionDto[]>>(
+  async () => [],
+);
 vi.mock("../../../server/open-finance/session-connections", () => ({
-  loadSessionConnections: async () => [],
+  loadSessionConnections: () => loadSessionConnections(),
+}));
+const EMPTY_CASH: CashDto = {
+  totalCents: 0,
+  syncedAt: null,
+  stale: false,
+  accounts: 0,
+};
+const loadSessionFinances = vi.fn<() => Promise<FinancesDto>>(async () => ({
+  caixa: EMPTY_CASH,
+}));
+vi.mock("../../../server/finances/session-finances", () => ({
+  loadSessionFinances: () => loadSessionFinances(),
 }));
 const loadSessionInvestmentReviewSummary = vi.fn<
   () => Promise<{ totalCount: number; pendingCount: number }>
@@ -106,6 +123,8 @@ beforeEach(() => {
     totalCount: 0,
     pendingCount: 0,
   });
+  loadSessionConnections.mockResolvedValue([]);
+  loadSessionFinances.mockResolvedValue({ caixa: EMPTY_CASH });
 });
 
 afterEach(() => {
@@ -506,5 +525,73 @@ describe("Carteira: atalho de revisão de mapeamento (SPEC-84 CA5)", () => {
     expect(
       screen.queryByRole("link", { name: /Revisar mapeamento/ }),
     ).toBeNull();
+  });
+});
+
+describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
+  const CONNECTION: ConnectionDto = {
+    id: "c1",
+    itemId: "11111111-1111-4111-8111-111111111111",
+    connectorName: "Banco",
+    status: "UPDATED",
+    executionStatus: "SUCCESS",
+    imported: true,
+    lastAcquired: true,
+    lastRejected: 0,
+    lastSyncedAt: "2026-11-21T15:00:00.000Z",
+    accountsStatus: "ok",
+    accountsSyncedAt: "2026-11-21T15:00:00.000Z",
+  };
+
+  it("RN-26: com contas mostra o total e a data DD/MM", async () => {
+    loadSessionConnections.mockResolvedValue([CONNECTION]);
+    loadSessionFinances.mockResolvedValue({
+      caixa: {
+        totalCents: 130_000,
+        syncedAt: "2026-11-21T15:00:00.000Z",
+        stale: false,
+        accounts: 2,
+      },
+    });
+    render(await PortfolioPage());
+    expect(
+      screen.getByText(
+        "Caixa disponível: R$ 1.300,00 · sincronizado em 21/11.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Saldo antigo/)).toBeNull();
+  });
+
+  it("RN-26: saldo com mais de 7 dias mostra a data e o aviso de antigo", async () => {
+    loadSessionConnections.mockResolvedValue([CONNECTION]);
+    loadSessionFinances.mockResolvedValue({
+      caixa: {
+        totalCents: 130_000,
+        syncedAt: "2026-11-12T15:00:00.000Z",
+        stale: true,
+        accounts: 2,
+      },
+    });
+    render(await PortfolioPage());
+    expect(
+      screen.getByText(
+        "Caixa disponível: R$ 1.300,00 · sincronizado em 12/11. Saldo antigo (há mais de 7 dias).",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sem conta de depósito sincronizada mostra a frase própria", async () => {
+    loadSessionConnections.mockResolvedValue([CONNECTION]);
+    render(await PortfolioPage());
+    expect(
+      screen.getByText(
+        "Caixa disponível: nenhuma conta de depósito sincronizada.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sem conexão a linha não aparece", async () => {
+    render(await PortfolioPage());
+    expect(screen.queryByText(/Caixa disponível/)).toBeNull();
   });
 });

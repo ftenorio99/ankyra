@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluggyApiError, PluggyClient, PluggyResponseError } from "./client";
+import {
+  PluggyApiError,
+  PluggyClient,
+  PluggyResponseError,
+  REQUESTED_PRODUCTS,
+} from "./client";
 import type { PluggyConfig } from "./config";
 
 const config: PluggyConfig = {
@@ -72,6 +77,7 @@ describe("PluggyClient", () => {
     });
     expect(token).toBe("token");
     expect(tokenBody).toEqual({
+      products: [...REQUESTED_PRODUCTS],
       itemId: "item-1",
       options: { clientUserId: "user" },
     });
@@ -120,6 +126,104 @@ describe("PluggyClient", () => {
       () => 0,
     );
     await expect(client.listInvestments("item", 1)).rejects.toBeInstanceOf(
+      PluggyResponseError,
+    );
+  });
+
+  it("SPEC-113 CA4: Connect Token sem itemId também pede REQUESTED_PRODUCTS", async () => {
+    let tokenBody: unknown;
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        tokenBody = JSON.parse(String(init?.body));
+        return jsonResponse({ accessToken: "token" });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await client.createConnectToken({ clientUserId: "user" });
+    expect(tokenBody).toEqual({
+      products: [
+        "INVESTMENTS",
+        "ACCOUNTS",
+        "CREDIT_CARDS",
+        "TRANSACTIONS",
+        "LOANS",
+      ],
+      options: { clientUserId: "user" },
+    });
+  });
+
+  it("SPEC-113 CA4: listAccounts chama /accounts com itemId, page e pageSize e a API key", async () => {
+    const calls: FetchCall[] = [];
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({
+          page: 2,
+          results: [{ id: "acc-1" }],
+          total: 1,
+          totalPages: 1,
+        });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const page = await client.listAccounts("item-9", 2);
+    expect(page).toEqual({
+      results: [{ id: "acc-1" }],
+      total: 1,
+      totalPages: 1,
+    });
+    const call = calls.find((c) => c.url.includes("/accounts"));
+    const url = new URL(call!.url);
+    expect(url.pathname).toBe("/accounts");
+    expect(url.searchParams.get("itemId")).toBe("item-9");
+    expect(url.searchParams.get("page")).toBe("2");
+    expect(url.searchParams.get("pageSize")).toBe("500");
+    expect(call!.init?.method).toBe("GET");
+    expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+      "key",
+    );
+  });
+
+  it("SPEC-113 CA4: listAccounts lança PluggyApiError com o status e sem dados", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: [] }, 403);
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listAccounts("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyApiError);
+    expect(error).toMatchObject({ status: 403, operation: "list accounts" });
+  });
+
+  it("SPEC-113 CA4: página de contas malformada vira PluggyResponseError", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: "x", total: -1, totalPages: 1 });
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    await expect(client.listAccounts("item", 1)).rejects.toBeInstanceOf(
       PluggyResponseError,
     );
   });
