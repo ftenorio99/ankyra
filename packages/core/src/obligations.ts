@@ -23,11 +23,7 @@ export type Obligation = {
  * e quitada (data passada sem nada devido, que não conta como vencida).
  */
 export type ObligationState =
-  | "overdue"
-  | "upcoming"
-  | "future"
-  | "no_date"
-  | "settled";
+  "overdue" | "upcoming" | "future" | "no_date" | "settled";
 
 /** Horizonte das obrigações próximas, em dias (RN-28, ADR 0011). */
 export const OBLIGATION_HORIZON_DAYS = 30;

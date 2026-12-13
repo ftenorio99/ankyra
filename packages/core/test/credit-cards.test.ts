@@ -80,7 +80,11 @@ describe("summarizeCreditCard (CA4)", () => {
 
   it("RN-28: saldo nulo deixa fatura e uso não informados, com estado pela data", () => {
     const summary = summarizeCreditCard(
-      card({ balanceCents: null, creditLimitCents: null, dueDate: "2026-12-12" }),
+      card({
+        balanceCents: null,
+        creditLimitCents: null,
+        dueDate: "2026-12-12",
+      }),
       TODAY,
     );
     expect(summary).toEqual({
@@ -105,9 +109,7 @@ describe("summarizeCreditCard (CA4)", () => {
     expect(() =>
       summarizeCreditCard(card({ balanceCents: 1.5 }), TODAY),
     ).toThrow(RangeError);
-    expect(() => summarizeCreditCard(card(), "2026-02-30")).toThrow(
-      RangeError,
-    );
+    expect(() => summarizeCreditCard(card(), "2026-02-30")).toThrow(RangeError);
   });
 });
 

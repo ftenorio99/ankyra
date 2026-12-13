@@ -58,11 +58,11 @@ export function summarizeCreditCard(
     }
   }
   const usageBasisPoints =
-    openBillCents === null || creditLimitCents === null || creditLimitCents === 0
+    openBillCents === null ||
+    creditLimitCents === null ||
+    creditLimitCents === 0
       ? null
-      : Number(
-          (BigInt(openBillCents) * 10_000n) / BigInt(creditLimitCents),
-        );
+      : Number((BigInt(openBillCents) * 10_000n) / BigInt(creditLimitCents));
   const state = classifyObligation(
     creditCardObligation(card) ?? {
       source: "credit_card",
