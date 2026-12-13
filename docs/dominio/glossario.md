@@ -736,7 +736,7 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | obrigação                                    | `Obligation` (`source`, `amountCents` ou `null` = valor não informado, `dueDate`)            |
 | origem da obrigação                          | `ObligationSource` (`"credit_card"` ou `"loan"`, este pela SPEC-116)                         |
 | estado da obrigação                          | `ObligationState`: vencida `overdue`, próxima `upcoming`, futura `future`, sem data `no_date`, quitada `settled` |
-| quitada                                      | `settled`: data passada sem nada devido (valor 0); é a leitura de "valor maior que zero" de RN-28 e não conta como vencida |
+| quitada                                      | `settled`: data passada sem nada devido (valor 0); é a leitura de "valor maior que zero" de RN-28 e não conta como vencida. No cartão, fatura zerada ou paga é quitada, vencida ou não |
 | classificar a obrigação                      | `classifyObligation(obligation, today)` (RN-28, datas civis de São Paulo)                    |
 | total das obrigações próximas                | `dueObligationsTotal` (vencidas + próximas com valor)                                        |
 | obrigações incompletas                       | `dueObligationsIncomplete` (vencida ou próxima sem valor; RN-30)                             |
@@ -744,9 +744,15 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | somar dias a uma data civil                  | `addDays` (`competence.ts`)                                                                  |
 | cartão de crédito                            | `CreditCard` (núcleo); `CardDto` / `cartoes` na API                                          |
 | resumo do cartão                             | `summarizeCreditCard` (`CreditCardSummary`)                                                  |
-| fatura aberta                                | `openBillCents` (`max(0, saldo)`)                                                            |
-| uso do limite                                | `usageBasisPoints` (pontos-base, 8000 = 80,00%)                                              |
-| fatura como obrigação                        | `creditCardObligation` (fatura zerada não é obrigação)                                       |
+| limite usado                                 | `usedLimitCents` (`max(0, balance)` do cartão; inclui parcelas futuras, não é a fatura)       |
+| uso do limite                                | `usageBasisPoints` (limite usado ÷ limite, pontos-base, 8000 = 80,00%)                       |
+| fatura (fechada) de cartão                   | `CreditCardBillInput` (da Pluggy) / `CreditCardBill` (gravada: `totalCents`, `paidCents`, `dueDate`, `closingDate`) |
+| fatura a vencer                              | `billCents` (valor ainda devido: `max(0, total − pago)`); `billTotalCents` é o total          |
+| escolher a fatura relevante                  | `selectCreditCardBill(bills, today)` (vencimento mais próximo a partir de hoje; senão a mais recente) |
+| faturas do cartão na Pluggy                  | `PluggyClient.listBills(accountId)` (`GET /bills`); `normalizeBill`, `withBill` (`accounts.ts`) |
+| colunas da fatura                            | `bill_total_cents`, `bill_paid_cents`, `bill_due_date`, `bill_closing_date` em `accounts`     |
+| fatura aberta (ciclo corrente)               | não calculada (fora de escopo da SPEC-115)                                                   |
+| fatura como obrigação                        | `creditCardObligation` (sem fatura, fatura zerada ou paga não é obrigação)                   |
 | obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `items`); `collectObligations` |
 | estado dos cartões na conexão                | `credit_cards_status` (`creditCardsStatus`), `credit_cards_synced_at`                        |
 | precisa autorizar cartões                    | `not_authorized` em `credit_cards_status`                                                    |

@@ -91,7 +91,7 @@ Prioridade: **M** obrigatório no MVP, **S** fase seguinte, **C** desejável.
 | ID | Requisito | Prior. | Regras |
 |---|---|---|---|
 | RF-70 | Sincronizar contas de depósito e mostrar o caixa disponível, com a data | S | RN-26 |
-| RF-71 | Mostrar cartões: fatura aberta, limite, uso do limite e vencimento | S | RN-28 |
+| RF-71 | Mostrar cartões: fatura a vencer, limite usado, limite, uso do limite e vencimento | S | RN-28 |
 | RF-72 | Mostrar empréstimos: saldo devedor, parcela, próximo vencimento e dados incompletos | S | RN-28 |
 | RF-73 | Mostrar o fluxo de caixa do mês: entradas, saídas e resultado | S | RN-29 |
 | RF-74 | Mostrar as obrigações próximas e o estado da saúde financeira com os alertas | S | RN-28, RN-30 |

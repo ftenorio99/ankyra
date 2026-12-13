@@ -32,6 +32,7 @@ function deposit(
     availableBalanceCents: cents,
     creditLimitCents: null,
     balanceDueDate: null,
+    bill: null,
     currencyCode: "BRL",
     observedAt,
   };
@@ -70,10 +71,14 @@ async function seed(
   }
 }
 
+/**
+ * Cartão com a fatura a vencer (`GET /bills`) de `billCents`. O limite usado é
+ * maior que a fatura (parcelas futuras) e não entra nas obrigações (RN-28).
+ */
 function card(
   id: string,
-  balanceCents: number,
-  balanceDueDate: string,
+  billCents: number,
+  billDueDate: string,
   observedAt: Date,
 ): AccountValues {
   return {
@@ -81,10 +86,16 @@ function card(
     kind: "credit_card",
     subtype: "CREDIT_CARD",
     name: `Cartão ${id}`,
-    balanceCents,
+    balanceCents: billCents + 77_700,
     availableBalanceCents: null,
     creditLimitCents: 1_000_000,
-    balanceDueDate,
+    balanceDueDate: null,
+    bill: {
+      totalCents: billCents,
+      paidCents: 0,
+      dueDate: billDueDate,
+      closingDate: "2026-12-01",
+    },
     currencyCode: "BRL",
     observedAt,
   };

@@ -222,10 +222,13 @@ export async function loadFinances(
     cardItems.push({
       id: card.id,
       name: card.name,
-      openBillCents: summary.openBillCents,
+      usedLimitCents: summary.usedLimitCents,
       creditLimitCents: summary.creditLimitCents,
       usageBasisPoints: summary.usageBasisPoints,
+      billCents: summary.billCents,
+      billTotalCents: summary.billTotalCents,
       dueDate: summary.dueDate,
+      closingDate: summary.closingDate,
       state: summary.state,
       observedAt: card.observedAt.toISOString(),
     });

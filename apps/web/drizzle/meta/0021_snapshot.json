@@ -198,6 +198,30 @@
           "primaryKey": false,
           "notNull": false
         },
+        "bill_total_cents": {
+          "name": "bill_total_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bill_paid_cents": {
+          "name": "bill_paid_cents",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bill_due_date": {
+          "name": "bill_due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bill_closing_date": {
+          "name": "bill_closing_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "currency_code": {
           "name": "currency_code",
           "type": "text",
@@ -302,6 +326,14 @@
         "accounts_card_fields_only_on_cards": {
           "name": "accounts_card_fields_only_on_cards",
           "value": "\"accounts\".\"kind\" = 'credit_card' OR (\"accounts\".\"credit_limit_cents\" IS NULL AND \"accounts\".\"balance_due_date\" IS NULL)"
+        },
+        "accounts_bill_only_on_cards": {
+          "name": "accounts_bill_only_on_cards",
+          "value": "\"accounts\".\"kind\" = 'credit_card' OR (\"accounts\".\"bill_total_cents\" IS NULL AND \"accounts\".\"bill_paid_cents\" IS NULL AND \"accounts\".\"bill_due_date\" IS NULL AND \"accounts\".\"bill_closing_date\" IS NULL)"
+        },
+        "accounts_bill_needs_due_date": {
+          "name": "accounts_bill_needs_due_date",
+          "value": "\"accounts\".\"bill_due_date\" IS NOT NULL OR (\"accounts\".\"bill_total_cents\" IS NULL AND \"accounts\".\"bill_paid_cents\" IS NULL AND \"accounts\".\"bill_closing_date\" IS NULL)"
         }
       },
       "isRLSEnabled": false
