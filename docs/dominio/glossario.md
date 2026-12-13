@@ -733,7 +733,7 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | Português                                    | Inglês                                                                                       |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | obrigação                                    | `Obligation` (`source`, `amountCents` ou `null` = valor não informado, `dueDate`)            |
-| origem da obrigação                          | `ObligationSource` (`"credit_card"`; a SPEC-116 acrescenta `"loan"`)                         |
+| origem da obrigação                          | `ObligationSource` (`"credit_card"` ou `"loan"`, este pela SPEC-116)                         |
 | estado da obrigação                          | `ObligationState`: vencida `overdue`, próxima `upcoming`, futura `future`, sem data `no_date`, quitada `settled` |
 | quitada                                      | `settled`: data passada sem nada devido (valor 0); é a leitura de "valor maior que zero" de RN-28 e não conta como vencida |
 | classificar a obrigação                      | `classifyObligation(obligation, today)` (RN-28, datas civis de São Paulo)                    |
@@ -753,6 +753,30 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | coleta de vários recursos numa busca         | `collectResources` (`resource-sync.ts`)                                                      |
 
 Arquivos: `packages/core/src/obligations.ts`, `credit-cards.ts` e `competence.ts` (`addDays`); em `apps/web/src`, `db/schema.ts` + migração `0019_credit_cards_status.sql`, `server/open-finance/` (`resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/plan/contribution-suggestion.ts`, `app/(app)/carteira/connect-institution.tsx`.
+
+### Empréstimos (SPEC-116)
+
+| Português                                      | Inglês                                                                                          |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| empréstimos (tabela)                           | `loans`; `LoanValues` (normalizado), `LoanRow` (leitura), `LoansDto` / `emprestimos` na API      |
+| saldo devedor                                  | `outstanding_balance_cents` (`outstandingBalanceCents`)                                         |
+| parcela                                        | `installment_cents` (`installmentCents`): último pagamento regular                              |
+| próximo vencimento                             | `next_due_date` (`nextDueDate`)                                                                 |
+| vencimento final                               | `maturity_date` (`maturityDate`)                                                                |
+| taxa anual                                     | `interest_rate` (`interestRate`), fração                                                        |
+| calcular o próximo vencimento                  | `nextInstallmentDueDate` (núcleo; `LoanPeriodicity`)                                            |
+| parcela como obrigação                         | `loanObligation` (empréstimo quitado não é obrigação)                                           |
+| resumo dos empréstimos                         | `summarizeLoans` (`LoansSummary`)                                                               |
+| empréstimo quitado                             | `isLoanSettled` (saldo devedor 0)                                                               |
+| empréstimo incompleto                          | `isLoanIncomplete`, `loanMissingFields` (RN-30, "Empréstimo com dados incompletos")              |
+| normalizar empréstimo                          | `normalizeLoan` (`"ignored"` = cheque especial, fora do escopo)                                 |
+| gravar e ler empréstimos                       | `replaceLoans`, `listLoansForUser` (`loans-repository.ts`)                                      |
+| registro fora do escopo                        | `IGNORED_RECORD` (`resource-sync.ts`)                                                           |
+| estado dos empréstimos na conexão              | `loans_status` (`loansStatus`), `loans_synced_at`                                               |
+| precisa autorizar empréstimos                  | `not_authorized` em `loans_status`                                                              |
+| empréstimos não atualizados na última tentativa | `failed` em `loans_status`                                                                     |
+
+Arquivos: `packages/core/src/loans.ts` e `obligations.ts` (`loanObligation`); em `apps/web/src`, `db/schema.ts` + migração `0020_loans.sql`, `server/open-finance/` (`client.ts`, `resource-sync.ts`, `resource-repository.ts`, `loans.ts`, `loans-repository.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/contracts/open-finance.ts`, `server/plan/contribution-suggestion.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-loans.spec.ts`.
 
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
