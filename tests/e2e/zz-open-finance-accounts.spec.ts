@@ -119,6 +119,7 @@ test("Carteira mostra o caixa disponível, o aviso de antigo e a frase sem conta
     considered: false,
     dueTotalCents: null,
     incomplete: false,
+    outdated: false,
     items: [
       {
         source: "credit_card",
@@ -126,6 +127,9 @@ test("Carteira mostra o caixa disponível, o aviso de antigo e a frase sem conta
         amountCents: 30_000,
         dueDate: CARD_DUE,
         state: "upcoming",
+        // SPEC-118: data da origem e frescor do recurso.
+        observedAt: recent.toISOString(),
+        outdated: false,
       },
     ],
   });

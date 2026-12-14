@@ -10,6 +10,7 @@ const PATHS = [
   "/plano",
   "/sinais",
   "/evolucao",
+  "/financas",
   "/aprender",
   "/aprender/quiz",
   FIRST_LESSON_PATH,

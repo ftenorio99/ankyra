@@ -414,3 +414,180 @@ export async function clearWebhookEvents(): Promise<void> {
     await client.query(`DELETE FROM open_finance_webhook_events`);
   });
 }
+
+/** Cenários da tela Finanças (SPEC-118), na tabela de Telas da spec. */
+export type FinancesScenario = "stable" | "attention" | "resources-pending";
+
+const FINANCES_ITEM_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const SCENARIO_DAY = 24 * 60 * 60 * 1000;
+
+/** Data civil `AAAA-MM-DD` em America/Sao_Paulo, deslocada em dias. */
+function saoPauloDate(offsetDays: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(Date.now() + offsetDays * SCENARIO_DAY));
+}
+
+/** Competência `AAAA-MM` de São Paulo hoje e a anterior. */
+function saoPauloCompetences(): [string, string] {
+  const current = saoPauloDate(0).slice(0, 7);
+  const [year, month] = current.split("-").map(Number) as [number, number];
+  const previous =
+    month === 1
+      ? `${year - 1}-12`
+      : `${year}-${String(month - 1).padStart(2, "0")}`;
+  return [current, previous];
+}
+
+/**
+ * Semeia um cenário completo da tela Finanças para o usuário de e2e numa
+ * conexão própria: conta corrente, cartão com fatura de `/bills`, empréstimos,
+ * totais do mês corrente e do anterior e o estado de cada recurso.
+ */
+export async function seedFinancesScenario(
+  email: string,
+  scenario: FinancesScenario,
+): Promise<void> {
+  const observedAt = new Date(Date.now() - SCENARIO_DAY);
+  const [current, previous] = saoPauloCompetences();
+  const plan = {
+    stable: {
+      balanceCents: 1_000_000,
+      card: { used: 50_000, limit: 500_000, bill: 50_000, dueIn: 10 },
+      loans: [] as {
+        id: string;
+        name: string;
+        balance: number;
+        installment: number;
+        dueIn: number;
+      }[],
+      month: { inflow: 800_000, outflow: 600_000 },
+      previousMonth: { inflow: 750_000, outflow: 700_000 },
+      statuses: ["ok", "ok", "ok", "ok"],
+    },
+    attention: {
+      balanceCents: 100_000,
+      card: { used: 450_000, limit: 500_000, bill: 450_000, dueIn: 5 },
+      loans: [
+        {
+          id: "e2e-fin-loan",
+          name: "Crédito pessoal",
+          balance: 2_000_000,
+          installment: 90_000,
+          dueIn: -3,
+        },
+      ],
+      month: { inflow: 300_000, outflow: 400_000 },
+      previousMonth: { inflow: 320_000, outflow: 310_000 },
+      statuses: ["ok", "ok", "ok", "ok"],
+    },
+    "resources-pending": {
+      balanceCents: 500_000,
+      card: null,
+      loans: [
+        {
+          id: "e2e-fin-loan",
+          name: "Crédito pessoal",
+          balance: 1_500_000,
+          installment: 70_000,
+          dueIn: 12,
+        },
+      ],
+      month: null,
+      previousMonth: null,
+      statuses: ["ok", "not_authorized", "failed", null],
+    },
+  }[scenario];
+
+  await withClient(async (client) => {
+    const userRes = await client.query<{ id: string }>(
+      `SELECT id FROM "user" WHERE email = $1`,
+      [email],
+    );
+    const userId = userRes.rows[0]?.id;
+    if (!userId) throw new Error("usuário de e2e inexistente");
+    const [accounts, cards, loans, transactions] = plan.statuses;
+    const syncedAt = (status: string | null | undefined) =>
+      status === "ok" || status === "failed" ? observedAt : null;
+    const connRes = await client.query<{ id: string }>(
+      `INSERT INTO connections (user_id, item_id, environment, connector_id, connector_name, status, execution_status, imported, last_acquired, last_rejected, last_synced_at,
+         accounts_status, accounts_synced_at, credit_cards_status, credit_cards_synced_at, loans_status, loans_synced_at, transactions_status, transactions_synced_at)
+       VALUES ($1, $2, 'sandbox', '601', 'Banco de teste', 'UPDATED', 'SUCCESS', true, true, 0, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id`,
+      [
+        userId,
+        FINANCES_ITEM_ID,
+        observedAt,
+        accounts,
+        syncedAt(accounts),
+        cards,
+        syncedAt(cards),
+        loans,
+        syncedAt(loans),
+        transactions,
+        syncedAt(transactions),
+      ],
+    );
+    const connectionId = connRes.rows[0]!.id;
+    const deposit = await client.query<{ id: string }>(
+      `INSERT INTO accounts (connection_id, user_id, source_account_id, kind, subtype, name, balance_cents, available_balance_cents, currency_code, observed_at)
+       VALUES ($1, $2, 'e2e-fin-deposit', 'deposit', 'CHECKING_ACCOUNT', 'Conta corrente', $3, $3, 'BRL', $4)
+       RETURNING id`,
+      [connectionId, userId, plan.balanceCents, observedAt],
+    );
+    if (plan.card) {
+      await client.query(
+        `INSERT INTO accounts (connection_id, user_id, source_account_id, kind, subtype, name, balance_cents, credit_limit_cents, currency_code, observed_at, bill_total_cents, bill_paid_cents, bill_due_date, bill_closing_date)
+         VALUES ($1, $2, 'e2e-fin-card', 'credit_card', 'CREDIT_CARD', 'Cartão de crédito', $3, $4, 'BRL', $5, $6, 0, $7, $8)`,
+        [
+          connectionId,
+          userId,
+          plan.card.used,
+          plan.card.limit,
+          observedAt,
+          plan.card.bill,
+          saoPauloDate(plan.card.dueIn),
+          saoPauloDate(plan.card.dueIn - 10),
+        ],
+      );
+    }
+    for (const loan of plan.loans) {
+      await client.query(
+        `INSERT INTO loans (connection_id, user_id, source_loan_id, product_name, outstanding_balance_cents, installment_cents, interest_rate, next_due_date, maturity_date, currency_code, observed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 0.25, $7, '2030-01-15', 'BRL', $8)`,
+        [
+          connectionId,
+          userId,
+          loan.id,
+          loan.name,
+          loan.balance,
+          loan.installment,
+          saoPauloDate(loan.dueIn),
+          observedAt,
+        ],
+      );
+    }
+    const totals = [
+      [current, plan.month],
+      [previous, plan.previousMonth],
+    ] as const;
+    for (const [competence, month] of totals) {
+      if (month === null) continue;
+      await client.query(
+        `INSERT INTO cash_flow_totals (account_id, user_id, competence, inflow_cents, outflow_cents, posted_count, uncategorized_count, observed_at)
+         VALUES ($1, $2, $3, $4, $5, 20, 0, $6)`,
+        [
+          deposit.rows[0]!.id,
+          userId,
+          competence,
+          month.inflow,
+          month.outflow,
+          observedAt,
+        ],
+      );
+    }
+  });
+}

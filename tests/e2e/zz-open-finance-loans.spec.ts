@@ -86,6 +86,9 @@ test("GET /api/financas traz o bloco emprestimos e a parcela nas obrigações (C
       amountCents: 80_000,
       dueDate: overdue,
       state: "overdue",
+      // SPEC-118: data da origem e frescor do recurso.
+      observedAt: observedAt.toISOString(),
+      outdated: false,
     },
   ]);
 
