@@ -218,10 +218,15 @@ async function snapshotTables() {
   };
 }
 
+/** Selic em dia: sem ela, o plano também fica bloqueado por `stale-selic`. */
+async function seedSelic() {
+  await db.insert(selicTarget).values([{ date: "2026-11-30", value: "14.50" }]);
+}
+
 /** Deixa o mês corrente sem fechamento e com dados para o plano sair (200). */
 async function openMonthWithData(userId: string) {
   await db.delete(monthCloses).where(eq(monthCloses.competence, COMPETENCE));
-  await db.insert(selicTarget).values([{ date: "2026-11-30", value: "14.50" }]);
+  await seedSelic();
   await createPositionsRepository(db).replace(
     userId,
     (
@@ -277,6 +282,7 @@ describe("POST /api/plano/simular por chave, com o banco (SPEC-96 CA1 e CA3)", (
   it("CA1 e CA3: 409 plano-bloqueado igual ao da sessão, sem alterar as tabelas", async () => {
     const { cookie, userId } = await signUp();
     const key = await seed(userId);
+    await seedSelic();
     const before = await snapshotTables();
 
     const { bySession, byKey } = await simulateBoth(cookie, key);
