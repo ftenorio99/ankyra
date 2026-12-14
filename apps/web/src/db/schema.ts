@@ -150,6 +150,32 @@ export const preferences = pgTable(
   ],
 );
 
+// Chaves de API pessoais (SPEC-95, ADR 0011). Só o SHA-256 da chave é guardado:
+// o valor completo aparece uma única vez, na criação. Revogar preenche
+// `revoked_at` e mantém a linha. O único escopo é `read`.
+export const apiKeys = pgTable(
+  "api_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    prefix: text("prefix").notNull(),
+    keyHash: text("key_hash").notNull().unique(),
+    scope: text("scope").notNull().default("read"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (table) => [
+    check("api_keys_scope_read", sql`${table.scope} = 'read'`),
+    index("api_keys_user_id_idx").on(table.userId),
+  ],
+);
+
 // Meta Selic diária (série 432 do SGS). O valor é `numeric(6,2)` e trafega como
 // texto do começo ao fim, sem passar por ponto flutuante.
 export const selicTarget = pgTable("selic_target", {
