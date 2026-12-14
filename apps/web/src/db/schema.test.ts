@@ -31,6 +31,7 @@ describe("esquema do banco (CA2)", () => {
       "verification",
       "rate_limit",
       "preferences",
+      "api_keys",
     ]) {
       expect(names).toContain(expected);
     }

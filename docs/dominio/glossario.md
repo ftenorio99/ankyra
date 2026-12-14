@@ -869,3 +869,18 @@ Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0022_webhook_event_fai
 | canal do Telegram                 | `TelegramConfig` (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) |
 
 Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0016_notification_log.sql`, `server/notifications/` (`telegram.ts`, `reminders.ts`, `reminders-job.ts`), `app/api/jobs/lembretes/`; agenda em `apps/web/scripts/scheduler.mjs`.
+
+### Chave de API e CLI de leitura (SPEC-95)
+
+| Português                    | Inglês                                                                 |
+| ---------------------------- | ---------------------------------------------------------------------- |
+| chave de API                 | `apiKey` (`api_keys`, `ApiKeyDto`)                                     |
+| escopo                       | `scope` (único valor: `read`)                                          |
+| prefixo da chave             | `prefix` (`apiKeyPrefix`)                                              |
+| último uso                   | `lastUsedAt`                                                           |
+| revogada em                  | `revokedAt`                                                            |
+| rotas liberadas para chave   | `isApiKeyRouteAllowed`                                                 |
+| requisição com chave         | `Authorization: Bearer` (`readBearer`, `readRequestUserId`)            |
+| CLI de leitura               | `ankyra` (`runAnkyraCli`, `npm run --silent ankyra -- <comando>`)      |
+
+Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0023_api_keys.sql`, `server/api-keys/`, `server/auth/request-user.ts`, `app/api/chaves/`, `app/(app)/perfil/api-keys-section.tsx`, `cli/ankyra.ts`.

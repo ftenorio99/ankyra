@@ -156,6 +156,24 @@ Avisos enviados pelo Telegram (SPEC-94). Uma linha por evento, gravada só depoi
 
 Índice único `notification_log_kind_key_idx` em `(kind, key)`: o mesmo evento nunca é registrado duas vezes.
 
+### `api_keys`
+
+Chaves de API pessoais, somente de leitura (SPEC-95, ADR 0012). Guarda só o hash: a chave completa aparece uma única vez, na criação. Migração `0023`.
+
+| Coluna         | Tipo        | Observação                                                          |
+| -------------- | ----------- | ------------------------------------------------------------------- |
+| `id`           | uuid; PK    | `gen_random_uuid()`                                                 |
+| `user_id`      | text        | FK para `user`, `on delete cascade`; índice `api_keys_user_id_idx`  |
+| `name`         | text        | nome dado pelo usuário, de 1 a 60 caracteres                        |
+| `prefix`       | text        | os 8 primeiros caracteres da chave (`ank_` + 4)                     |
+| `key_hash`     | text        | SHA-256 hexadecimal da chave; único                                 |
+| `scope`        | text        | `CHECK (scope = 'read')` (`api_keys_scope_read`)                    |
+| `created_at`   | timestamptz | padrão `now()`                                                      |
+| `last_used_at` | timestamptz | nulo até o primeiro uso; gravado no máximo uma vez por 60 segundos  |
+| `revoked_at`   | timestamptz | preenchido ao revogar; a linha fica                                 |
+
+O limite de chaves inválidas por IP usa a tabela `rate_limit` com a chave `api-key:<ip>`; `last_request` guarda o começo da janela fixa de 60 segundos.
+
 ### `accounts` e o estado por recurso em `connections` (SPEC-113)
 
 Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). Sem número de conta, agência, CPF/CNPJ nem titular (minimização, ADR 0011): `name` é o nome do produto ou um rótulo fixo do subtipo. Migração `0017`.

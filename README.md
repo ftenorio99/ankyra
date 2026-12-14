@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). Faltam as interfaces de leitura: exportação em CSV, chave de API com CLI e servidor MCP (8.4 a 8.6). A ordem de leitura para entender o produto:
+Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). A chave de API somente de leitura com a CLI (8.4) e a exportação dos fechamentos em CSV (8.6) estão prontas; falta o servidor MCP (8.5). A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|
@@ -32,6 +32,26 @@ Documentos de apoio: [glossário](docs/dominio/glossario.md), [modelo de dados](
 ## Produção
 
 O app roda com Docker Compose (`deploy/compose.prod.yml`) atrás de um proxy com HTTPS, com cópias diárias cifradas do banco e jobs agendados. Imagem, primeira subida, atualização, cópias e restauração: [docs/operations/runbook-producao.md](docs/operations/runbook-producao.md).
+
+## CLI de leitura
+
+Consulta os dados pelo terminal, sem sessão, com uma chave de API somente de leitura (ADR 0012). Crie a chave em **Perfil, Chaves de API** (o valor aparece uma vez) e ponha no `.env` da raiz, ou no ambiente:
+
+```
+ANKYRA_API_URL=https://seu-endereco   # http:// só para localhost
+ANKYRA_API_KEY=ank_...
+```
+
+```
+npm run --silent ankyra -- hoje
+npm run --silent ankyra -- posicoes
+npm run --silent ankyra -- evolucao
+npm run --silent ankyra -- fechamentos            # lista
+npm run --silent ankyra -- fechamentos 2026-11    # um mês
+npm run --silent ankyra -- hoje --json            # só o JSON da resposta
+```
+
+Saída em texto em português; falhas vão para o stderr com código 1, e uso ou configuração errados saem com 2. A CLI só lê: a chave não grava nada.
 
 ## Protótipo
 

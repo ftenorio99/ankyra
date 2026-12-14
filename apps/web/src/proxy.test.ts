@@ -1,6 +1,16 @@
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
-import { createProxy } from "./proxy";
+import { describe, expect, it, vi } from "vitest";
+import { createApiKeyAuthenticator } from "./server/api-keys/authenticate";
+import {
+  fakeApiKeyAttempts,
+  fakeApiKeysRepository,
+} from "./server/api-keys/fakes";
+import {
+  apiKeyPrefix,
+  generateApiKey,
+  hashApiKey,
+} from "./server/api-keys/key";
+import { createProxy, type SessionLookup } from "./proxy";
 
 const withSession = createProxy(async () => ({ user: { id: "1" } }));
 const withoutSession = createProxy(async () => null);
@@ -128,5 +138,175 @@ describe("proxy: lição inexistente (SPEC-78 CA12)", () => {
     const response = await withoutSession(request("/aprender/09-nao-existe"));
     expect(response.status).toBe(307);
     expect(rewrite(response)).toBeNull();
+  });
+});
+
+describe("proxy: chave de API (SPEC-95)", () => {
+  const KEY = generateApiKey();
+  const IP = "203.0.113.9";
+
+  async function proxyWithKeys(options: { lookup?: SessionLookup } = {}) {
+    const { repository, rows } = fakeApiKeysRepository();
+    await repository.create({
+      userId: "user-1",
+      name: "notebook",
+      prefix: apiKeyPrefix(KEY),
+      keyHash: hashApiKey(KEY),
+      now: new Date(),
+    });
+    const lookup = vi.fn(options.lookup ?? (async () => null));
+    const proxy = createProxy(
+      lookup,
+      createApiKeyAuthenticator({
+        repository,
+        attempts: fakeApiKeyAttempts(),
+      }),
+    );
+    return { proxy, lookup, rows };
+  }
+
+  const call = (
+    path: string,
+    init: { method?: string; authorization?: string } = {},
+  ) =>
+    new NextRequest(`http://localhost:3000${path}`, {
+      method: init.method ?? "GET",
+      headers: {
+        "x-forwarded-for": IP,
+        ...(init.authorization && { authorization: init.authorization }),
+      },
+    });
+
+  it.each([
+    "/api/hoje",
+    "/api/posicoes",
+    "/api/evolucao",
+    "/api/plano/fechamentos",
+    "/api/plano/fechamentos/2026-12",
+  ])("CA7: chave válida e sem cookie passa em GET %s", async (path) => {
+    const { proxy, lookup } = await proxyWithKeys();
+    const response = await proxy(
+      call(path, { authorization: `Bearer ${KEY}` }),
+    );
+    expect(isPassThrough(response)).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("CA8: chave inválida responde 401 chave-invalida, igual em todos os casos", async () => {
+    const { proxy } = await proxyWithKeys();
+    const bodies = new Set<string>();
+    for (const authorization of [
+      `Bearer ${generateApiKey()}`,
+      "Bearer ank_curta",
+      "Bearer",
+    ]) {
+      const response = await proxy(call("/api/hoje", { authorization }));
+      expect(response.status).toBe(401);
+      bodies.add(JSON.stringify(await response.json()));
+    }
+    expect(bodies.size).toBe(1);
+    expect([...bodies][0]).toContain("chave-invalida");
+  });
+
+  it.each([
+    ["PUT", "/api/posicoes"],
+    ["PATCH", "/api/preferencias"],
+    ["POST", "/api/plano/concluir"],
+    ["POST", "/api/plano/simular"],
+    ["POST", "/api/plano/fechamentos/2026-12/reabrir"],
+    ["GET", "/api/preferencias"],
+    ["GET", "/api/open-finance/conexoes"],
+    ["GET", "/api/rota-inventada"],
+    ["HEAD", "/api/hoje"],
+    ["OPTIONS", "/api/hoje"],
+    ["GET", "/api/chaves"],
+    ["POST", "/api/chaves"],
+    ["DELETE", "/api/chaves/00000000-0000-4000-8000-000000000001"],
+  ])("CA9: chave válida em %s %s responde 403", async (method, path) => {
+    const { proxy } = await proxyWithKeys();
+    const response = await proxy(
+      call(path, { method, authorization: `Bearer ${KEY}` }),
+    );
+    expect(response.status).toBe(403);
+    expect(response.headers.get("x-middleware-next")).toBeNull();
+    expect((await response.json()).erro.codigo).toBe("chave-sem-permissao");
+  });
+
+  it("CA10: Bearer exclui o cookie, nos dois sentidos", async () => {
+    const { proxy, lookup } = await proxyWithKeys({
+      lookup: async () => ({ user: { id: "1" } }),
+    });
+    const invalid = await proxy(
+      call("/api/hoje", { authorization: `Bearer ${generateApiKey()}` }),
+    );
+    expect(invalid.status).toBe(401);
+    const write = await proxy(
+      call("/api/posicoes", { method: "PUT", authorization: `Bearer ${KEY}` }),
+    );
+    expect(write.status).toBe(403);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it("CA11: a chave não abre telas", async () => {
+    const { proxy } = await proxyWithKeys();
+    const response = await proxy(
+      call("/carteira", { authorization: `Bearer ${KEY}` }),
+    );
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location") ?? "").pathname).toBe(
+      "/entrar",
+    );
+  });
+
+  it("CA11: rotas públicas, de job e requisições sem Bearer se comportam como antes", async () => {
+    const { proxy } = await proxyWithKeys();
+    for (const path of ["/api/saude", "/api/jobs/selic", "/api/auth/x"]) {
+      expect(
+        isPassThrough(
+          await proxy(call(path, { authorization: "Bearer lixo" })),
+        ),
+      ).toBe(true);
+    }
+    const basic = await proxy(
+      call("/api/hoje", { authorization: "Basic dXNlcjpzZW5oYQ==" }),
+    );
+    expect(basic.status).toBe(401);
+    expect((await basic.json()).erro.codigo).toBe("nao_autenticado");
+    const session = await (
+      await proxyWithKeys({ lookup: async () => ({ user: { id: "1" } }) })
+    ).proxy(call("/api/hoje"));
+    expect(isPassThrough(session)).toBe(true);
+  });
+
+  it("CA12: depois de 10 chaves inválidas, a 11ª responde 429 com Retry-After", async () => {
+    const { proxy } = await proxyWithKeys();
+    for (let i = 0; i < 10; i += 1) {
+      const response = await proxy(
+        call("/api/hoje", { authorization: `Bearer ${generateApiKey()}` }),
+      );
+      expect(response.status).toBe(401);
+    }
+    const blocked = await proxy(
+      call("/api/hoje", { authorization: `Bearer ${KEY}` }),
+    );
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect((await blocked.json()).erro.codigo).toBe("muitas-tentativas");
+  });
+
+  it("CA14: banco fora do ar responde 503 sem vazar a chave", async () => {
+    const proxy = createProxy(
+      async () => null,
+      async () => {
+        throw new Error(`postgres://u:segredo@db/x ${KEY}`);
+      },
+    );
+    const response = await proxy(
+      call("/api/hoje", { authorization: `Bearer ${KEY}` }),
+    );
+    expect(response.status).toBe(503);
+    const text = JSON.stringify(await response.json());
+    expect(text).not.toContain(KEY);
+    expect(text).not.toContain("segredo");
   });
 });

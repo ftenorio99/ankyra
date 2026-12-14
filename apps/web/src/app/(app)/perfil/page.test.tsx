@@ -13,6 +13,10 @@ vi.mock("../../../server/preferences/session-preferences", () => ({
   loadSessionPreferences: async () => session.prefs,
 }));
 
+vi.mock("../../../server/api-keys/session-keys", () => ({
+  loadSessionApiKeys: async () => [],
+}));
+
 const PREFS = {
   theme: "dark",
   defaultContributionCents: 500_000,

@@ -1,6 +1,6 @@
 # API
 
-Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*` e `/api/jobs/*`). Dinheiro em centavos. Erros no formato `{ "erro": { "codigo": "...", "mensagem": "..." } }`, com mensagem em português pronta para exibir.
+Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*` e `/api/jobs/*`). As cinco rotas de leitura marcadas com chave (abaixo) também aceitam `Authorization: Bearer <chave de API>`. Dinheiro em centavos. Erros no formato `{ "erro": { "codigo": "...", "mensagem": "..." } }`, com mensagem em português pronta para exibir.
 
 | Método e rota                                                    | Descrição                                                                                                                                                                                                                                                                                  | Regras               |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
@@ -20,6 +20,7 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/evolucao`                                              | Janela e séries em base 100 (cota teórica, CDI, LCI 92%) e a cota real, que a rota lê dos fechamentos do usuário da sessão; as referências dos testes são da #54                                                                                                                                                                                           | RN-16 a RN-18        |
 | `GET /api/aprender`                                              | Lições com a leitura de cada uma e o progresso                                                                                                                                                                                                                                             | RF-50                |
 | `POST /api/aprender/:licao/lida`                                 | Corpo: `{ read }`. Marca ou desmarca; idempotente                                                                                                                                                                                                                                          | RF-50                |
+| `POST /api/chaves` · `GET /api/chaves` · `DELETE /api/chaves/:id`     | Chaves de API somente de leitura (SPEC-95). Só aceitam sessão (401 sem ela, 403 com chave). `POST` com `{ "name" }` (1 a 60 caracteres aparados) responde 201 com `id`, `name`, `prefix`, `scope: "read"`, `createdAt`, `lastUsedAt` e `key`, o valor completo, mostrado só nesta resposta (`ank_` + 43 caracteres base64url). `GET` lista as ativas (`{ "keys": [...] }`), sem `key`. `DELETE` revoga (204); id inexistente, revogado ou fora do formato UUID dá 404 `chave-inexistente`. 422 `dados-invalidos`, 400 `json-invalido`. | ADR 0012 |
 | `GET /api/preferencias` · `PATCH /api/preferencias`              | Tema, aporte padrão, reserva (`reserveCents`, SPEC-114), ordem mínima e arredondamento. `PATCH` é parcial; `reserveCents` é inteiro de 0 a 99.999.999.999.999 centavos, e negativo, fracionário, texto ou acima do teto dá 422 `dados-invalidos` com `campos: [{ "campo": "reserveCents" }]`, sem o valor. `GET` sem linha devolve `reserveCents: 0` | RN-09, RN-27 |
 | `GET /api/exportar`                                              | CSV dos fechamentos do usuário da sessão (ativos e reabertos, do mais novo), uma linha por fechamento: `competencia`, `versao_metodologia`, `sinal`, `tipo_plano`, `aporte`, `valor_antes`, `ordem_calculada_<classe>` e `ordem_executavel_<classe>` (seis classes cada), `concluido_em`, `reaberto_em`. Separador `;`, UTF-8 com BOM, reais com vírgula decimal, células de texto com `=`, `+`, `-` ou `@` no início prefixadas por `'`. `Content-Disposition: attachment`, `no-store`; sem fechamentos, só o cabeçalho. 401 `nao-autenticado` sem sessão. Só lê. | RF-65, RN-24 |
 | `POST /api/jobs/selic` · `focus` · `series-mensais` · `open-finance` · `lembretes` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
@@ -242,9 +243,22 @@ A SPEC-117 acrescenta `transactionsStatus` (`"ok" | "not_authorized" | "failed" 
 
 O `POST /api/open-finance/webhook` mantém as respostas (`synced`, `ignored`, `duplicate`, 503 `aquisicao-falhou`), mas a falha deixa de apagar o evento: grava `failed` com o código. Uma nova entrega da Pluggy reivindica o evento `failed` ou `processing` com o *claim* vencido (300 s), somando uma tentativa.
 
+## Chave de API (SPEC-95, ADR 0012)
+
+Uma requisição com `Authorization: Bearer <valor>` a uma rota `/api/*` não pública é uma requisição com chave: o cookie nunca vale nela. Rotas liberadas, todas só com `GET`: `/api/hoje`, `/api/posicoes`, `/api/evolucao`, `/api/plano/fechamentos` e `/api/plano/fechamentos/:competence`. Ordem da checagem no `proxy.ts`:
+
+| Resposta | Quando |
+| --- | --- |
+| 429 `muitas-tentativas`, com `Retry-After` em segundos | o IP já teve 10 respostas 401 `chave-invalida` nos últimos 60 segundos; vale mesmo com chave válida |
+| 401 `chave-invalida` | chave inexistente, revogada, malformada ou vazia (mesma mensagem) |
+| 403 `chave-sem-permissao` | método diferente de `GET` (inclusive `HEAD` e `OPTIONS`) ou rota fora da lista, sem executar o handler |
+| 503 `indisponivel` | banco fora do ar; a resposta e o log não trazem a chave nem o hash |
+
+O uso aceito grava `lastUsedAt`, no máximo uma vez a cada 60 segundos por chave. A chave não abre telas: uma página com `Bearer` e sem sessão redireciona para `/entrar`.
+
 ## Interfaces futuras
 
-CLI, servidor MCP e bot usam estas mesmas rotas com chave de API de escopo limitado (Épico 8). Nenhuma delas calcula regra por conta própria.
+Servidor MCP e bot usam estas mesmas rotas com a chave de API de escopo limitado (Épico 8); a CLI de leitura (`npm run --silent ankyra -- hoje`, README) já a usa. Nenhuma delas calcula regra por conta própria.
 
 ### Aprender (`/api/aprender`, SPEC-78)
 

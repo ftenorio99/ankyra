@@ -15,6 +15,8 @@ const DEFAULTS = {
 // Devolve as preferências aos padrões: o plano.spec.ts, que roda depois, espera o aporte de R$ 5.000.
 test.afterEach(async ({ page }) => {
   await page.request.patch("/api/preferencias", { data: DEFAULTS });
+  // Os arquivos seguintes entram sem zerar o limite: a entrada daqui não pode contar para eles.
+  await clearSignInRateLimit();
 });
 
 test("perfil: tema persiste mesmo sem cookie, valores gravados voltam depois da recarga (CA11)", async ({
@@ -103,6 +105,66 @@ test("perfil: tema persiste mesmo sem cookie, valores gravados voltam depois da 
     await expect(
       page.getByText("Não é recomendação de investimento.", { exact: false }),
     ).toBeVisible();
+  });
+});
+
+test("perfil: chave de API criada aparece uma vez, autentica a leitura e a revogação a derruba (SPEC-95 CA15)", async ({
+  page,
+  playwright,
+}) => {
+  await clearSignInRateLimit();
+  await signIn(page);
+  await page.goto("/perfil");
+  await expect(page.getByText("Nenhuma chave criada.")).toBeVisible();
+
+  await page.getByLabel("Nome da chave").fill("e2e");
+  await page.getByRole("button", { name: "Criar chave" }).click();
+  const shown = page.getByText(/^ank_[A-Za-z0-9_-]{43}$/);
+  await expect(shown).toBeVisible();
+  const key = (await shown.textContent()) ?? "";
+  await expect(
+    page.getByText("não será mostrada de novo", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText(/e2e \(ank_/)).toBeVisible();
+
+  await test.step("a chave lê dados sem cookie e não escreve", async () => {
+    const baseURL = test.info().project.use.baseURL;
+    const anonymous = await playwright.request.newContext({ baseURL });
+    const headers = { Authorization: `Bearer ${key}` };
+    expect((await anonymous.get("/api/hoje", { headers })).status()).toBe(200);
+    expect(
+      (
+        await anonymous.patch("/api/preferencias", {
+          headers,
+          data: { theme: "dark" },
+        })
+      ).status(),
+    ).toBe(403);
+    await anonymous.dispose();
+  });
+
+  await test.step("ao recarregar a chave completa some e o uso aparece", async () => {
+    await page.reload();
+    await expect(page.getByText(key)).toHaveCount(0);
+    await expect(page.getByText(/e2e \(ank_/)).toBeVisible();
+    await expect(page.getByText(/Último uso/)).toBeVisible();
+  });
+
+  await test.step("revogar pede confirmação e a chave deixa de valer", async () => {
+    await page.getByRole("button", { name: "Revogar e2e" }).click();
+    await page.getByRole("button", { name: "Revogar a chave e2e" }).click();
+    await expect(page.getByText("Nenhuma chave criada.")).toBeVisible();
+    const anonymous = await playwright.request.newContext({
+      baseURL: test.info().project.use.baseURL,
+    });
+    expect(
+      (
+        await anonymous.get("/api/hoje", {
+          headers: { Authorization: `Bearer ${key}` },
+        })
+      ).status(),
+    ).toBe(401);
+    await anonymous.dispose();
   });
 });
 

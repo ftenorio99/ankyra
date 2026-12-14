@@ -1,5 +1,5 @@
 import { getDb } from "../../db/client";
-import { readSessionUserId } from "../auth/session";
+import { readRequestUserId } from "../auth/request-user";
 import { readSelicSeries } from "../market-data/selic-target";
 import { createMonthCloseRepository } from "../plan/month-close-repository";
 import { readPlanPreferences } from "../plan/preferences";
@@ -10,7 +10,7 @@ import type { TodayDeps } from "./handlers";
 export function todayDeps(request: Request): TodayDeps {
   const db = getDb();
   return {
-    getUserId: () => readSessionUserId(request.headers),
+    getUserId: () => readRequestUserId(request),
     positions: createPositionsRepository(db),
     readSeries: () => readSelicSeries(db),
     readPreferences: (userId) => readPlanPreferences(db, userId),
