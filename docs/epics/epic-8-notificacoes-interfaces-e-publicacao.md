@@ -11,7 +11,7 @@ Colocar o app em produção e avisar o usuário na hora certa, sem que ele preci
 | 8.1 | Publicação: imagem, Compose de produção, cópias de segurança do banco, runbook | #92 | concluída |
 | 8.2 | Agendamento dos jobs no servidor | #93 | concluída |
 | 8.3 | Lembrete mensal "plano disponível" e aviso "a Selic mudou" | #94 | concluída (bot do Telegram a ligar em produção) |
-| 8.4 | Chave de API com escopo e CLI de leitura | #95 | aberta, sem spec |
+| 8.4 | Chave de API com escopo e CLI de leitura | #95 | concluída (a confirmar no CI) |
 | 8.5 | Servidor MCP com as operações de leitura e de simulação | #96 | aberta, sem spec |
 | 8.6 | Exportação dos fechamentos em CSV | #97 | aberta, sem spec |
 
