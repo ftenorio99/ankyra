@@ -753,7 +753,7 @@ Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/
 | colunas da fatura                            | `bill_total_cents`, `bill_paid_cents`, `bill_due_date`, `bill_closing_date` em `accounts`     |
 | fatura aberta (ciclo corrente)               | não calculada (fora de escopo da SPEC-115)                                                   |
 | fatura como obrigação                        | `creditCardObligation(card, today)` (sem fatura, zerada ou paga não é obrigação; vencida sem pagamento registrado tem valor `null`) |
-| obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `items`); `collectObligations` |
+| obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `outdated`, `items`); `collectObligations` |
 | estado dos cartões na conexão                | `credit_cards_status` (`creditCardsStatus`), `credit_cards_synced_at`                        |
 | precisa autorizar cartões                    | `not_authorized` em `credit_cards_status`                                                    |
 | cartões não atualizados na última tentativa  | `failed` em `credit_cards_status`                                                            |
@@ -810,6 +810,34 @@ Arquivos: `packages/core/src/loans.ts` e `obligations.ts` (`loanObligation`); em
 | bloco do mês em `/api/financas`                    | `mes` (`MonthBlockDto`, `MonthCashFlowDto`: `current`, `previous`)                          |
 
 Arquivos: `packages/core/src/cash-flow.ts`; em `apps/web/src`, `db/schema.ts` + migração `0021_cash_flow_totals.sql`, `server/open-finance/` (`client.ts`, `resource-sync.ts`, `resource-repository.ts`, `transactions.ts`, `cash-flow-repository.ts`, `cash-flow-sync.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/contracts/open-finance.ts`.
+
+### Saúde financeira: estado e alertas (SPEC-118)
+
+| Português                                   | Inglês                                                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| saúde financeira (estado e alertas)         | `financialHealth(input)` (núcleo; `FinancialHealthInput`, `FinancialHealth`)                             |
+| estado da saúde financeira                  | `FinancialHealthState`: Estável `stable`, Atenção `attention`, Incompleto `incomplete`                  |
+| gravidade do alerta                         | `AlertSeverity`: Alta `high`, Média `medium`, Informativa `info` (`HEALTH_ALERT_SEVERITY`)              |
+| alerta                                      | `HealthAlert` (`code`, `severity`, `facts`); `HealthAlertFacts` (só números, contagens e datas)         |
+| código do alerta                            | `HealthAlertCode`, na ordem de `HEALTH_ALERT_ORDER`                                                     |
+| Caixa não cobre as obrigações               | `cash_below_obligations`                                                                                |
+| Liquidez não calculada                      | `liquidity_unknown` (`missingCash`, `missingObligationValue`, `outdatedObligations`)                    |
+| Saídas maiores que entradas                 | `outflow_exceeds_inflow`                                                                                |
+| Cartão com uso alto                         | `high_card_usage`; limite `HIGH_CARD_USAGE_BASIS_POINTS` (8000 = 80%)                                   |
+| Parcelas pesam nas entradas                 | `installments_weigh_on_inflow`; limite `INSTALLMENTS_INFLOW_SHARE_BASIS_POINTS` (3000 = 30%)            |
+| Empréstimo com dados incompletos            | `loan_incomplete`                                                                                       |
+| Fatura a vencer                             | `card_bill_due`                                                                                         |
+| Mês sem categorias                          | `month_uncategorized` (informativo; RN-29)                                                              |
+| frase do alerta                             | `alertMessage` (`server/finances/health-text.ts`)                                                       |
+| estado (bloco da API)                       | `estado` / `HealthDto` (`state`, `alerts` com `HealthAlertDto`, `resources`); `buildHealth`             |
+| estado agregado do recurso                  | `ResourceState`: `ok`, `not_authorized`, `failed`, `pending` (todas nulas), `no_connection`; `aggregateResourceState` |
+| obrigação desatualizada                     | `outdated` (`Obligation`, `ObligationItemDto`, `ObligationsDto`): recurso com falha, não autorizado ou de mais de 7 dias; `isOutdatedResource` |
+| dado antigo                                 | `isStaleObservation` (núcleo, `STALE_AFTER_DAYS = 7`); `isSyncStale` (`lib/freshness.ts`)                |
+| data civil em DD/MM                         | `formatCivilDayMonth`                                                                                   |
+| âncora da conexão na Carteira               | `/carteira#open-finance` (`OPEN_FINANCE_HREF`)                                                          |
+| precisa autorizar transações                | `not_authorized` em `transactions_status` (`transactionsStatusLabel`)                                   |
+
+Arquivos: `packages/core/src/financial-health.ts`, `obligations.ts` (`outdated`) e `cash.ts` (`isStaleObservation`); em `apps/web/src`, `server/finances/` (`service.ts`, `health-text.ts`, `resource-states.ts`), `server/contracts/finances.ts`, `server/open-finance/` (`accounts-repository.ts`, `loans-repository.ts`), `lib/freshness.ts`, `lib/format.ts`, `app/(app)/financas/` (`page.tsx`, `finances-text.ts`), `app/(app)/page.tsx`, `app/(app)/carteira/` (`page.tsx`, `connect-institution.tsx`), `components/Section/Section.tsx`; no e2e, `tests/e2e/zz-finances.spec.ts` e `tests/e2e/telas/finances.spec.ts`.
 
 ### Open Finance: eventos do webhook e reprocessamento (SPEC-119)
 

@@ -158,7 +158,7 @@ As SPEC-115, 116 e 117 adiaram para cá os critérios visuais das stories 9.3, 9
     - `docs/ux/telas-e-navegacao.md`, seção Finanças: os estados da abertura, as frases de vazio, a linha do recurso e o link a partir de Hoje ("Patrimônio na estratégia") e da Carteira ("Posições"); nas tabelas de Hoje e Carteira, o link "Finanças".
     - `docs/arquitetura/api.md`: o bloco `estado` de `GET /api/financas`, com `state`, `alerts` e `resources`.
     - `docs/dominio/glossario.md`: `financialHealth`, `FinancialHealthState` (`stable` Estável, `attention` Atenção, `incomplete` Incompleto), `AlertSeverity` (`high` Alta, `medium` Média, `info` Informativa), `HealthAlertCode` com os sete códigos e o nome de cada alerta em português, `HEALTH_ALERT_ORDER`, `HIGH_CARD_USAGE_BASIS_POINTS`, `INSTALLMENTS_INFLOW_SHARE_BASIS_POINTS`, `ResourceState` e o bloco `estado`.
-    - `docs/dominio/regras-de-negocio.md`: nenhuma mudança.
+    - `docs/dominio/regras-de-negocio.md`: nenhuma mudança na versão inicial; na implementação, RN-28 (frescor das obrigações) e RN-30 (limite usado, liquidez com dados antigos, "Mês sem categorias" e a precedência do Incompleto).
     - Story 9.6: checklist, tarefas, arquivos alterados e evidências (incluindo as capturas). Stories 9.3, 9.4 e 9.5: os critérios do item 9 marcados.
 
 ## Telas
@@ -279,6 +279,17 @@ Arquivos de captura: `screenshots/financas--{estado}--{celular,computador}.png` 
 - **Capturas também no tema escuro.** A story pede claro e escuro. Até aqui as capturas eram só claras; o tema entra pelo cookie `theme`, o mesmo do teste de acessibilidade.
 - **Sem cor por gravidade.** `DESIGN.md` proíbe vermelho e verde e selos; a gravidade aparece pela ordem e pelo estado escrito.
 
+**Decisões da implementação (13/12/2026), depois das revisões das SPEC-113 a 117.** O código real e os ajustes herdados prevalecem sobre o texto acima onde divergem:
+- **Frescor das obrigações.** Fatura de cartão ou parcela de empréstimo de recurso desatualizado (a conexão tem `credit_cards_status`/`loans_status` `not_authorized` ou `failed`, ou a data da origem passou de 7 dias, `isStaleObservation` do núcleo) ganha `outdated: true` (`Obligation.outdated`). Vencida ou próxima desatualizada fica fora de `dueTotalCents` e marca `incomplete`, como o caixa antigo fica fora do aporte (RN-26); a obrigação continua listada em A vencer, com a data da origem ("Dados de DD/MM, não atualizados; fora do total."). `ObligationItemDto` ganha `observedAt` e `outdated`; `ObligationsDto` ganha `outdated`. RN-28 recebeu a frase. `dueObligationsFrom` (Plano) não mudou: desconta o total conhecido e marca `obligationsIncomplete` (o código real, que já fazia isso desde a SPEC-116; não devolve `null`).
+- **Cartões: limite usado x fatura a vencer.** Desde a revisão da SPEC-115, `CardDto` traz `usedLimitCents` (o uso do limite é limite usado ÷ limite) separado de `billCents`/`billTotalCents` (fatura de `/bills`). A linha do cartão mostra a fatura a vencer como valor e, na nota, "Fatura com vencimento em DD/MM · {estado} · limite usado R$ X de R$ Y · uso Z%". RN-30 passa a dizer "Limite usado ≥ 80% do limite" (era "Fatura aberta").
+- **Fatura vencida de valor desconhecido** (`billCents: null`, obrigação `overdue` com `amountCents: null`): "valor não confirmado" no cartão e em A vencer, com "pagamento não registrado pela instituição" na nota; conta como valor faltante.
+- **Alerta informativo novo, "Mês sem categorias"** (`month_uncategorized`, `info`), quando `mes.current.categoriesUnavailable`; a seção O mês mostra o aviso factual em cada competência marcada. Acrescentado à tabela de RN-30. A entrada do núcleo ganha `month.competence` e `month.categoriesUnavailable` e os itens de obrigação ganham `amountCents` e `outdated`; os fatos de `liquidity_unknown` ganham `outdatedObligations`, com a frase "Liquidez não calculada: alguma obrigação vencida ou próxima vem de dados antigos ou não atualizados.".
+- **`alertMessage(alert)`** não recebe `now`: as competências vêm nos fatos e a data da fatura sai em DD/MM de data civil (`formatCivilDayMonth`, novo, porque `formatDayMonth` recebe instante ISO e deslocaria a data civil em UTC).
+- **Abertura no Incompleto:** os alertas da lista omitem "Liquidez não calculada", que repetiria a frase da abertura.
+- **Gênero das linhas de recurso:** "Contas/Transações não atualizadas", "ainda não sincronizadas"; "Cartões/Empréstimos não atualizados", "ainda não sincronizados".
+- **O mês:** a competência é um `h3` com o estilo de rótulo, para a estrutura de títulos.
+- **Cenário recursos-pendentes:** com a parcela vinda de empréstimos em falha, as obrigações ficam incompletas e o estado é Atenção ("Liquidez não calculada").
+
 **ADR:** `docs/adr/0011-saude-financeira-pelo-open-finance.md` e `docs/adr/0008-apoio-a-decisao.md` (sem ADR nova).
 
 ## Testes
@@ -302,3 +313,4 @@ Arquivos de captura: `screenshots/financas--{estado}--{celular,computador}.png` 
 ## Histórico
 
 - 2026-12-13: criação, seguindo o contrato comum do épico 9 e as SPEC-113 a 117.
+- 2026-12-13: implementação; decisões registradas em "Desenho técnico" (frescor das obrigações, limite usado x fatura a vencer, fatura vencida de valor desconhecido, alerta "Mês sem categorias"). RN-28 e RN-30 atualizadas.
