@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). A chave de API somente de leitura com a CLI (8.4) e a exportação dos fechamentos em CSV (8.6) estão prontas; falta o servidor MCP (8.5). A ordem de leitura para entender o produto:
+Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). A chave de API com a CLI de leitura (8.4), o servidor MCP de leitura e simulação (8.5) e a exportação dos fechamentos em CSV (8.6) estão prontos. A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|
@@ -52,6 +52,28 @@ npm run --silent ankyra -- hoje --json            # só o JSON da resposta
 ```
 
 Saída em texto em português; falhas vão para o stderr com código 1, e uso ou configuração errados saem com 2. A CLI só lê: a chave não grava nada.
+
+## Servidor MCP
+
+Liga um cliente MCP (um assistente de IA, por exemplo) ao Ankyra, por stdio, com a mesma chave de API da CLI e as mesmas variáveis `ANKYRA_API_URL` e `ANKYRA_API_KEY` (ADR 0013). A chave lê os dados e simula o plano do mês; não grava nada e nada é enviado à corretora. Ferramentas: `get_today`, `get_positions`, `get_evolution`, `list_month_closes`, `get_month_close` (`competence`, `AAAA-MM`) e `simulate_plan` (`contributionCents`, em centavos, e `mode` opcional).
+
+No cliente, cadastre o servidor com o comando abaixo, rodado na raiz do repositório e com o `.env` preenchido (ou as variáveis no ambiente do cliente). Exemplo de `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "ankyra": {
+      "command": "npm",
+      "args": ["run", "--silent", "ankyra:mcp"],
+      "cwd": "/caminho/para/o/repositorio"
+    }
+  }
+}
+```
+
+O `--silent` é necessário: sem ele o npm escreve no stdout e quebra o protocolo.
+
+**Atenção à privacidade:** o servidor só fala com a API do Ankyra, mas o cliente MCP pode enviar seu patrimônio, suas posições e seus fechamentos ao provedor do modelo que ele usa. Ligue o servidor só a um cliente em que você confie com esses dados. A simulação não é recomendação de investimento, e o imposto é estimativa.
 
 ## Protótipo
 

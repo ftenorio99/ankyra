@@ -1,6 +1,6 @@
 # API
 
-Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*` e `/api/jobs/*`). As cinco rotas de leitura marcadas com chave (abaixo) também aceitam `Authorization: Bearer <chave de API>`. Dinheiro em centavos. Erros no formato `{ "erro": { "codigo": "...", "mensagem": "..." } }`, com mensagem em português pronta para exibir.
+Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*` e `/api/jobs/*`). As cinco rotas de leitura e a simulação (`POST /api/plano/simular`), listadas na seção "Chave de API", também aceitam `Authorization: Bearer <chave de API>`. Dinheiro em centavos. Erros no formato `{ "erro": { "codigo": "...", "mensagem": "..." } }`, com mensagem em português pronta para exibir.
 
 | Método e rota                                                    | Descrição                                                                                                                                                                                                                                                                                  | Regras               |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
@@ -245,20 +245,35 @@ O `POST /api/open-finance/webhook` mantém as respostas (`synced`, `ignored`, `d
 
 ## Chave de API (SPEC-95, ADR 0012)
 
-Uma requisição com `Authorization: Bearer <valor>` a uma rota `/api/*` não pública é uma requisição com chave: o cookie nunca vale nela. Rotas liberadas, todas só com `GET`: `/api/hoje`, `/api/posicoes`, `/api/evolucao`, `/api/plano/fechamentos` e `/api/plano/fechamentos/:competence`. Ordem da checagem no `proxy.ts`:
+Uma requisição com `Authorization: Bearer <valor>` a uma rota `/api/*` não pública é uma requisição com chave: o cookie nunca vale nela. Rotas liberadas: `GET` em `/api/hoje`, `/api/posicoes`, `/api/evolucao`, `/api/plano/fechamentos` e `/api/plano/fechamentos/:competence`, e `POST /api/plano/simular` (SPEC-96, ADR 0013), que calcula e não grava, também para as chaves já criadas. Ordem da checagem no `proxy.ts`:
 
 | Resposta | Quando |
 | --- | --- |
 | 429 `muitas-tentativas`, com `Retry-After` em segundos | o IP já teve 10 respostas 401 `chave-invalida` nos últimos 60 segundos; vale mesmo com chave válida |
 | 401 `chave-invalida` | chave inexistente, revogada, malformada ou vazia (mesma mensagem) |
-| 403 `chave-sem-permissao` | método diferente de `GET` (inclusive `HEAD` e `OPTIONS`) ou rota fora da lista, sem executar o handler |
+| 403 `chave-sem-permissao` | par de método e rota fora da lista (inclusive `HEAD`, `OPTIONS` e qualquer `POST`, `PUT`, `PATCH` ou `DELETE` que não seja a simulação), sem executar o handler |
 | 503 `indisponivel` | banco fora do ar; a resposta e o log não trazem a chave nem o hash |
 
 O uso aceito grava `lastUsedAt`, no máximo uma vez a cada 60 segundos por chave. A chave não abre telas: uma página com `Bearer` e sem sessão redireciona para `/entrar`.
 
 ## Interfaces futuras
 
-Servidor MCP e bot usam estas mesmas rotas com a chave de API de escopo limitado (Épico 8); a CLI de leitura (`npm run --silent ankyra -- hoje`, README) já a usa. Nenhuma delas calcula regra por conta própria.
+O servidor MCP (`npm run --silent ankyra:mcp`, README, ADR 0013) e o bot usam estas mesmas rotas com a chave de API de escopo limitado (Épico 8); a CLI de leitura (`npm run --silent ankyra -- hoje`, README) já a usa. Nenhuma delas calcula regra por conta própria.
+
+### Servidor MCP (SPEC-96)
+
+Cliente fino por stdio: cada ferramenta faz uma requisição com a chave e devolve o JSON da API sem reformular. Só leitura e simulação, todas com `readOnlyHint`.
+
+| Ferramenta | Argumentos | Chamada |
+| --- | --- | --- |
+| `get_today` | nenhum | `GET /api/hoje` |
+| `get_positions` | nenhum | `GET /api/posicoes` |
+| `get_evolution` | nenhum | `GET /api/evolucao` |
+| `list_month_closes` | nenhum | `GET /api/plano/fechamentos` |
+| `get_month_close` | `competence` (`AAAA-MM`) | `GET /api/plano/fechamentos/:competence` |
+| `simulate_plan` | `contributionCents` (inteiro de 0 a 99999999999999), `mode?` | `POST /api/plano/simular` |
+
+Argumentos inválidos voltam como erro da ferramenta, sem requisição. Erro da API no envelope `{ "erro" }` volta com o código e a mensagem (e `bloqueios` no 409 `plano-bloqueado`); no 401 e no 429 o texto manda não repetir a chamada. Qualquer outra falha (corpo que não é JSON, rede, redirecionamento, 15 segundos sem resposta) volta como uma frase fixa, sem o corpo nem a exceção.
 
 ### Aprender (`/api/aprender`, SPEC-78)
 

@@ -884,3 +884,18 @@ Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0016_notification_log.
 | CLI de leitura               | `ankyra` (`runAnkyraCli`, `npm run --silent ankyra -- <comando>`)      |
 
 Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0023_api_keys.sql`, `server/api-keys/`, `server/auth/request-user.ts`, `app/api/chaves/`, `app/(app)/perfil/api-keys-section.tsx`, `cli/ankyra.ts`.
+
+### Servidor MCP (SPEC-96)
+
+| Português | Inglês |
+| --- | --- |
+| servidor MCP | `ankyra-mcp` (`createAnkyraMcpServer`, `npm run --silent ankyra:mcp`) |
+| cliente HTTP compartilhado | `requestApi`, `readApiConfig` (`cli/api-client.ts`) |
+| mês corrente e patrimônio | ferramenta `get_today` |
+| posições | ferramenta `get_positions` |
+| evolução | ferramenta `get_evolution` |
+| lista de fechamentos | ferramenta `list_month_closes` |
+| fechamento de um mês | ferramenta `get_month_close` (argumento `competence`) |
+| simulação do plano | ferramenta `simulate_plan` (argumentos `contributionCents` e `mode`) |
+
+Arquivos: em `apps/web/src/cli/`, `api-client.ts`, `ankyra-mcp.ts` e testes; `server/api-keys/access.ts` ganha a simulação.
