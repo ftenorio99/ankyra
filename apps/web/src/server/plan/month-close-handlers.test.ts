@@ -6,6 +6,7 @@ import type { MonthClose } from "../contracts/month-close";
 import {
   type PlanDeps,
   handleCompleteMonth,
+  handleExportMonthCloses,
   handleGetMonthClose,
   handleListMonthCloses,
   handleReopenMonth,
@@ -516,5 +517,50 @@ describe("POST /api/plano/simular com fechamento ativo", () => {
       deps,
     );
     expect(response.status).toBe(200);
+  });
+
+  it("CA1: sem sessão, a exportação responde nao-autenticado e não devolve CSV", async () => {
+    const { deps } = setup({ getUserId: async () => null });
+    const response = await handleExportMonthCloses(deps);
+    expect(response.status).toBe(401);
+    expect(response.headers.get("Content-Type")).not.toContain("text/csv");
+    expect(await response.json()).toMatchObject({
+      erro: { codigo: "nao-autenticado" },
+    });
+  });
+
+  it("CA2 e CA6: exporta ativos e reabertos, do mais novo, só lendo e sem log do conteúdo", async () => {
+    const { deps, lines, stored } = setup(
+      {},
+      {
+        closes: [
+          { userId: USER, close: closeOf({ id: "a" }) },
+          {
+            userId: USER,
+            close: closeOf({
+              id: "b",
+              competence: "2026-10",
+              concludedAt: "2026-10-23T12:00:00.000Z",
+              reopenedAt: "2026-11-01T12:00:00.000Z",
+            }),
+          },
+        ],
+      },
+    );
+    const before = JSON.stringify(stored);
+    const response = await handleExportMonthCloses(deps);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/csv; charset=utf-8",
+    );
+    expect(response.headers.get("Content-Disposition")).toContain("attachment");
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const text = await response.text();
+    const body = text.trimEnd().split("\r\n");
+    expect(body).toHaveLength(3);
+    expect(body[1]).toContain("2026-11;");
+    expect(body[2]).toContain("2026-10;");
+    expect(JSON.stringify(stored)).toBe(before);
+    expect(lines).toEqual([]);
   });
 });
