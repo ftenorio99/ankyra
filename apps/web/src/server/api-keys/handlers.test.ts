@@ -191,6 +191,16 @@ describe("DELETE /api/chaves/:id (SPEC-95 CA5)", () => {
     }
   });
 
+  it("CA6: sem sessão, responde 401 e não revoga", async () => {
+    const { deps, rows } = setup();
+    const created = await (
+      await handleCreateApiKey(post({ name: "x" }), deps)
+    ).json();
+    const signedOut = { ...deps, getUserId: async () => null };
+    expect((await handleRevokeApiKey(created.id, signedOut)).status).toBe(401);
+    expect(rows[0]?.revokedAt).toBeNull();
+  });
+
   it("não revoga a chave de outro usuário", async () => {
     const { deps } = setup();
     const created = await (
