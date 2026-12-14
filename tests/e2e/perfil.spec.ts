@@ -15,6 +15,8 @@ const DEFAULTS = {
 // Devolve as preferências aos padrões: o plano.spec.ts, que roda depois, espera o aporte de R$ 5.000.
 test.afterEach(async ({ page }) => {
   await page.request.patch("/api/preferencias", { data: DEFAULTS });
+  // Os arquivos seguintes entram sem zerar o limite: a entrada daqui não pode contar para eles.
+  await clearSignInRateLimit();
 });
 
 test("perfil: tema persiste mesmo sem cookie, valores gravados voltam depois da recarga (CA11)", async ({
