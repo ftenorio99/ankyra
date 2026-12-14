@@ -8,6 +8,7 @@ import type { PositionsRepository } from "../positions/repository";
 import type { SelicSeries } from "@ankyra/core";
 import type { PlanPreferenceValues } from "./preferences";
 import { buildMonthClose } from "./month-close";
+import { monthClosesToCsv } from "./month-close-csv";
 import {
   MonthCloseConflictError,
   type MonthCloseRepository,
@@ -204,6 +205,23 @@ export function handleListMonthCloses(deps: PlanDeps): Promise<Response> {
     const userId = await deps.getUserId();
     if (userId === null) return errorResponse("nao-autenticado");
     return json({ closes: await deps.monthCloses.list(userId) });
+  });
+}
+
+/** `GET /api/exportar`: os mesmos fechamentos da lista, em CSV; só lê. */
+export function handleExportMonthCloses(deps: PlanDeps): Promise<Response> {
+  return guarded(deps, async () => {
+    const userId = await deps.getUserId();
+    if (userId === null) return errorResponse("nao-autenticado");
+    const csv = monthClosesToCsv(await deps.monthCloses.list(userId));
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="fechamentos.csv"',
+        ...NO_STORE,
+      },
+    });
   });
 }
 
