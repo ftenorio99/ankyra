@@ -1,5 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getAuth } from "./server/auth/auth";
+import { defaultApiKeyAuthenticator } from "./server/api-keys/deps";
+import type {
+  ApiKeyDecision,
+  ApiKeyRequest,
+} from "./server/api-keys/authenticate";
+import { readBearer } from "./server/api-keys/key";
+import { clientIpOf, getAuth } from "./server/auth/auth";
 import { findLesson } from "./server/lessons/lesson-files";
 
 export type SessionLookup = (headers: Headers) => Promise<unknown | null>;
@@ -66,13 +72,67 @@ async function defaultLookup(headers: Headers) {
   return getAuth().api.getSession({ headers });
 }
 
-export function createProxy(lookup: SessionLookup) {
+export type ApiKeyCheck = (request: ApiKeyRequest) => Promise<ApiKeyDecision>;
+
+// Os códigos não dizem por que a chave falhou (inexistente, revogada, malformada).
+function apiKeyFailure(decision: ApiKeyDecision): NextResponse | null {
+  switch (decision.status) {
+    case "ok":
+      return null;
+    case "invalid":
+      return errorResponse(401, "chave-invalida", "Chave de API inválida.");
+    case "forbidden":
+      return errorResponse(
+        403,
+        "chave-sem-permissao",
+        "A chave de API não permite esta operação.",
+      );
+    case "blocked": {
+      const response = errorResponse(
+        429,
+        "muitas-tentativas",
+        "Muitas tentativas com chave inválida. Tente de novo em instantes.",
+      );
+      response.headers.set("Retry-After", String(decision.retryAfter));
+      return response;
+    }
+    case "unavailable":
+      return errorResponse(
+        503,
+        "indisponivel",
+        "Serviço indisponível. Tente de novo em instantes.",
+      );
+  }
+}
+
+export function createProxy(lookup: SessionLookup, checkApiKey?: ApiKeyCheck) {
   return async function proxy(request: NextRequest): Promise<NextResponse> {
     const { pathname } = request.nextUrl;
     const isLoginPage = pathname === "/entrar";
 
     if (isPublic(pathname) && !isLoginPage) {
       return NextResponse.next();
+    }
+
+    // Uma requisição com `Bearer` a `/api/*` nunca recorre ao cookie (SPEC-95).
+    const bearer = readBearer(request.headers);
+    if (
+      checkApiKey !== undefined &&
+      bearer !== undefined &&
+      pathname.startsWith("/api/")
+    ) {
+      let decision: ApiKeyDecision;
+      try {
+        decision = await checkApiKey({
+          method: request.method,
+          pathname,
+          ip: clientIpOf(request.headers),
+          bearer,
+        });
+      } catch {
+        decision = { status: "unavailable" };
+      }
+      return apiKeyFailure(decision) ?? NextResponse.next();
     }
 
     let session: unknown | null;
@@ -105,7 +165,9 @@ export function createProxy(lookup: SessionLookup) {
   };
 }
 
-export const proxy = createProxy(defaultLookup);
+export const proxy = createProxy(defaultLookup, (request) =>
+  defaultApiKeyAuthenticator()(request),
+);
 
 export const config = {
   matcher: ["/((?!_next/static|_next/image).*)"],

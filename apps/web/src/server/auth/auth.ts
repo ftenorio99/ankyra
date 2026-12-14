@@ -69,14 +69,19 @@ async function hasUser(): Promise<boolean> {
  * ou com vários IPs na cadeia). Aqui o IP vira o último da cadeia, o que o proxy do deploy acrescentou,
  * e sem IP válido todas as tentativas caem num balde único: o limite nunca é pulado.
  */
-function withClientIp(request: Request): Request {
-  const chain = request.headers.get("x-forwarded-for")?.split(",") ?? [];
+/** IP do cliente: o último da cadeia `x-forwarded-for`, ou `0.0.0.0` sem IP válido. */
+export function clientIpOf(headers: Headers): string {
+  const chain = headers.get("x-forwarded-for")?.split(",") ?? [];
   const last = chain
     .map((part) => part.trim())
     .filter(Boolean)
     .at(-1);
+  return last && isIP(last) ? last : "0.0.0.0";
+}
+
+function withClientIp(request: Request): Request {
   const headers = new Headers(request.headers);
-  headers.set("x-forwarded-for", last && isIP(last) ? last : "0.0.0.0");
+  headers.set("x-forwarded-for", clientIpOf(request.headers));
   return new Request(request, { headers });
 }
 

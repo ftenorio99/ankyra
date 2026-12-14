@@ -1,5 +1,5 @@
 import { getDb } from "../../db/client";
-import { readSessionUserId } from "../auth/session";
+import { readRequestUserId } from "../auth/request-user";
 import { readMonthlyReturns } from "../market-data/monthly-returns";
 import { readSelicSeries } from "../market-data/selic-target";
 import { createMonthCloseRepository } from "../plan/month-close-repository";
@@ -9,7 +9,7 @@ import type { EvolutionDeps } from "./handlers";
 export function evolutionDeps(request: Request): EvolutionDeps {
   const db = getDb();
   return {
-    getUserId: () => readSessionUserId(request.headers),
+    getUserId: () => readRequestUserId(request),
     readReturns: (from, to) => readMonthlyReturns(db, from, to),
     readSeries: () => readSelicSeries(db),
     readCloses: (userId, from) =>
