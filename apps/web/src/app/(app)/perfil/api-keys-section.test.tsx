@@ -68,7 +68,11 @@ describe("Chaves de API no Perfil (SPEC-95 CA15, CA16)", () => {
   });
 
   it("CA15: ao recarregar (nova montagem com a lista do servidor), a chave completa some", async () => {
+    fetchMock.mockResolvedValueOnce(json(201, { ...LISTED, key: KEY }));
     const { unmount } = render(<ApiKeysSection initialKeys={[]} />);
+    await userEvent.type(screen.getByLabelText("Nome da chave"), "notebook");
+    await userEvent.click(screen.getByRole("button", { name: "Criar chave" }));
+    expect(await screen.findByText(KEY)).toBeInTheDocument();
     unmount();
     render(<ApiKeysSection initialKeys={[LISTED]} />);
     expect(screen.queryByText(KEY)).toBeNull();
@@ -127,6 +131,24 @@ describe("Chaves de API no Perfil (SPEC-95 CA15, CA16)", () => {
     expect(url).toBe(`/api/chaves/${LISTED.id}`);
     expect(init.method).toBe("DELETE");
     expect(screen.getByText("Nenhuma chave criada.")).toBeInTheDocument();
+  });
+
+  it("CA16: revogar a chave recém-criada tira também o valor completo da tela", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(201, { ...LISTED, key: KEY }))
+      .mockResolvedValueOnce(json(204));
+    render(<ApiKeysSection initialKeys={[]} />);
+    await userEvent.type(screen.getByLabelText("Nome da chave"), "notebook");
+    await userEvent.click(screen.getByRole("button", { name: "Criar chave" }));
+    expect(await screen.findByText(KEY)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revogar notebook" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revogar a chave notebook" }),
+    );
+    await waitFor(() => expect(screen.queryByText(KEY)).toBeNull());
+    expect(screen.queryByRole("button", { name: "Copiar chave" })).toBeNull();
   });
 
   it("CA16: cancelar a confirmação não envia nada", async () => {

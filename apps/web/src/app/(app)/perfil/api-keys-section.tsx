@@ -38,7 +38,9 @@ function withoutSecret(created: CreatedApiKeyDto): ApiKeyDto {
 export function ApiKeysSection({ initialKeys }: { initialKeys: ApiKeyDto[] }) {
   const [keys, setKeys] = useState(initialKeys);
   const [name, setName] = useState("");
-  const [created, setCreated] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ id: string; key: string } | null>(
+    null,
+  );
   const [message, setMessage] = useState<Message>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function ApiKeysSection({ initialKeys }: { initialKeys: ApiKeyDto[] }) {
       }
       const body = (await response.json()) as CreatedApiKeyDto;
       setKeys((current) => [withoutSecret(body), ...current]);
-      setCreated(body.key);
+      setCreated({ id: body.id, key: body.key });
       setName("");
     } catch {
       setMessage("createFailed");
@@ -89,6 +91,8 @@ export function ApiKeysSection({ initialKeys }: { initialKeys: ApiKeyDto[] }) {
         return;
       }
       setKeys((current) => current.filter((key) => key.id !== id));
+      // Revogada, a chave recém-criada não serve mais: some também o valor.
+      setCreated((current) => (current?.id === id ? null : current));
       setConfirming(null);
     } catch {
       setMessage("revokeFailed");
@@ -113,9 +117,9 @@ export function ApiKeysSection({ initialKeys }: { initialKeys: ApiKeyDto[] }) {
 
       {created !== null ? (
         <div className={styles.newKey}>
-          <p className={styles.keyValue}>{created}</p>
+          <p className={styles.keyValue}>{created.key}</p>
           <p className={styles.note}>{PERFIL_TEXT.apiKeyShownOnce}</p>
-          <SecondaryButton onClick={() => void copy(created)}>
+          <SecondaryButton onClick={() => void copy(created.key)}>
             {PERFIL_TEXT.apiKeyCopy}
           </SecondaryButton>
         </div>
