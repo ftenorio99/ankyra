@@ -4,6 +4,7 @@ import { z } from "zod";
 import { completionText } from "../app/(app)/today-text";
 import { formatBRL, formatCompetence } from "../lib/format";
 import type { TodayView } from "../server/contracts/today";
+import { readApiConfig, requestApi } from "./api-client";
 
 /** Entradas da CLI, injetadas para os testes (como em `runSeedCli`). */
 export type AnkyraCliInput = {
@@ -28,9 +29,7 @@ const USAGE = [
   "variáveis: ANKYRA_API_URL e ANKYRA_API_KEY (ambiente ou .env da raiz)",
 ].join("\n");
 
-const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const COMPETENCE = /^\d{4}-(0[1-9]|1[0-2])$/;
-const DEFAULT_TIMEOUT_MS = 15_000;
 
 type Command =
   | { route: string; kind: "today" | "positions" | "evolution" | "closes" }
@@ -210,32 +209,6 @@ function statusMessage(status: number): string {
   }
 }
 
-/** Valida as variáveis; o erro cita só o nome da variável, nunca o valor. */
-function readConfig(
-  env: AnkyraCliInput["env"],
-): { base: string; key: string } | { error: string } {
-  const rawUrl = env.ANKYRA_API_URL?.trim();
-  const key = env.ANKYRA_API_KEY?.trim();
-  if (!rawUrl) return { error: "falta a variável ANKYRA_API_URL." };
-  if (!key) return { error: "falta a variável ANKYRA_API_KEY." };
-  let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    return { error: "ANKYRA_API_URL não é uma URL válida." };
-  }
-  const secure =
-    url.protocol === "https:" ||
-    (url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname));
-  if (!secure) {
-    return {
-      error:
-        "ANKYRA_API_URL precisa usar https:// (http:// só vale para localhost).",
-    };
-  }
-  return { base: `${url.origin}${url.pathname.replace(/\/+$/, "")}`, key };
-}
-
 /**
  * Comando `npm run --silent ankyra -- <comando>`: faz um `GET` com a chave e
  * mostra a resposta. Sai com 0, 1 (falha da chamada) ou 2 (uso ou configuração).
@@ -261,7 +234,7 @@ export async function runAnkyraCli(input: AnkyraCliInput): Promise<0 | 1 | 2> {
   const command = parseCommand(parsed.positionals);
   if (command === null) return usage("ankyra: comando inválido.");
 
-  const config = readConfig(input.env);
+  const config = readApiConfig(input.env);
   if ("error" in config) {
     input.stderr(`ankyra: ${config.error}`);
     return 2;
@@ -272,26 +245,20 @@ export async function runAnkyraCli(input: AnkyraCliInput): Promise<0 | 1 | 2> {
     return 1;
   };
 
-  let response: Response;
-  try {
-    response = await input.fetch(`${config.base}${command.route}`, {
-      method: "GET",
-      headers: {
-        Authorization: `Bearer ${config.key}`,
-        Accept: "application/json",
-      },
-      // Não segue redirecionamento: a chave não pode ir para outro endereço.
-      redirect: "error",
-      signal: AbortSignal.timeout(input.timeoutMs ?? DEFAULT_TIMEOUT_MS),
-    });
-  } catch (error) {
-    const timedOut = error instanceof Error && error.name === "TimeoutError";
+  const outcome = await requestApi(config, {
+    method: "GET",
+    route: command.route,
+    fetch: input.fetch,
+    ...(input.timeoutMs !== undefined && { timeoutMs: input.timeoutMs }),
+  });
+  if (outcome.kind !== "response") {
     return fail(
-      timedOut
+      outcome.kind === "timeout"
         ? "sem resposta em 15 segundos."
         : "não foi possível falar com o servidor (rede ou redirecionamento).",
     );
   }
+  const response = outcome.response;
   if (!response.ok) return fail(statusMessage(response.status));
 
   let body: unknown;
