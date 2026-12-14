@@ -346,10 +346,14 @@ describe("servidor MCP: erros da API (SPEC-96 CA8, CA9 e CA10)", () => {
     expect(result.text).not.toContain("parcial");
   });
 
-  it("CA10: a chave não aparece em nenhum resultado, nem no stdout ou stderr", async () => {
-    const out = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-    const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  it("CA10: a chave não aparece em nenhum resultado, e nada vai para stdout nem stderr", async () => {
+    const spies = [
+      vi.spyOn(process.stdout, "write").mockReturnValue(true),
+      vi.spyOn(process.stderr, "write").mockReturnValue(true),
+      ...(["log", "info", "debug", "warn", "error"] as const).map((method) =>
+        vi.spyOn(console, method).mockImplementation(() => undefined),
+      ),
+    ];
     const impls: FetchImpl[] = [
       async () => json({ ok: 1 }),
       async () =>
@@ -373,9 +377,8 @@ describe("servidor MCP: erros da API (SPEC-96 CA8, CA9 e CA10)", () => {
       expect(text).not.toContain(KEY);
       expect(text).not.toContain("777001");
     }
-    for (const spy of [out, err, log]) {
-      expect(JSON.stringify(spy.mock.calls)).not.toContain(KEY);
-    }
+    // Nenhuma escrita: nem a chave, nem argumentos, nem corpo de resposta.
+    for (const spy of spies) expect(spy.mock.calls).toEqual([]);
   });
 });
 
