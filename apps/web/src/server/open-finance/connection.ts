@@ -13,6 +13,7 @@ import {
 } from "./accounts";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import { replaceAccounts } from "./accounts-repository";
+import { collectTransactions } from "./cash-flow-sync";
 import { normalizeLoan } from "./loans";
 import { replaceLoans } from "./loans-repository";
 import { convertInvestmentMoney } from "./money";
@@ -169,6 +170,8 @@ export type SyncResult = {
   creditCards: ResourceOutcome;
   /** Coleta dos empréstimos (SPEC-116), depois das contas. */
   loans: ResourceOutcome;
+  /** Totais do fluxo de caixa do mês (SPEC-117), depois das contas. */
+  transactions: ResourceOutcome;
 };
 
 /**
@@ -463,11 +466,31 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
           }),
       });
 
+  // 8. Transações (SPEC-117): totais do fluxo de caixa do mês sobre o último
+  // conjunto válido de contas de depósito, mesmo que a etapa das contas tenha
+  // falhado agora. Depois de um `429` (nas contas ou nos empréstimos) não são
+  // tentadas: o lote já vai parar.
+  const rateLimited =
+    accountsRateLimited ||
+    (loans.status === "failed" && loans.rateLimited === true);
+  const transactions: ResourceOutcome = rateLimited
+    ? { status: "skipped" }
+    : await collectTransactions({
+        db,
+        client,
+        item,
+        itemId,
+        userId,
+        connectionId: result.connection.id,
+        now: now(),
+      });
+
   // A conexão devolvida reflete o estado dos recursos depois da coleta.
   const connection =
     accounts.status === "skipped" &&
     creditCards.status === "skipped" &&
-    loans.status === "skipped"
+    loans.status === "skipped" &&
+    transactions.status === "skipped"
       ? result.connection
       : ((await findConnectionById(db, result.connection.id).catch(
           () => null,
@@ -485,5 +508,6 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     accounts,
     creditCards,
     loans,
+    transactions,
   };
 }

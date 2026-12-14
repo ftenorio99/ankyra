@@ -43,6 +43,7 @@ const NO_CARDS: Omit<FinancesDto, "caixa"> = {
     incompleteCount: 0,
     items: [],
   },
+  mes: { current: null, previous: null },
   obrigacoes: {
     considered: false,
     dueTotalCents: null,
@@ -566,6 +567,8 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
     creditCardsSyncedAt: null,
     loansStatus: null,
     loansSyncedAt: null,
+    transactionsStatus: null,
+    transactionsSyncedAt: null,
   };
 
   it("RN-26: com contas mostra o total e a data DD/MM", async () => {

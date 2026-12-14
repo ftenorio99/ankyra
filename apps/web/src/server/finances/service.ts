@@ -1,5 +1,6 @@
 import {
   type Obligation,
+  addMonths,
   availableCash,
   classifyObligation,
   creditCardObligation,
@@ -7,6 +8,9 @@ import {
   dueObligationsTotal,
   loanMissingFields,
   loanObligation,
+  monthCashFlow,
+  monthCategoryCoverage,
+  competenceFromDate,
   summarizeCreditCard,
   summarizeLoans,
 } from "@ankyra/core";
@@ -17,12 +21,18 @@ import type {
   FinancesDto,
   LoanItemDto,
   LoansDto,
+  MonthBlockDto,
+  MonthCashFlowDto,
   ObligationsDto,
 } from "../contracts/finances";
 import {
   listCashAccounts,
   listCreditCards,
 } from "../open-finance/accounts-repository";
+import {
+  type MonthTotalRow,
+  listMonthTotals,
+} from "../open-finance/cash-flow-repository";
 import type { PluggyEnvironment } from "../open-finance/config";
 import {
   type LoanConnectionState,
@@ -141,6 +151,36 @@ export function buildLoans(
 }
 
 /**
+ * Fluxo de caixa de uma competência (RN-29): soma os totais das contas pelo
+ * núcleo, com a cobertura de categoria (lançadas sem `categoryId`); sem
+ * nenhuma linha, `null` (nunca zeros inventados).
+ */
+export function buildMonthCashFlow(
+  rows: readonly MonthTotalRow[],
+  competence: string,
+): MonthCashFlowDto | null {
+  const ofMonth = rows.filter((row) => row.competence === competence);
+  if (ofMonth.length === 0) return null;
+  const totals = monthCashFlow(ofMonth);
+  const coverage = monthCategoryCoverage(ofMonth);
+  const oldest = ofMonth.reduce<Date | null>(
+    (min, row) => (min === null || row.observedAt < min ? row.observedAt : min),
+    null,
+  );
+  return {
+    competence,
+    inflowCents: totals.inflowCents,
+    outflowCents: totals.outflowCents,
+    resultCents: totals.resultCents,
+    accounts: ofMonth.length,
+    syncedAt: oldest?.toISOString() ?? null,
+    postedCount: coverage.postedCount,
+    uncategorizedCount: coverage.uncategorizedCount,
+    categoriesUnavailable: coverage.categoriesUnavailable,
+  };
+}
+
+/**
  * Serviço único das finanças do usuário (épico 9): alimenta `GET /api/financas`
  * e as telas no servidor. Só lê o banco, nunca a Pluggy. As contas lidas são só
  * as de conexões do ambiente pedido: sandbox e produção não se misturam. A data
@@ -161,6 +201,18 @@ export async function loadFinances(
   );
 
   const loanData = await listLoansForUser(db, userId, options.environment);
+
+  // Competências pela data civil de hoje em São Paulo, não pela data gravada.
+  const current = competenceFromDate(today);
+  const previous = addMonths(current, -1);
+  const monthRows = await listMonthTotals(db, userId, options.environment, [
+    previous,
+    current,
+  ]);
+  const month: MonthBlockDto = {
+    current: buildMonthCashFlow(monthRows, current),
+    previous: buildMonthCashFlow(monthRows, previous),
+  };
   const loanObligations: NamedObligation[] = [];
   for (const row of loanData.loans) {
     const obligation = loanObligation(row);
@@ -199,6 +251,7 @@ export async function loadFinances(
     },
     cartoes: { items: cardItems },
     emprestimos: buildLoans(loanData.loans, loanData.connections),
+    mes: month,
     obrigacoes: collectObligations(
       [
         { known: cardsKnown, obligations: cardObligations },

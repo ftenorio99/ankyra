@@ -40,6 +40,10 @@ export type ConnectionRow = {
   loansStatus: "ok" | "not_authorized" | "failed" | null;
   /** Data da origem do último conjunto válido de empréstimos. */
   loansSyncedAt: Date | null;
+  /** Estado da coleta das transações (SPEC-117); nulo = ainda não tentada. */
+  transactionsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem dos últimos totais válidos do fluxo de caixa. */
+  transactionsSyncedAt: Date | null;
 };
 
 /** Campos da conexão a gravar (o `itemId` é a chave do upsert). */
@@ -102,6 +106,8 @@ const connectionColumns = {
   creditCardsSyncedAt: connections.creditCardsSyncedAt,
   loansStatus: connections.loansStatus,
   loansSyncedAt: connections.loansSyncedAt,
+  transactionsStatus: connections.transactionsStatus,
+  transactionsSyncedAt: connections.transactionsSyncedAt,
 };
 
 const toConnection = (row: {

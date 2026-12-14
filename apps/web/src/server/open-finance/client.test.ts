@@ -302,6 +302,168 @@ describe("PluggyClient", () => {
     expect(error).toMatchObject({ operation: "list loans" });
   });
 
+  describe("listTransactions (SPEC-117 CA4)", () => {
+    function clientWith(
+      respond: (url: URL) => Response,
+      calls: FetchCall[] = [],
+    ) {
+      const fetchImpl = vi.fn(
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const url = String(input);
+          calls.push({ url, init });
+          if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+          return respond(new URL(url));
+        },
+      );
+      return new PluggyClient(
+        config,
+        fetchImpl as unknown as typeof fetch,
+        () => 0,
+      );
+    }
+
+    it("chama /v2/transactions com accountId, dateFrom, dateTo e a API key e extrai o cursor de next", async () => {
+      const calls: FetchCall[] = [];
+      const client = clientWith(
+        () =>
+          jsonResponse({
+            results: [{ id: "tx-1" }],
+            next: "?accountId=acc-1&dateFrom=2026-10-31&after=cursor%2B2",
+          }),
+        calls,
+      );
+      const page = await client.listTransactions("acc-1", {
+        dateFrom: "2026-10-31",
+        dateTo: "2027-01-01",
+      });
+      expect(page).toEqual({ results: [{ id: "tx-1" }], after: "cursor+2" });
+      const call = calls.find((c) => c.url.includes("/transactions"));
+      const url = new URL(call!.url);
+      expect(url.pathname).toBe("/v2/transactions");
+      expect(url.searchParams.get("accountId")).toBe("acc-1");
+      expect(url.searchParams.get("dateFrom")).toBe("2026-10-31");
+      expect(url.searchParams.get("dateTo")).toBe("2027-01-01");
+      expect(url.searchParams.has("after")).toBe(false);
+      expect(url.searchParams.has("page")).toBe(false);
+      expect(call!.init?.method).toBe("GET");
+      expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+        "key",
+      );
+    });
+
+    it("extrai o after do next no formato real (query string relativa com cursor codificado) e não manda parâmetros fora da lista", async () => {
+      // Formato observado no Cata-Centavo e na documentação: `next` começa com
+      // "?", não tem host nem caminho e traz só accountId e o cursor.
+      const accountId = "562b795d-1653-429f-be86-74ead9502813";
+      const cursor = "eyJpZCI6IjEyMyIsImRhdGUiOiIyMDI2LTEyLTA1In0=/+";
+      const calls: FetchCall[] = [];
+      let hop = 0;
+      const client = clientWith(() => {
+        hop += 1;
+        return jsonResponse({
+          results: [{ id: `tx-${hop}` }],
+          next:
+            hop === 1
+              ? `?accountId=${accountId}&after=${encodeURIComponent(cursor)}`
+              : null,
+        });
+      }, calls);
+      const query = { dateFrom: "2026-10-31", dateTo: "2027-01-01" };
+      const first = await client.listTransactions(accountId, query);
+      expect(first.after).toBe(cursor);
+      const second = await client.listTransactions(accountId, {
+        ...query,
+        after: first.after,
+      });
+      expect(second).toEqual({ results: [{ id: "tx-2" }], after: null });
+
+      const urls = calls
+        .filter((c) => c.url.includes("/transactions"))
+        .map((c) => new URL(c.url));
+      expect(urls).toHaveLength(2);
+      for (const url of urls) {
+        expect(url.pathname).toBe("/v2/transactions");
+        // Só os parâmetros documentados: a API recusa os outros com 400
+        // (`pageSize`, `page`, `from`, `to`...).
+        for (const key of url.searchParams.keys()) {
+          expect(["accountId", "dateFrom", "dateTo", "after"]).toContain(key);
+        }
+      }
+      expect(urls[1]!.searchParams.get("after")).toBe(cursor);
+      expect(urls[1]!.searchParams.get("accountId")).toBe(accountId);
+    });
+
+    it("aceita next também como URL completa e recusa next sem cursor", async () => {
+      const client = clientWith(() =>
+        jsonResponse({
+          results: [],
+          next: "https://api.example.test/v2/transactions?accountId=a&after=c1",
+        }),
+      );
+      expect(
+        (await client.listTransactions("a", { dateFrom: "x", dateTo: "y" }))
+          .after,
+      ).toBe("c1");
+    });
+
+    it("manda o cursor em after e devolve after nulo quando next é nulo", async () => {
+      const calls: FetchCall[] = [];
+      const client = clientWith(
+        () => jsonResponse({ results: [], next: null }),
+        calls,
+      );
+      const page = await client.listTransactions("acc-1", {
+        dateFrom: "2026-10-31",
+        dateTo: "2027-01-01",
+        after: "abc&x=1",
+      });
+      expect(page).toEqual({ results: [], after: null });
+      const url = new URL(calls.at(-1)!.url);
+      expect(url.searchParams.get("after")).toBe("abc&x=1");
+      expect(url.searchParams.has("x")).toBe(false);
+    });
+
+    it("next sem after vira PluggyResponseError", async () => {
+      const client = clientWith(() =>
+        jsonResponse({ results: [], next: "?accountId=acc-1" }),
+      );
+      const error = await client
+        .listTransactions("acc-1", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyResponseError);
+      expect(error).toMatchObject({ operation: "list transactions" });
+    });
+
+    it("resposta malformada vira PluggyResponseError sem dado da transação", async () => {
+      const client = clientWith(() =>
+        jsonResponse({
+          results: [{ id: "tx-1", description: "SEGREDO-DESCRICAO" }],
+          total: 1,
+        }),
+      );
+      const error = await client
+        .listTransactions("acc-secreta", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyResponseError);
+      expect(String(error.message)).not.toMatch(/SEGREDO|acc-secreta|tx-1/);
+    });
+
+    it("erro HTTP vira PluggyApiError com operação e status, sem o accountId", async () => {
+      const client = clientWith(() =>
+        jsonResponse({ message: "SEGREDO-DESCRICAO" }, 429),
+      );
+      const error = await client
+        .listTransactions("acc-secreta", { dateFrom: "a", dateTo: "b" })
+        .catch((e) => e);
+      expect(error).toBeInstanceOf(PluggyApiError);
+      expect(error).toMatchObject({
+        status: 429,
+        operation: "list transactions",
+      });
+      expect(String(error.message)).not.toMatch(/SEGREDO|acc-secreta/);
+    });
+  });
+
   it("SPEC-115: listBills chama /bills com accountId, page e pageSize e valida a fatura", async () => {
     const calls: FetchCall[] = [];
     const bill = {

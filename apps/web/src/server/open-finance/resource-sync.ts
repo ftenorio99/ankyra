@@ -1,5 +1,5 @@
 import type { Database } from "../../db/client";
-import type { PluggyResource, ResourcePage } from "./client";
+import type { PluggyResource, ResourcePage, TransactionPage } from "./client";
 import {
   recordResourceStatus,
   type ResourceSaveResult,
@@ -18,13 +18,15 @@ import {
  * depósito e `credit_cards` os cartões (SPEC-115): vêm da mesma chamada
  * `/accounts`, mas de produtos diferentes na Pluggy.
  */
-export type SyncedResource = "accounts" | "credit_cards" | "loans";
+export type SyncedResource =
+  "accounts" | "credit_cards" | "loans" | "transactions";
 
 /** Produto da Pluggy (`item.products`, Connect Token) de cada recurso. */
 export const RESOURCE_PRODUCT: Record<SyncedResource, string> = {
   accounts: "ACCOUNTS",
   credit_cards: "CREDIT_CARDS",
   loans: "LOANS",
+  transactions: "TRANSACTIONS",
 };
 
 /** Chave do recurso em `item.statusDetail`. */
@@ -32,6 +34,7 @@ export const RESOURCE_DETAIL_KEY: Record<SyncedResource, string> = {
   accounts: "accounts",
   credit_cards: "creditCards",
   loans: "loans",
+  transactions: "transactions",
 };
 
 /** Estado gravado em `<recurso>_status`. */
@@ -215,6 +218,41 @@ export async function fetchAllPages<R extends PluggyResource = PluggyResource>(
 
   if (results.length !== total) throw new IncompletePagesError();
   return results;
+}
+
+/** Teto de páginas de transações por conta (500 por página, SPEC-117). */
+export const MAX_TRANSACTION_PAGES_PER_ACCOUNT = 20;
+
+/**
+ * Todas as páginas de uma listagem por cursor (SPEC-117: `/v2/transactions`),
+ * seguindo `after` até vir `null`. Não há `total` a conferir: a completude é
+ * chegar ao fim sem erro. Cursor repetido, mais de `maxPages` páginas ou `id`
+ * duplicado lançam `IncompletePagesError`.
+ */
+export async function fetchAllCursorPages(
+  fetchPage: (after: string | null) => Promise<TransactionPage>,
+  options: { maxPages: number },
+): Promise<PluggyResource[]> {
+  const results: PluggyResource[] = [];
+  const seenIds = new Set<string>();
+  const seenCursors = new Set<string>();
+  let after: string | null = null;
+  for (let page = 1; ; page += 1) {
+    if (page > options.maxPages) throw new IncompletePagesError();
+    const next: TransactionPage = await fetchPage(after);
+    for (const resource of next.results) {
+      const id = resourceString(resource, "id");
+      if (id !== null) {
+        if (seenIds.has(id)) throw new IncompletePagesError();
+        seenIds.add(id);
+      }
+      results.push(resource);
+    }
+    if (next.after === null) return results;
+    if (seenCursors.has(next.after)) throw new IncompletePagesError();
+    seenCursors.add(next.after);
+    after = next.after;
+  }
 }
 
 // --- Coleta ------------------------------------------------------------------

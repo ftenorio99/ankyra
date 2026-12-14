@@ -738,4 +738,98 @@ describe("sync-job e webhook no banco (SPEC-85 CA3–CA6, CA14–CA16)", () => {
       .where(eq(connections.itemId, firstId));
     expect(first).toEqual({ accountsStatus: "ok", loansStatus: "failed" });
   });
+
+  it("SPEC-117 CA14: 429 em /v2/transactions interrompe o lote e conta a conexão pelos investimentos", async () => {
+    const t1 = new Date("2026-12-08T10:00:00Z");
+    for (const itemId of [ITEM_ID, ITEM_ID_2, ITEM_ID_3]) {
+      await syncConnection({
+        userId: USER,
+        itemId,
+        config: CONFIG,
+        db,
+        client: makeClient({ lastUpdatedAt: t1.toISOString() }),
+      });
+    }
+    const rows = await db
+      .select({ itemId: connections.itemId })
+      .from(connections)
+      .orderBy(connections.id);
+    const firstId = rows[0]!.itemId;
+
+    const t2 = new Date("2026-12-09T10:00:00Z");
+    const getItem = vi.fn(async (id: string) => ({
+      id,
+      clientUserId: USER,
+      status: "UPDATED",
+      executionStatus: "SUCCESS",
+      lastUpdatedAt: t2.toISOString(),
+      connector: { id: 601, name: "Itaú", isSandbox: true },
+    }));
+    const listTransactions = vi.fn(async () => {
+      throw new PluggyApiError("list transactions", 429);
+    });
+    const client = {
+      getItem,
+      listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listAccounts: async () => ({
+        results: [
+          {
+            id: "acc-1",
+            type: "BANK",
+            subtype: "CHECKING_ACCOUNT",
+            name: "Conta",
+            balance: 10,
+            currencyCode: "BRL",
+          },
+          {
+            id: "acc-2",
+            type: "BANK",
+            subtype: "SAVINGS_ACCOUNT",
+            name: "Poupança",
+            balance: 10,
+            currencyCode: "BRL",
+          },
+        ],
+        total: 2,
+        totalPages: 1,
+      }),
+      listLoans: async () => ({ results: [], total: 0, totalPages: 1 }),
+      listTransactions,
+    } as unknown as PluggyClient;
+
+    const summary = await runOpenFinanceSyncJob({
+      readConfig: () => CONFIG,
+      createClient: () => client,
+      db,
+      now: () => new Date("2026-12-09T15:00:00Z"),
+    });
+    expect(summary).toEqual({
+      processed: 1,
+      acquired: 1,
+      unchanged: 0,
+      pending: 0,
+      failed: 0,
+      skipped: 2,
+      rateLimited: true,
+    });
+    expect(getItem).toHaveBeenCalledTimes(1);
+    expect(getItem).toHaveBeenCalledWith(firstId);
+    // O `429` na primeira conta interrompe também a segunda.
+    expect(listTransactions).toHaveBeenCalledTimes(1);
+    const [first] = await db
+      .select({
+        accountsStatus: connections.accountsStatus,
+        transactionsStatus: connections.transactionsStatus,
+      })
+      .from(connections)
+      .where(eq(connections.itemId, firstId));
+    expect(first).toEqual({
+      accountsStatus: "ok",
+      transactionsStatus: "failed",
+    });
+    const freshness = await readFreshness(db);
+    expect(freshness.find((f) => f.source === "open_finance")?.error).toBe(
+      "rate-limited",
+    );
+  });
 });
