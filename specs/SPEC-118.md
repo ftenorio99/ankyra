@@ -288,7 +288,7 @@ Arquivos de captura: `screenshots/financas--{estado}--{celular,computador}.png` 
 - **Abertura no Incompleto:** os alertas da lista omitem "Liquidez não calculada", que repetiria a frase da abertura.
 - **Gênero das linhas de recurso:** "Contas/Transações não atualizadas", "ainda não sincronizadas"; "Cartões/Empréstimos não atualizados", "ainda não sincronizados".
 - **O mês:** a competência é um `h3` com o estilo de rótulo, para a estrutura de títulos.
-- **Cenário recursos-pendentes:** com a parcela vinda de empréstimos em falha, as obrigações ficam incompletas e o estado é Atenção ("Liquidez não calculada").
+- **Cenário recursos-pendentes:** com a parcela vinda de empréstimos em falha e dados de 1 dia, a parcela continua no total e o estado é Estável. Só depois de 7 dias sem atualizar ela sai do total e o estado vai a Atenção ("Liquidez não calculada"). Ajuste decidido pelo dono em 14/12/2026: antes, uma única falha já tirava a parcela do total.
 
 **ADR:** `docs/adr/0011-saude-financeira-pelo-open-finance.md` e `docs/adr/0008-apoio-a-decisao.md` (sem ADR nova).
 

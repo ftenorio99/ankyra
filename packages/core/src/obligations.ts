@@ -19,7 +19,7 @@ export type Obligation = {
   dueDate: CivilDate | null;
   /**
    * O recurso de origem está desatualizado (sincronizado há mais de 7 dias ou
-   * com a última coleta não autorizada ou com falha). Vencida ou próxima, fica
+   * com a última coleta não autorizada). Vencida ou próxima, fica
    * fora da soma e deixa as obrigações incompletas, como o caixa antigo de
    * RN-26 fica fora do aporte. Ausente = atualizado.
    */
