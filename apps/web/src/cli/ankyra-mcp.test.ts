@@ -240,6 +240,16 @@ describe("servidor MCP: erros da API (SPEC-96 CA8, CA9 e CA10)", () => {
     expect(result.text).toContain("Não repita a chamada");
   });
 
+  it("CA8: aceita código com sublinhado, como o nao_autenticado do proxy", async () => {
+    const { call } = await connect(async () =>
+      json(envelope("nao_autenticado"), 401),
+    );
+    const result = await call("get_today");
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("nao_autenticado");
+    expect(result.text).toContain("Não repita a chamada");
+  });
+
   it("CA8: no 429 manda não repetir e informa o Retry-After", async () => {
     const { call } = await connect(async () =>
       json(envelope("muitas-tentativas"), 429, { "Retry-After": "42" }),
@@ -316,6 +326,24 @@ describe("servidor MCP: erros da API (SPEC-96 CA8, CA9 e CA10)", () => {
     const next = await call("get_today");
     expect(next.isError).toBe(false);
     expect(JSON.parse(next.text)).toEqual({ ok: true });
+  });
+
+  it("CA9: corpo que para no meio devolve a frase de tempo esgotado", async () => {
+    const { call } = await connect(async (_url, init) => {
+      const stalled = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"parcial":'));
+          init.signal?.addEventListener("abort", () =>
+            controller.error(init.signal?.reason),
+          );
+        },
+      });
+      return new Response(stalled, { status: 200 });
+    }, 20);
+    const result = await call("get_today");
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain("não respondeu a tempo");
+    expect(result.text).not.toContain("parcial");
   });
 
   it("CA10: a chave não aparece em nenhum resultado, nem no stdout ou stderr", async () => {

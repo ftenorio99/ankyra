@@ -41,7 +41,6 @@ const MESSAGES = {
   notJson: "A API do Ankyra respondeu com um corpo que não é JSON.",
   unexpected: "A API do Ankyra respondeu com um erro inesperado.",
   internal: "Não foi possível concluir a chamada.",
-  invalidArguments: "Argumentos inválidos para esta ferramenta.",
 } as const;
 
 const SIMULATE_DESCRIPTION = [
@@ -63,7 +62,7 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const clean = (value: string) => value.replace(CONTROL, "");
 
 // Códigos e bloqueios da API são identificadores curtos; outra coisa não passa.
-const IDENTIFIER = /^[a-z][a-z0-9-]{0,63}$/;
+const IDENTIFIER = /^[a-z][a-z0-9_-]{0,63}$/;
 
 const errorEnvelope = z.object({
   erro: z.object({
@@ -126,7 +125,11 @@ async function callApi(
   try {
     text = await response.text();
     body = JSON.parse(text);
-  } catch {
+  } catch (error) {
+    // O prazo também vale para o corpo, que pode parar no meio.
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return failure(MESSAGES.timeout);
+    }
     return failure(response.ok ? MESSAGES.notJson : MESSAGES.unexpected);
   }
   if (response.ok) return { content: [{ type: "text", text }] };
