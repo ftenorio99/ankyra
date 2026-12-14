@@ -19,7 +19,8 @@
     "format": "prettier --write apps packages tests .github *.json *.mjs",
     "e2e": "node tests/e2e/run.mjs smoke critical responsive",
     "e2e:smoke": "node tests/e2e/run.mjs smoke",
-    "dados:semente": "npm run dados:semente -w @ankyra/web"
+    "dados:semente": "npm run dados:semente -w @ankyra/web",
+    "ankyra": "npm run --silent ankyra -w @ankyra/web --"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

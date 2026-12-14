@@ -20,8 +20,15 @@ const MESSAGES: Record<Exclude<Message, null>, string> = {
 };
 
 /** Tira o valor completo, que só a resposta da criação traz. */
-function withoutSecret({ key: _key, ...listed }: CreatedApiKeyDto): ApiKeyDto {
-  return listed;
+function withoutSecret(created: CreatedApiKeyDto): ApiKeyDto {
+  return {
+    id: created.id,
+    name: created.name,
+    prefix: created.prefix,
+    scope: created.scope,
+    createdAt: created.createdAt,
+    lastUsedAt: created.lastUsedAt,
+  };
 }
 
 /**
