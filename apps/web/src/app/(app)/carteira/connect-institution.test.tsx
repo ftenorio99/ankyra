@@ -8,6 +8,7 @@ import {
   accountsStatusLabel,
   creditCardsStatusLabel,
   isSyncStale,
+  loansStatusLabel,
 } from "./connect-institution";
 
 function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
@@ -25,6 +26,8 @@ function conn(overrides: Partial<ConnectionDto> = {}): ConnectionDto {
     accountsSyncedAt: null,
     creditCardsStatus: null,
     creditCardsSyncedAt: null,
+    loansStatus: null,
+    loansSyncedAt: null,
     ...overrides,
   };
 }
@@ -259,5 +262,108 @@ describe("estado dos cartões (SPEC-115 CA14)", () => {
     ).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Reautorizar" })).toBeNull();
     expect(screen.queryByText(/precisa autorizar cartões/)).toBeNull();
+  });
+});
+
+describe("estado dos empréstimos (SPEC-116 CA9)", () => {
+  it("rótulos de cada estado dos empréstimos", () => {
+    expect(loansStatusLabel("not_authorized")).toBe(
+      "precisa autorizar empréstimos",
+    );
+    expect(loansStatusLabel("failed")).toBe(
+      "empréstimos não atualizados na última tentativa",
+    );
+    expect(loansStatusLabel("ok")).toBeNull();
+    expect(loansStatusLabel(null)).toBeNull();
+  });
+
+  it("CA9: precisa autorizar empréstimos mostra Reautorizar e mantém Sincronizar novamente", async () => {
+    vi.stubEnv("NEXT_PUBLIC_FAKE_CONNECT", "1");
+    const calls: Array<{ url: string; body: unknown }> = [];
+    const connection = conn({
+      accountsStatus: "ok",
+      creditCardsStatus: "ok",
+      loansStatus: "not_authorized",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({
+          url,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        });
+        if (url === "/api/open-finance/token") {
+          return new Response(JSON.stringify({ connectToken: "tok" }), {
+            status: 200,
+          });
+        }
+        return new Response(JSON.stringify({ connections: [connection] }), {
+          status: 200,
+        });
+      }),
+    );
+    render(
+      <ConnectInstitution
+        initialConnections={[connection]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getByText(/precisa autorizar empréstimos/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Sincronizar novamente/ }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Reautorizar" })).toHaveLength(
+      1,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Reautorizar" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("fake-connect")).toBeInTheDocument(),
+    );
+    expect(calls).toContainEqual({
+      url: "/api/open-finance/token",
+      body: { itemId: connection.itemId },
+    });
+  });
+
+  it("CA9: contas e empréstimos sem autorização juntam os estados com um só Reautorizar", () => {
+    render(
+      <ConnectInstitution
+        initialConnections={[
+          conn({
+            accountsStatus: "not_authorized",
+            loansStatus: "not_authorized",
+          }),
+        ]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getByText(
+        /precisa autorizar contas · precisa autorizar empréstimos/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Reautorizar" })).toHaveLength(
+      1,
+    );
+  });
+
+  it("CA9: empréstimos em falha mostram o estado sem botão novo; ok não acrescenta nada", () => {
+    render(
+      <ConnectInstitution
+        initialConnections={[
+          conn({ id: "a", loansStatus: "failed" }),
+          conn({ id: "b", loansStatus: "ok", connectorName: "Nubank" }),
+        ]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.getAllByText(/empréstimos não atualizados na última tentativa/),
+    ).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Reautorizar" })).toBeNull();
+    expect(screen.queryByText(/precisa autorizar empréstimos/)).toBeNull();
   });
 });

@@ -55,7 +55,50 @@ export type CardsDto = {
   items: CardDto[];
 };
 
-/** Uma obrigação de RN-28 (fatura de cartão; parcela de empréstimo na SPEC-116). */
+/** Campo ausente de um empréstimo incompleto (RN-30). */
+export type LoanMissingFieldDto =
+  "outstanding_balance" | "installment" | "next_due_date";
+
+/** Um empréstimo (RF-72). Nunca o id da Pluggy nem o número do contrato. */
+export type LoanItemDto = {
+  /** `uuid` interno do empréstimo. */
+  id: string;
+  productName: string;
+  /** Saldo devedor; `null` = não informado. */
+  outstandingBalanceCents: number | null;
+  /** Parcela; `null` = não informada. */
+  installmentCents: number | null;
+  /** Próximo vencimento, `AAAA-MM-DD`; `null` = não informado. */
+  nextDueDate: string | null;
+  /** Vencimento final do contrato, `AAAA-MM-DD`. */
+  maturityDate: string | null;
+  /** Taxa anual em fração (`0.6` = 60% a.a.). */
+  interestRate: number | null;
+  /** Saldo devedor zero. */
+  settled: boolean;
+  /** Campos ausentes, na ordem fixa; vazio = completo. */
+  missing: LoanMissingFieldDto[];
+};
+
+/** Empréstimos das conexões do ambiente (SPEC-116). */
+export type LoansDto = {
+  state: "unavailable" | "none" | "complete" | "incomplete";
+  /** Texto fixo do estado; `null` quando completo. */
+  notice: string | null;
+  /** Alguma conexão precisa autorizar empréstimos. */
+  authorizationNeeded: boolean;
+  /** Data da origem do empréstimo mais antigo (ISO); `null` sem empréstimo. */
+  syncedAt: string | null;
+  /** Soma dos saldos devedores; `null` quando algum falta. */
+  totalOutstandingCents: number | null;
+  /** Soma das parcelas dos não quitados; `null` quando alguma falta. */
+  totalInstallmentCents: number | null;
+  incompleteCount: number;
+  /** Por próximo vencimento (nulos no fim) e nome do produto. */
+  items: LoanItemDto[];
+};
+
+/** Uma obrigação de RN-28 (fatura de cartão ou parcela de empréstimo). */
 export type ObligationItemDto = {
   source: ObligationSource;
   name: string;
@@ -80,6 +123,7 @@ export type ObligationsDto = {
 export type FinancesDto = {
   caixa: CashDto;
   cartoes: CardsDto;
+  emprestimos: LoansDto;
   obrigacoes: ObligationsDto;
 };
 

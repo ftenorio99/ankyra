@@ -400,6 +400,7 @@ describe("PlanSimulator: aporte sugerido pelo saldo (SPEC-114 CA12)", () => {
     reserveCents: 200_000,
     dueObligationsCents: 150_050,
     obligationsConsidered: true,
+    obligationsIncomplete: false,
     syncedAt: "2026-12-12T12:00:00.000Z",
   };
 

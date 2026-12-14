@@ -161,6 +161,7 @@ describe("Plano: aporte sugerido pelo saldo (SPEC-114)", () => {
         reserveCents: 200_000,
         dueObligationsCents: null,
         obligationsConsidered: false,
+        obligationsIncomplete: false,
         syncedAt: new Date().toISOString(),
       },
     });

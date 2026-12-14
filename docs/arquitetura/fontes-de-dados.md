@@ -79,6 +79,20 @@ Consulta em `docs.pluggy.ai/reference/bills-list` em 13/12/2026; comportamento r
 - **Valores:** em reais com casas decimais (há instituições com quatro casas), convertidos por `signedCentsFrom`/`centsFrom`. Moeda: `totalAmountCurrencyCode` ou a do cartão; só `BRL` converte, estrangeira válida deixa o valor nulo (não informado), inválida rejeita.
 - **Falhas:** só afetam os cartões. `403` dá `credit_cards_status = 'not_authorized'`; `429` dá `failed` com `rateLimited` (interrompe as buscas e o lote do job); outro erro, página incompleta ou fatura recusada dá `failed`. Em todos, o conjunto de cartões gravado não muda; contas de depósito e investimentos seguem normalmente.
 
+## Pluggy: empréstimos (SPEC-116)
+
+Consulta em `docs.pluggy.ai/docs/loans`, `v2.docs.pluggy.ai/en/docs/products/loans` e no tipo `Loan` do `pluggy-sdk` em 13/12/2026. A cobertura é só do conector de Open Finance.
+
+- **Endpoint:** `GET /loans?itemId=&page=&pageSize=500`, com a mesma paginação de `/investments` e `/accounts` (`{ results, total, totalPages }`, validada com Zod; `fetchAllPages`). A forma da listagem ainda não foi conferida no sandbox.
+- **Produto e data:** produto `LOANS`, chave `statusDetail.loans`. A coleta é a de `collectResource` (`resource-sync.ts`), depois das contas e na mesma sincronização: fora de `item.products` ou `403` dá `not_authorized`; `PARTIAL_SUCCESS` com `loans.isUpdated = false`, erro, página incompleta, empréstimo rejeitado ou falta de data dão `failed`; `429` dá `failed` com `rateLimited` e interrompe o lote do job. Com `429` em `/accounts`, `/loans` não é chamado naquela execução (`skipped`). Data: `statusDetail.loans.lastUpdatedAt ?? item.lastUpdatedAt`, nunca `now()`.
+- **Campos lidos:** `id`, `kind` (só para ignorar o cheque especial e escolher o rótulo), `productName`, `currencyCode`, `payments.contractOutstandingBalance` (saldo devedor), `payments.releases[]` (`paidDate`, `paidAmount`, `currencyCode`, `isOverParcelPayment`), `interestRates[]` (`taxPeriodicity`, `preFixedRate`), `firstInstallmentDueDate`, `installmentPeriodicity`, `installments.paidInstallments`, `installments.totalNumberOfInstallments`, `installments.typeNumberOfInstallments` e `dueDate` (vencimento final).
+- **Parcela (derivada):** a Pluggy não informa o valor da parcela. O app usa o `paidAmount` do pagamento **regular** mais recente (`isOverParcelPayment = false`, `paidDate` válido, em BRL ou sem moeda); empate no mesmo dia fica com o primeiro da lista. Pagamentos avulsos e `overParcel` não entram. Sem pagamento regular, ou com `paidAmount` zero no pagamento escolhido, a parcela fica nula.
+- **Próximo vencimento (derivado):** `nextInstallmentDueDate` (núcleo): `firstInstallmentDueDate + paidInstallments × período`, em meses de calendário (mensal, bimestral, trimestral, semestral, anual), com o dia limitado ao fim do mês. Nulo com periodicidade semanal, quinzenal, irregular ou ausente, com todas as parcelas pagas (o total só é comparado quando `typeNumberOfInstallments` é `MONTH`, ou ausente com periodicidade mensal; em outra unidade, só o `dueDate` limita), sem dado ou depois do `dueDate`.
+- **Taxa:** primeiro item anual (`YEARLY` ou `AA`) com `preFixedRate` numérico e não negativo; taxa só mensal ou só pós-fixada fica nula, sem conversão.
+- **Datas:** os 10 primeiros caracteres quando formam uma data civil válida, sem converter fuso (a meia-noite UTC voltaria um dia em São Paulo); malformada vira nula.
+- **Valores e rejeição:** reais com casas decimais, convertidos por `centsFrom`. Só `BRL` converte; moeda estrangeira válida fica com saldo e parcela nulos; moeda ausente ou inválida, `id` ausente, saldo ou parcela negativos, malformados ou com overflow rejeitam o empréstimo e impedem a troca do conjunto. Campo ausente não rejeita: deixa o empréstimo incompleto (RN-30).
+- **Não lidos:** `contractNumber`, `ipocCode`, `cnpjConsignee`, `warranties`, `contractedFees`, `contractedFinanceCharges`, `disbursementDates`, `settlementDate`, `balloonPayments`, `contractAmount`, e caminhos fora do contrato documentado (`installmentAmount`, `nextDueDate` no topo).
+
 ## Criticidade
 
 | Fonte | Se falhar |

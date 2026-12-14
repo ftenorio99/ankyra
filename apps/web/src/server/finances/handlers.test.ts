@@ -57,6 +57,11 @@ function client(
     total: 0,
     totalPages: 1,
   }),
+  listLoans: PluggyClient["listLoans"] = async () => ({
+    results: [],
+    total: 0,
+    totalPages: 1,
+  }),
 ): PluggyClient {
   return {
     getItem: async () => ({
@@ -70,6 +75,7 @@ function client(
     listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
     listAccounts,
     listBills,
+    listLoans,
   } as unknown as PluggyClient;
 }
 
@@ -149,6 +155,17 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
             observedAt: "2026-12-12T12:00:00.000Z",
           },
         ],
+      },
+      // SPEC-116: conexão com empréstimos coletados e nenhum empréstimo.
+      emprestimos: {
+        state: "none",
+        notice: "Nenhum empréstimo nas conexões",
+        authorizationNeeded: false,
+        syncedAt: null,
+        totalOutstandingCents: 0,
+        totalInstallmentCents: 0,
+        incompleteCount: 0,
+        items: [],
       },
       obrigacoes: {
         considered: true,
@@ -245,7 +262,12 @@ describe("sigilo (SPEC-113 CA16)", () => {
     expect(containsSecret(await failing.text())).toBe(false);
     // A resposta boa traz só o total, a data e a contagem, nunca as contas.
     const body = JSON.parse(okText) as { caixa: Record<string, unknown> };
-    expect(Object.keys(body)).toEqual(["caixa", "cartoes", "obrigacoes"]);
+    expect(Object.keys(body)).toEqual([
+      "caixa",
+      "cartoes",
+      "emprestimos",
+      "obrigacoes",
+    ]);
     expect(Object.keys(body.caixa).sort()).toEqual([
       "accounts",
       "stale",
@@ -465,5 +487,224 @@ describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
     expect(containsCardSecret(JSON.stringify(outcomes))).toBe(false);
     expect(containsCardSecret(await unauthorized.text())).toBe(false);
     expect(containsCardSecret(await failing.text())).toBe(false);
+  });
+});
+
+describe("empréstimos em GET /api/financas (SPEC-116 CA12/CA15)", () => {
+  // Valores marcados do empréstimo: nome, saldo, parcela, taxa e datas só
+  // podem aparecer na resposta boa; o número do contrato, em lugar nenhum.
+  const LOAN_NAME = "Crédito Marcado Especial";
+  const LOAN_BALANCE = 8642.97;
+  const LOAN_INSTALLMENT = 731.59;
+  const LOAN_RATE = 0.3917;
+  const LOAN_FIRST_DUE = "2026-03-27";
+  const LOAN_MATURITY = "2029-03-27";
+  const CONTRACT_NUMBER = "CTR-0099887766";
+  const IPOC = "IPOC-5544332211";
+
+  function markedLoan(overrides: Record<string, unknown> = {}): PluggyResource {
+    return {
+      id: "loan-pluggy-id",
+      productName: LOAN_NAME,
+      kind: "LOAN",
+      currencyCode: "BRL",
+      contractNumber: CONTRACT_NUMBER,
+      ipocCode: IPOC,
+      dueDate: `${LOAN_MATURITY}T00:00:00.000Z`,
+      firstInstallmentDueDate: LOAN_FIRST_DUE,
+      installmentPeriodicity: "MONTHLY",
+      interestRates: [{ taxPeriodicity: "AA", preFixedRate: LOAN_RATE }],
+      installments: { totalNumberOfInstallments: 36, paidInstallments: 9 },
+      payments: {
+        contractOutstandingBalance: LOAN_BALANCE,
+        releases: [
+          {
+            paidDate: "2026-11-27",
+            paidAmount: LOAN_INSTALLMENT,
+            isOverParcelPayment: false,
+          },
+        ],
+      },
+      ...overrides,
+    };
+  }
+
+  function containsLoanSecret(text: string): boolean {
+    return [
+      LOAN_NAME,
+      "8642",
+      "864297",
+      "731",
+      "73159",
+      "3917",
+      LOAN_FIRST_DUE,
+      LOAN_MATURITY,
+      "2026-12-27",
+      "loan-pluggy-id",
+      CONTRACT_NUMBER,
+      "0099887766",
+      IPOC,
+    ].some((secret) => text.includes(secret));
+  }
+
+  const noAccounts: PluggyClient["listAccounts"] = async () => ({
+    results: [],
+    total: 0,
+    totalPages: 1,
+  });
+
+  it("CA12: devolve o bloco emprestimos e a parcela nas obrigações, sem id da Pluggy nem contrato", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM,
+      config: CONFIG,
+      db,
+      client: client(noAccounts, undefined, async () => ({
+        results: [markedLoan()],
+        total: 1,
+        totalPages: 1,
+      })),
+    });
+    const response = await handleGetFinances(deps());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const text = await response.text();
+    const body = JSON.parse(text) as {
+      emprestimos: Record<string, unknown>;
+      obrigacoes: { items: unknown[] };
+    };
+    expect(body.emprestimos).toEqual({
+      state: "complete",
+      notice: null,
+      authorizationNeeded: false,
+      syncedAt: "2026-12-12T12:00:00.000Z",
+      totalOutstandingCents: 864_297,
+      totalInstallmentCents: 73_159,
+      incompleteCount: 0,
+      items: [
+        {
+          id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          productName: LOAN_NAME,
+          outstandingBalanceCents: 864_297,
+          installmentCents: 73_159,
+          nextDueDate: "2026-12-27",
+          maturityDate: LOAN_MATURITY,
+          interestRate: LOAN_RATE,
+          settled: false,
+          missing: [],
+        },
+      ],
+    });
+    expect(body.obrigacoes.items).toEqual([
+      {
+        source: "loan",
+        name: LOAN_NAME,
+        amountCents: 73_159,
+        dueDate: "2026-12-27",
+        state: "upcoming",
+      },
+    ]);
+    expect(text).not.toContain("loan-pluggy-id");
+    expect(text).not.toContain(CONTRACT_NUMBER);
+    expect(text).not.toContain(IPOC);
+  });
+
+  it("CA12: empréstimo incompleto traz missing e total devedor nulo", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM,
+      config: CONFIG,
+      db,
+      client: client(noAccounts, undefined, async () => ({
+        results: [markedLoan({ payments: {} })],
+        total: 1,
+        totalPages: 1,
+      })),
+    });
+    const body = (await (await handleGetFinances(deps())).json()) as {
+      emprestimos: { items: Array<Record<string, unknown>> } & Record<
+        string,
+        unknown
+      >;
+    };
+    expect(body.emprestimos).toMatchObject({
+      state: "incomplete",
+      totalOutstandingCents: null,
+      incompleteCount: 1,
+    });
+    expect(body.emprestimos.items[0]?.missing).toEqual([
+      "outstanding_balance",
+      "installment",
+    ]);
+  });
+
+  it("CA15: nenhum log, erro ou resposta de erro contém nome, saldo, parcela, taxa, data ou id de empréstimo", async () => {
+    const lines: string[] = [];
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(" "));
+      });
+    }
+    const outcomes: unknown[] = [];
+    const listers: PluggyClient["listLoans"][] = [
+      async () => ({ results: [markedLoan()], total: 1, totalPages: 1 }),
+      async () => {
+        throw new PluggyApiError("list loans", 500);
+      },
+      async () => {
+        throw new PluggyApiError("list loans", 403);
+      },
+      async () => ({ results: [markedLoan()], total: 2, totalPages: 1 }),
+      async () => ({
+        results: [markedLoan({ currencyCode: undefined })],
+        total: 1,
+        totalPages: 1,
+      }),
+      async () => ({
+        results: [markedLoan({ payments: { contractOutstandingBalance: -1 } })],
+        total: 1,
+        totalPages: 1,
+      }),
+    ];
+    for (const listLoans of listers) {
+      const result = await syncConnection({
+        userId: USER,
+        itemId: ITEM,
+        config: CONFIG,
+        db,
+        client: client(noAccounts, undefined, listLoans),
+      });
+      outcomes.push(result.loans);
+    }
+    const unauthorized = await handleGetFinances(
+      deps({ getUserId: async () => null }),
+    );
+    const failing = await handleGetFinances(
+      deps({
+        log: (line) => lines.push(line),
+        readEnvironment: () => {
+          throw new Error("ambiente");
+        },
+      }),
+    );
+    expect(containsLoanSecret(lines.join("\n"))).toBe(false);
+    expect(containsLoanSecret(JSON.stringify(outcomes))).toBe(false);
+    expect(containsLoanSecret(await unauthorized.text())).toBe(false);
+    expect(containsLoanSecret(await failing.text())).toBe(false);
+    expect(new PluggyApiError("list loans", 500).message).toBe(
+      "Pluggy request failed for list loans with status 500",
+    );
+    // O número do contrato nunca chega ao banco.
+    const columns = await db.execute(
+      sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'loans'`,
+    );
+    const names = (columns.rows as Array<{ column_name: string }>).map(
+      (row) => row.column_name,
+    );
+    expect(names).not.toContain("contract_number");
+    expect(names).not.toContain("raw_data");
+    const stored = await db.execute(sql`SELECT * FROM loans`);
+    expect(JSON.stringify(stored.rows)).not.toContain(CONTRACT_NUMBER);
+    expect(JSON.stringify(stored.rows)).not.toContain(IPOC);
   });
 });

@@ -5,13 +5,18 @@ import {
   creditCardObligation,
   dueObligationsIncomplete,
   dueObligationsTotal,
+  loanMissingFields,
+  loanObligation,
   summarizeCreditCard,
+  summarizeLoans,
 } from "@ankyra/core";
 import type { Database } from "../../db/client";
 import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import type {
   CardDto,
   FinancesDto,
+  LoanItemDto,
+  LoansDto,
   ObligationsDto,
 } from "../contracts/finances";
 import {
@@ -19,11 +24,16 @@ import {
   listCreditCards,
 } from "../open-finance/accounts-repository";
 import type { PluggyEnvironment } from "../open-finance/config";
+import {
+  type LoanConnectionState,
+  type LoanRow,
+  listLoansForUser,
+} from "../open-finance/loans-repository";
 
 /** Obrigação com o nome que a tela mostra. */
 export type NamedObligation = Obligation & { name: string };
 
-/** Uma fonte de obrigações (cartões; empréstimos na SPEC-116). */
+/** Uma fonte de obrigações (cartões ou empréstimos). */
 export type ObligationSourceInput = {
   /** A fonte já teve um conjunto válido, mesmo vazio. */
   known: boolean;
@@ -66,6 +76,70 @@ export function collectObligations(
   };
 }
 
+/** Textos fixos do bloco `emprestimos` (SPEC-116). */
+export const LOANS_NOTICE = {
+  unavailable: "Empréstimos ainda não sincronizados nas conexões.",
+  none: "Nenhum empréstimo nas conexões",
+  incomplete:
+    "Há empréstimo com dados incompletos: saldo devedor, parcela ou vencimento não informados pela instituição.",
+} as const;
+
+/**
+ * Bloco `emprestimos` (RF-72, RN-30): itens com os campos ausentes, totais só
+ * quando todos têm o campo e o estado com o texto fixo. `none` só quando alguma
+ * conexão coletou os empréstimos com sucesso; sem isso, `unavailable`.
+ */
+export function buildLoans(
+  rows: readonly LoanRow[],
+  connections: readonly LoanConnectionState[],
+): LoansDto {
+  const summary = summarizeLoans(rows);
+  const items: LoanItemDto[] = rows
+    .map((row) => ({
+      id: row.id,
+      productName: row.productName,
+      outstandingBalanceCents: row.outstandingBalanceCents,
+      installmentCents: row.installmentCents,
+      nextDueDate: row.nextDueDate,
+      maturityDate: row.maturityDate,
+      interestRate: row.interestRate,
+      settled: row.outstandingBalanceCents === 0,
+      missing: loanMissingFields(row),
+    }))
+    .sort((a, b) => {
+      if (a.nextDueDate !== b.nextDueDate) {
+        if (a.nextDueDate === null) return 1;
+        if (b.nextDueDate === null) return -1;
+        return a.nextDueDate < b.nextDueDate ? -1 : 1;
+      }
+      return a.productName.localeCompare(b.productName, "pt-BR");
+    });
+  let state: LoansDto["state"];
+  if (rows.length > 0) {
+    state = summary.incompleteCount > 0 ? "incomplete" : "complete";
+  } else {
+    state = connections.some((c) => c.loansStatus === "ok")
+      ? "none"
+      : "unavailable";
+  }
+  const oldest = rows.reduce<Date | null>(
+    (min, row) => (min === null || row.observedAt < min ? row.observedAt : min),
+    null,
+  );
+  return {
+    state,
+    notice: state === "complete" ? null : LOANS_NOTICE[state],
+    authorizationNeeded: connections.some(
+      (c) => c.loansStatus === "not_authorized",
+    ),
+    syncedAt: oldest?.toISOString() ?? null,
+    totalOutstandingCents: summary.totalOutstandingCents,
+    totalInstallmentCents: summary.totalInstallmentCents,
+    incompleteCount: summary.incompleteCount,
+    items,
+  };
+}
+
 /**
  * Serviço único das finanças do usuário (épico 9): alimenta `GET /api/financas`
  * e as telas no servidor. Só lê o banco, nunca a Pluggy. As contas lidas são só
@@ -85,6 +159,15 @@ export async function loadFinances(
     userId,
     options.environment,
   );
+
+  const loanData = await listLoansForUser(db, userId, options.environment);
+  const loanObligations: NamedObligation[] = [];
+  for (const row of loanData.loans) {
+    const obligation = loanObligation(row);
+    if (obligation) {
+      loanObligations.push({ ...obligation, name: row.productName });
+    }
+  }
 
   const cardItems: CardDto[] = [];
   const cardObligations: NamedObligation[] = [];
@@ -115,8 +198,17 @@ export async function loadFinances(
       accounts: cash.accounts,
     },
     cartoes: { items: cardItems },
+    emprestimos: buildLoans(loanData.loans, loanData.connections),
     obrigacoes: collectObligations(
-      [{ known: cardsKnown, obligations: cardObligations }],
+      [
+        { known: cardsKnown, obligations: cardObligations },
+        {
+          // Os empréstimos são uma fonte conhecida quando alguma conexão do
+          // ambiente já teve um conjunto válido, mesmo vazio.
+          known: loanData.connections.some((c) => c.loansSyncedAt !== null),
+          obligations: loanObligations,
+        },
+      ],
       today,
     ),
   };

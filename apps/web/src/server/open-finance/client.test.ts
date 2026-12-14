@@ -227,6 +227,81 @@ describe("PluggyClient", () => {
       PluggyResponseError,
     );
   });
+
+  it("SPEC-116 CA1: listLoans chama /loans com itemId, page e pageSize e a API key", async () => {
+    const calls: FetchCall[] = [];
+    const fetchImpl = vi.fn(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        calls.push({ url, init });
+        if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+        return jsonResponse({
+          page: 3,
+          results: [{ id: "loan-1" }],
+          total: 1,
+          totalPages: 1,
+        });
+      },
+    );
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const page = await client.listLoans("item-7", 3);
+    expect(page).toEqual({
+      results: [{ id: "loan-1" }],
+      total: 1,
+      totalPages: 1,
+    });
+    const call = calls.find((c) => c.url.includes("/loans"));
+    const url = new URL(call!.url);
+    expect(url.pathname).toBe("/loans");
+    expect(url.searchParams.get("itemId")).toBe("item-7");
+    expect(url.searchParams.get("page")).toBe("3");
+    expect(url.searchParams.get("pageSize")).toBe("500");
+    expect(call!.init?.method).toBe("GET");
+    expect((call!.init?.headers as Record<string, string>)["X-API-KEY"]).toBe(
+      "key",
+    );
+  });
+
+  it("SPEC-116 CA1: listLoans lança PluggyApiError com a operação e o status", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({ results: [] }, 500);
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listLoans("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyApiError);
+    expect(error).toMatchObject({ status: 500, operation: "list loans" });
+  });
+
+  it("SPEC-116 CA1: página de empréstimos malformada vira PluggyResponseError", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/auth")) return jsonResponse({ apiKey: "key" });
+      return jsonResponse({
+        results: [{ id: "x" }],
+        total: 1.5,
+        totalPages: 1,
+      });
+    });
+    const client = new PluggyClient(
+      config,
+      fetchImpl as unknown as typeof fetch,
+      () => 0,
+    );
+    const error = await client.listLoans("item", 1).catch((e) => e);
+    expect(error).toBeInstanceOf(PluggyResponseError);
+    expect(error).toMatchObject({ operation: "list loans" });
+  });
+
   it("SPEC-115: listBills chama /bills com accountId, page e pageSize e valida a fatura", async () => {
     const calls: FetchCall[] = [];
     const bill = {

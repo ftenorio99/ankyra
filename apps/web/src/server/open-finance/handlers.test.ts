@@ -293,6 +293,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "lastAcquired",
       "lastRejected",
       "lastSyncedAt",
+      "loansStatus",
+      "loansSyncedAt",
       "status",
     ]);
   });

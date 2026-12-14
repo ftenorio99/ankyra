@@ -37,6 +37,9 @@ export function ContributionSuggestion({
         </SecondaryButton>
       </p>
       <p className={styles.detail}>{lines.detail}</p>
+      {lines.notice !== null ? (
+        <p className={styles.detail}>{lines.notice}</p>
+      ) : null}
     </div>
   );
 }

@@ -84,13 +84,14 @@ export async function runOpenFinanceSyncJob(
       } else {
         failed += 1;
       }
-      // Um `429` nas contas (SPEC-113) ou nos cartões (SPEC-115) interrompe o
-      // lote como um `429` dos investimentos; a conexão atual já foi contada
-      // pelos investimentos.
+      // Um `429` nas contas (SPEC-113), nos cartões (SPEC-115) ou nos
+      // empréstimos (SPEC-116) interrompe o lote como um `429` dos
+      // investimentos; a conexão atual já foi contada pelos investimentos.
       if (
         (result.accounts.status === "failed" && result.accounts.rateLimited) ||
         (result.creditCards.status === "failed" &&
-          result.creditCards.rateLimited)
+          result.creditCards.rateLimited) ||
+        (result.loans.status === "failed" && result.loans.rateLimited)
       ) {
         rateLimited = true;
         skipped = rows.length - (index + 1);

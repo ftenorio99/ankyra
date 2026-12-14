@@ -399,6 +399,9 @@ export const connections = pgTable(
     creditCardsSyncedAt: timestamp("credit_cards_synced_at", {
       withTimezone: true,
     }),
+    /** Estado da coleta dos empréstimos (SPEC-116), como `accounts_status`. */
+    loansStatus: text("loans_status"),
+    loansSyncedAt: timestamp("loans_synced_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -416,6 +419,10 @@ export const connections = pgTable(
     check(
       "connections_credit_cards_status_values",
       sql`${table.creditCardsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_loans_status_values",
+      sql`${table.loansStatus} IN ('ok', 'not_authorized', 'failed')`,
     ),
   ],
 );
@@ -542,6 +549,49 @@ export const accounts = pgTable(
     check(
       "accounts_bill_needs_due_date",
       sql`${table.billDueDate} IS NOT NULL OR (${table.billTotalCents} IS NULL AND ${table.billPaidCents} IS NULL AND ${table.billClosingDate} IS NULL)`,
+    ),
+  ],
+);
+
+// Empréstimos do Open Finance (SPEC-116). Só os campos que as regras usam:
+// nome do produto (nunca número de contrato), saldo devedor, parcela, taxa anual
+// (fração), próximo vencimento, vencimento final e data observada. Dinheiro em
+// centavos (ADR 0007); moeda não-BRL fica com os valores nulos e `currency_code`
+// preenchido. `observed_at` é a data da origem, igual para o conjunto da conexão.
+export const loans = pgTable(
+  "loans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => connections.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    sourceLoanId: text("source_loan_id").notNull(),
+    productName: text("product_name").notNull(),
+    outstandingBalanceCents: bigint("outstanding_balance_cents", {
+      mode: "number",
+    }),
+    installmentCents: bigint("installment_cents", { mode: "number" }),
+    interestRate: numeric("interest_rate", { mode: "number" }),
+    nextDueDate: date("next_due_date", { mode: "string" }),
+    maturityDate: date("maturity_date", { mode: "string" }),
+    currencyCode: text("currency_code"),
+    observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("loans_source_idx").on(table.connectionId, table.sourceLoanId),
+    index("loans_user_id_idx").on(table.userId),
+    check(
+      "loans_non_negative_values",
+      sql`(${table.outstandingBalanceCents} IS NULL OR ${table.outstandingBalanceCents} >= 0) AND (${table.installmentCents} IS NULL OR ${table.installmentCents} >= 0) AND (${table.interestRate} IS NULL OR ${table.interestRate} >= 0)`,
     ),
   ],
 );

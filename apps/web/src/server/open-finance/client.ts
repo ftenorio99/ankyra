@@ -4,8 +4,8 @@ import type { PluggyConfig } from "./config";
 /**
  * Cliente HTTP da Pluggy, portado e adaptado do sistema anterior, com `fetch`
  * injetável para os testes. Só as operações necessárias: autenticar (API key),
- * criar Connect Token, ler um item e listar investimentos, contas e faturas de
- * cartão (paginados).
+ * criar Connect Token, ler um item e listar investimentos, contas, faturas de
+ * cartão e empréstimos (paginados).
  */
 
 /**
@@ -37,6 +37,7 @@ export type ResourcePage = {
 
 export type InvestmentPage = ResourcePage;
 export type AccountPage = ResourcePage;
+export type LoanPage = ResourcePage;
 
 /**
  * Uma fatura fechada de cartão (`GET /bills`, produto `CREDIT_CARDS`), validada
@@ -235,5 +236,24 @@ export class PluggyClient {
       { method: "GET" },
       billPageSchema,
     )) as BillPage;
+  }
+
+  /** Lista uma página de empréstimos de um item (SPEC-116). */
+  async listLoans(
+    itemId: string,
+    page: number,
+    pageSize = 500,
+  ): Promise<LoanPage> {
+    const query = new URLSearchParams({
+      itemId,
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    return (await this.request(
+      "list loans",
+      `/loans?${query.toString()}`,
+      { method: "GET" },
+      resourcePageSchema,
+    )) as LoanPage;
   }
 }

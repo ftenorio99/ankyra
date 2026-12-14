@@ -192,6 +192,30 @@ A SPEC-113 cria `accounts_status` e `accounts_synced_at`. Uma falha num recurso 
 
 A SPEC-115 (migração `0019`) cria `credit_cards_status` e `credit_cards_synced_at`, o estado dos cartões (produto `CREDIT_CARDS` da Pluggy). A troca do conjunto em `accounts` passa a ser **por `kind`**: as contas de depósito (`kind = 'deposit'`) seguem `accounts_status`/`accounts_synced_at`, e os cartões (`kind = 'credit_card'`), `credit_cards_status`/`credit_cards_synced_at`. Cada troca apaga e regrava só as linhas do seu `kind`, com monotonicidade pela coluna `*_synced_at` daquele `kind`, sob a mesma trava por `itemId`. O `observed_at` de cada linha é a data da origem do seu produto.
 
+### `loans` (SPEC-116)
+
+Empréstimos do Open Finance (produto `LOANS` da Pluggy). Só os campos que as regras usam (minimização, ADR 0011): nunca `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, tarifas, `kind`, `contractAmount` nem `raw_data`. O cheque especial (`UNARRANGED_ACCOUNT_OVERDRAFT`) não é gravado: já está no saldo negativo da conta (RN-26). Migração `0020`.
+
+| Coluna                      | Tipo          | Observação                                                                                     |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
+| `id`                        | uuid; PK      | `gen_random_uuid()`                                                                            |
+| `connection_id`             | uuid          | FK `connections.id`, `ON DELETE CASCADE`                                                       |
+| `user_id`                   | text          | FK `user.id`, `ON DELETE CASCADE`                                                              |
+| `source_loan_id`            | text          | `id` do empréstimo na Pluggy                                                                   |
+| `product_name`              | text          | `productName`; vazio ou com 4 ou mais dígitos vira "Empréstimo"/"Financiamento"                |
+| `outstanding_balance_cents` | bigint, nulo  | saldo devedor (`payments.contractOutstandingBalance`)                                          |
+| `installment_cents`         | bigint, nulo  | parcela: `paidAmount` do pagamento regular mais recente                                        |
+| `interest_rate`             | numeric, nulo | taxa anual pré-fixada em fração (`0.6` = 60% a.a.)                                             |
+| `next_due_date`             | date, nulo    | próximo vencimento, derivado por `nextInstallmentDueDate` na sincronização                     |
+| `maturity_date`             | date, nulo    | vencimento final do contrato (`dueDate`)                                                       |
+| `currency_code`             | text, nulo    | moeda não-BRL fica com saldo e parcela nulos                                                   |
+| `observed_at`               | timestamptz   | data da origem, igual para o conjunto da conexão                                               |
+| `created_at`, `updated_at`  | timestamptz   |                                                                                                |
+
+Índice único `loans_source_idx` em `(connection_id, source_loan_id)` e índice em `user_id`. `CHECK` `loans_non_negative_values`: saldo, parcela e taxa nunca negativos.
+
+`connections` ganha `loans_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `loans_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. A troca do conjunto é monotônica por `loans_synced_at`, sob a mesma trava por `itemId`; um conjunto válido vazio apaga os empréstimos da conexão.
+
 ## Regras de integridade
 
 - `posicoes.classe` só aceita classes da metodologia ativa.

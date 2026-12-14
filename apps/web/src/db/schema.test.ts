@@ -696,6 +696,163 @@ describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
   });
 });
 
+describe("empréstimos (SPEC-116 CA16)", () => {
+  const user = "schema-loans-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'emprestimos@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-loans', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  async function insertLoan(
+    connectionId: string,
+    values: {
+      source?: string;
+      balance?: number | null;
+      installment?: number | null;
+      rate?: number | null;
+    } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO loans (connection_id, user_id, source_loan_id, product_name, outstanding_balance_cents, installment_cents, interest_rate, observed_at) VALUES (${connectionId}, ${user}, ${values.source ?? "loan-1"}, 'Crédito pessoal', ${values.balance ?? null}, ${values.installment ?? null}, ${values.rate ?? null}, now())`,
+    );
+  }
+
+  it("CA16: colunas, tipos e nulidade do modelo de dados", async () => {
+    const rows = await columns("loans");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      id: ["uuid", "NO"],
+      connection_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      source_loan_id: ["text", "NO"],
+      product_name: ["text", "NO"],
+      outstanding_balance_cents: ["bigint", "YES"],
+      installment_cents: ["bigint", "YES"],
+      interest_rate: ["numeric", "YES"],
+      next_due_date: ["date", "YES"],
+      maturity_date: ["date", "YES"],
+      currency_code: ["text", "YES"],
+      observed_at: ["timestamp with time zone", "NO"],
+      created_at: ["timestamp with time zone", "NO"],
+      updated_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find((row) => row.column_name === "loans_status");
+    const syncedAt = connection.find(
+      (row) => row.column_name === "loans_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: índice único em (connection_id, source_loan_id) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'loans'`,
+    );
+    const byName = Object.fromEntries(
+      indexes.rows.map((row) => [row.indexname, row.indexdef]),
+    );
+    expect(byName.loans_source_idx).toContain("UNIQUE");
+    expect(byName.loans_source_idx).toContain(
+      "(connection_id, source_loan_id)",
+    );
+    expect(byName.loans_user_id_idx).toContain("(user_id)");
+
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await expect(insertLoan(connectionId)).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de valores não negativos", async () => {
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId, {
+      source: "ok",
+      balance: 0,
+      installment: 0,
+      rate: 0,
+    });
+    await expect(
+      insertLoan(connectionId, { source: "b", balance: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "i", installment: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "r", rate: -0.1 }),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de loans_status em connections", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET loans_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET loans_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: apagar a conexão apaga os empréstimos (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'loans' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${connectionId}`,
+    );
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM loans`,
+    );
+    expect(left.rows[0]?.total).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA16: a migração 0020 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0020_loans.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "loans"/);
+    expect(migration).toMatch(/ADD COLUMN "loans_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "loans_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_loans_status_values/);
+  });
+});
+
 // O pool é fechado só no fim do arquivo: os blocos abaixo também usam o banco.
 afterAll(async () => {
   await getPool().end();

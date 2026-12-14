@@ -5,6 +5,7 @@ import {
   classifyObligation,
   dueObligationsIncomplete,
   dueObligationsTotal,
+  loanObligation,
 } from "../src";
 
 const TODAY = "2026-12-13";
@@ -160,4 +161,66 @@ describe("dueObligationsTotal (CA3)", () => {
       ).toThrow(RangeError);
     },
   );
+});
+
+describe("parcelas de empréstimo (SPEC-116, CA6)", () => {
+  const loan = (
+    nextDueDate: string | null,
+    installmentCents: number | null = 80_000,
+    outstandingBalanceCents: number | null = 1_000_000,
+  ) => ({ outstandingBalanceCents, installmentCents, nextDueDate });
+
+  it("RN-28: a próxima parcela vira obrigação de origem loan", () => {
+    expect(loanObligation(loan("2027-01-05"))).toEqual({
+      source: "loan",
+      amountCents: 80_000,
+      dueDate: "2027-01-05",
+    });
+  });
+
+  it("RN-28: empréstimo quitado não é obrigação", () => {
+    expect(loanObligation(loan("2027-01-05", 80_000, 0))).toBeNull();
+  });
+
+  it("RN-28: parcela vencida, próxima, futura e sem data pelo vencimento", () => {
+    const at = (date: string | null) =>
+      classifyObligation(loanObligation(loan(date))!, TODAY);
+    expect(at("2026-12-10")).toBe("overdue");
+    expect(at("2027-01-05")).toBe("upcoming");
+    expect(at("2027-02-20")).toBe("future");
+    expect(at(null)).toBe("no_date");
+  });
+
+  it("RN-28: o total soma a fatura e as parcelas vencidas e próximas com valor", () => {
+    const obligations = [
+      obligation("2026-12-20", 100_000),
+      loanObligation(loan("2026-12-10", 80_000))!,
+      loanObligation(loan("2027-01-05", 30_000))!,
+      loanObligation(loan("2027-02-20", 50_000))!,
+      loanObligation(loan(null, 70_000))!,
+    ];
+    expect(dueObligationsTotal(obligations, TODAY)).toBe(210_000);
+    expect(dueObligationsIncomplete(obligations, TODAY)).toBe(false);
+  });
+
+  it("RN-28: parcela próxima sem valor torna as obrigações incompletas", () => {
+    const obligations = [
+      obligation("2026-12-20", 100_000),
+      loanObligation(loan("2027-01-05", null))!,
+    ];
+    expect(dueObligationsTotal(obligations, TODAY)).toBe(100_000);
+    expect(dueObligationsIncomplete(obligations, TODAY)).toBe(true);
+  });
+
+  it("RN-28: parcela futura ou sem data sem valor não torna incompleto", () => {
+    expect(
+      dueObligationsIncomplete(
+        [
+          loanObligation(loan("2027-02-20", null))!,
+          loanObligation(loan(null, null))!,
+        ],
+        TODAY,
+      ),
+    ).toBe(false);
+  });
 });

@@ -87,6 +87,11 @@ export type ContributionSuggestionDto =
       reserveCents: number;
       dueObligationsCents: number | null;
       obligationsConsidered: boolean;
+      /**
+       * Alguma obrigação vencida ou próxima não tem valor (RN-30): o desconto
+       * usa só o total conhecido e pode ser maior.
+       */
+      obligationsIncomplete: boolean;
       /** ISO, a data mais antiga das contas que entraram no caixa (RN-26). */
       syncedAt: string;
     }

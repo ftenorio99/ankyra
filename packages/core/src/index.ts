@@ -148,6 +148,7 @@ export {
   classifyObligation,
   dueObligationsIncomplete,
   dueObligationsTotal,
+  loanObligation,
 } from "./obligations";
 export {
   type CreditCard,
@@ -159,3 +160,15 @@ export {
   selectCreditCardBill,
   summarizeCreditCard,
 } from "./credit-cards";
+export {
+  type LoanInput,
+  type LoanMissingField,
+  type LoanPeriodicity,
+  type LoansSummary,
+  type NextInstallmentInput,
+  isLoanIncomplete,
+  isLoanSettled,
+  loanMissingFields,
+  nextInstallmentDueDate,
+  summarizeLoans,
+} from "./loans";

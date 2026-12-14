@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { groupByClass, type Position } from "@ankyra/core";
 import { getDb } from "../../db/client";
-import { accounts, connections, investments, positions } from "../../db/schema";
+import {
+  accounts,
+  connections,
+  investments,
+  loans,
+  positions,
+} from "../../db/schema";
 import {
   AcquisitionFailedError,
   EnvironmentIncompatibleError,
@@ -2100,5 +2106,311 @@ describe("syncConnection: contas (SPEC-113)", () => {
     expect(listAccounts).not.toHaveBeenCalled();
     expect(result.creditCards).toEqual({ status: "skipped" });
     expect(await cardState()).toEqual({ status: null, syncedAt: null });
+  });
+});
+
+describe("syncConnection: empréstimos (SPEC-116)", () => {
+  const T1 = "2026-12-10T10:00:00.000Z";
+  const T2 = "2026-12-11T10:00:00.000Z";
+
+  function loan(overrides: Record<string, unknown> = {}): PluggyResource {
+    return {
+      id: "loan-1",
+      productName: "Crédito pessoal",
+      kind: "LOAN",
+      currencyCode: "BRL",
+      contractNumber: "CTR-123456789",
+      dueDate: "2028-01-15T00:00:00.000Z",
+      firstInstallmentDueDate: "2026-02-15",
+      installmentPeriodicity: "MONTHLY",
+      installments: { totalNumberOfInstallments: 24, paidInstallments: 10 },
+      interestRates: [{ taxPeriodicity: "YEARLY", preFixedRate: 0.25 }],
+      payments: {
+        contractOutstandingBalance: 12000,
+        releases: [
+          {
+            paidDate: "2026-11-15",
+            paidAmount: 650.4,
+            isOverParcelPayment: false,
+          },
+        ],
+      },
+      ...overrides,
+    };
+  }
+
+  function checking(): PluggyResource {
+    return {
+      id: "acc-checking",
+      type: "BANK",
+      subtype: "CHECKING_ACCOUNT",
+      name: "Conta Corrente",
+      balance: 1500,
+      currencyCode: "BRL",
+    };
+  }
+
+  function page(results: PluggyResource[], total = results.length) {
+    return vi.fn(async () => ({ results, total, totalPages: 1 }));
+  }
+
+  function loansClient(
+    item: Record<string, unknown>,
+    listLoans: PluggyClient["listLoans"],
+    listAccounts: PluggyClient["listAccounts"] = page([checking()]),
+  ): PluggyClient {
+    return makeClient({
+      getItem: async () => itemResource({ lastUpdatedAt: T1, ...item }),
+      listInvestments: async () => ({
+        results: [investmentResource()],
+        total: 1,
+        totalPages: 1,
+      }),
+      listAccounts,
+      listLoans,
+    });
+  }
+
+  async function loansState() {
+    const [row] = await db
+      .select({
+        status: connections.loansStatus,
+        syncedAt: connections.loansSyncedAt,
+      })
+      .from(connections);
+    return row;
+  }
+
+  async function storedLoans() {
+    return db.select().from(loans).orderBy(loans.sourceLoanId);
+  }
+
+  async function seedValidSet() {
+    const result = await syncConnection(
+      input(loansClient({}, page([loan(), loan({ id: "loan-2" })]))),
+    );
+    expect(result.loans).toEqual({ status: "ok", count: 2 });
+    expect(await storedLoans()).toHaveLength(2);
+  }
+
+  async function expectPreserved() {
+    expect((await storedLoans()).map((row) => row.sourceLoanId)).toEqual([
+      "loan-1",
+      "loan-2",
+    ]);
+    expect((await loansState())?.syncedAt?.toISOString()).toBe(T1);
+  }
+
+  it("CA7: grava os empréstimos com a data da origem, nunca now()", async () => {
+    const detailDate = "2026-12-10T08:00:00.000Z";
+    const result = await syncConnection({
+      ...input(
+        loansClient(
+          {
+            products: ["INVESTMENTS", "ACCOUNTS", "LOANS"],
+            statusDetail: { loans: { lastUpdatedAt: detailDate } },
+          },
+          page(
+            [
+              loan(),
+              loan({ id: "overdraft", kind: "UNARRANGED_ACCOUNT_OVERDRAFT" }),
+            ],
+            2,
+          ),
+        ),
+      ),
+      now: () => new Date("2030-01-01T00:00:00Z"),
+    });
+    expect(result.loans).toEqual({ status: "ok", count: 1 });
+    expect(result.investments).toBe(1);
+    expect(result.accounts).toEqual({ status: "ok", count: 1 });
+    expect(result.connection.loansStatus).toBe("ok");
+    expect(result.connection.loansSyncedAt?.toISOString()).toBe(detailDate);
+    const state = await loansState();
+    expect(state).toEqual({ status: "ok", syncedAt: new Date(detailDate) });
+    const [row] = await storedLoans();
+    expect(row).toMatchObject({
+      sourceLoanId: "loan-1",
+      productName: "Crédito pessoal",
+      outstandingBalanceCents: 1_200_000,
+      installmentCents: 65_040,
+      interestRate: 0.25,
+      nextDueDate: "2026-12-15",
+      maturityDate: "2028-01-15",
+      currencyCode: "BRL",
+      userId: USER,
+    });
+    expect(row?.observedAt.toISOString()).toBe(detailDate);
+    expect(JSON.stringify(await storedLoans())).not.toContain("CTR-123456789");
+  });
+
+  it("CA7: sem statusDetail.loans usa item.lastUpdatedAt; conjunto vazio apaga os anteriores", async () => {
+    await seedValidSet();
+    expect((await loansState())?.syncedAt?.toISOString()).toBe(T1);
+    const result = await syncConnection(
+      input(loansClient({ lastUpdatedAt: T2 }, page([]))),
+    );
+    expect(result.loans).toEqual({ status: "ok", count: 0 });
+    expect(await storedLoans()).toEqual([]);
+    expect(await loansState()).toEqual({
+      status: "ok",
+      syncedAt: new Date(T2),
+    });
+  });
+
+  it("CA7: empréstimo que sumiu na origem é apagado", async () => {
+    await seedValidSet();
+    await syncConnection(
+      input(loansClient({ lastUpdatedAt: T2 }, page([loan({ id: "loan-2" })]))),
+    );
+    expect((await storedLoans()).map((row) => row.sourceLoanId)).toEqual([
+      "loan-2",
+    ]);
+  });
+
+  it.each([
+    [
+      "500",
+      async () => {
+        throw new PluggyApiError("list loans", 500);
+      },
+    ],
+    [
+      "página incompleta",
+      async () => ({ results: [loan()], total: 2, totalPages: 1 }),
+    ],
+    [
+      "empréstimo rejeitado",
+      async () => ({
+        results: [loan(), loan({ id: "loan-x", currencyCode: undefined })],
+        total: 2,
+        totalPages: 1,
+      }),
+    ],
+  ] as const)(
+    "CA8: %s em /loans dá failed e preserva o conjunto, sem afetar investimentos e contas",
+    async (_label, listLoans) => {
+      await seedValidSet();
+      const result = await syncConnection(
+        input(loansClient({ lastUpdatedAt: T2 }, listLoans)),
+      );
+      expect(result.loans).toEqual({ status: "failed" });
+      expect(result.investments).toBe(1);
+      expect(result.accounts).toEqual({ status: "ok", count: 1 });
+      expect((await loansState())?.status).toBe("failed");
+      await expectPreserved();
+    },
+  );
+
+  it("CA8: PARTIAL_SUCCESS com loans.isUpdated = false dá failed sem chamar /loans", async () => {
+    await seedValidSet();
+    const listLoans = page([loan()]);
+    const result = await syncConnection(
+      input(
+        loansClient(
+          {
+            lastUpdatedAt: T2,
+            executionStatus: "PARTIAL_SUCCESS",
+            statusDetail: {
+              investments: { isUpdated: true },
+              accounts: { isUpdated: true },
+              loans: { isUpdated: false },
+            },
+          },
+          listLoans,
+        ),
+      ),
+    );
+    expect(result.loans).toEqual({ status: "failed" });
+    expect(result.accounts).toEqual({ status: "ok", count: 1 });
+    expect(listLoans).not.toHaveBeenCalled();
+    await expectPreserved();
+  });
+
+  it("CA8: com /accounts falhando, os empréstimos são coletados", async () => {
+    const result = await syncConnection(
+      input(
+        loansClient({}, page([loan()]), async () => {
+          throw new PluggyApiError("list accounts", 500);
+        }),
+      ),
+    );
+    expect(result.accounts).toEqual({ status: "failed" });
+    expect(result.loans).toEqual({ status: "ok", count: 1 });
+    expect(await storedLoans()).toHaveLength(1);
+  });
+
+  it("CA9: item.products sem LOANS dá not_authorized sem chamar /loans", async () => {
+    const listLoans = page([loan()]);
+    const result = await syncConnection(
+      input(loansClient({ products: ["INVESTMENTS", "ACCOUNTS"] }, listLoans)),
+    );
+    expect(result.loans).toEqual({ status: "not_authorized" });
+    expect(listLoans).not.toHaveBeenCalled();
+    expect(result.investments).toBe(1);
+    expect(result.accounts).toEqual({ status: "ok", count: 1 });
+    expect(result.connection.loansStatus).toBe("not_authorized");
+  });
+
+  it("CA9: 403 em /loans dá not_authorized e preserva o conjunto", async () => {
+    await seedValidSet();
+    const result = await syncConnection(
+      input(
+        loansClient({ lastUpdatedAt: T2 }, async () => {
+          throw new PluggyApiError("list loans", 403);
+        }),
+      ),
+    );
+    expect(result.loans).toEqual({ status: "not_authorized" });
+    expect((await loansState())?.status).toBe("not_authorized");
+    await expectPreserved();
+  });
+
+  it("CA11: item pendente não chama /loans nem muda loans_status", async () => {
+    await seedValidSet();
+    const listLoans = page([]);
+    const result = await syncConnection(
+      input(loansClient({ status: "UPDATING", lastUpdatedAt: T2 }, listLoans)),
+    );
+    expect(result.loans).toEqual({ status: "skipped" });
+    expect(listLoans).not.toHaveBeenCalled();
+    expect((await loansState())?.status).toBe("ok");
+    await expectPreserved();
+  });
+
+  it("CA11: item em erro não chama /loans", async () => {
+    const listLoans = page([]);
+    const result = await syncConnection(
+      input(loansClient({ status: "LOGIN_ERROR" }, listLoans)),
+    );
+    expect(result.loans).toEqual({ status: "skipped" });
+    expect(listLoans).not.toHaveBeenCalled();
+    expect((await loansState())?.status).toBeNull();
+  });
+
+  it("CA11: 429 em /loans marca rateLimited", async () => {
+    const result = await syncConnection(
+      input(
+        loansClient({}, async () => {
+          throw new PluggyApiError("list loans", 429);
+        }),
+      ),
+    );
+    expect(result.loans).toEqual({ status: "failed", rateLimited: true });
+  });
+
+  it("CA11: 429 em /accounts deixa os empréstimos skipped sem chamar /loans", async () => {
+    const listLoans = page([loan()]);
+    const result = await syncConnection(
+      input(
+        loansClient({}, listLoans, async () => {
+          throw new PluggyApiError("list accounts", 429);
+        }),
+      ),
+    );
+    expect(result.accounts).toEqual({ status: "failed", rateLimited: true });
+    expect(result.loans).toEqual({ status: "skipped" });
+    expect(listLoans).not.toHaveBeenCalled();
+    expect((await loansState())?.status).toBeNull();
   });
 });

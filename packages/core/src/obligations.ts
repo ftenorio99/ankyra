@@ -1,14 +1,15 @@
 import { type CivilDate, addDays, isCivilDate } from "./competence";
+import { type LoanInput, isLoanSettled } from "./loans";
 import { type Cents, assertCents, sumCents } from "./money";
 
 /**
- * Obrigações próximas (RN-28): faturas de cartão (SPEC-115) e, depois,
- * parcelas de empréstimo (SPEC-116). Tudo é comparação de datas civis
+ * Obrigações próximas (RN-28): faturas de cartão (SPEC-115) e parcelas de
+ * empréstimo (SPEC-116). Tudo é comparação de datas civis
  * `AAAA-MM-DD` em America/Sao_Paulo, recebidas por parâmetro: nunca `Date`.
  */
 
-/** Origem da obrigação. A SPEC-116 acrescenta `"loan"`. */
-export type ObligationSource = "credit_card";
+/** Origem da obrigação: fatura de cartão ou parcela de empréstimo. */
+export type ObligationSource = "credit_card" | "loan";
 
 export type Obligation = {
   source: ObligationSource;
@@ -90,4 +91,18 @@ export function dueObligationsIncomplete(
       isDue(classifyObligation(obligation, today)) &&
       obligation.amountCents === null,
   );
+}
+
+/**
+ * RN-28: a próxima parcela do empréstimo como obrigação. Empréstimo quitado não
+ * é obrigação (`null`). Parcela sem vencimento fica "sem data" e parcela sem
+ * valor entra com `amountCents: null` (sinalizada por `dueObligationsIncomplete`).
+ */
+export function loanObligation(loan: LoanInput): Obligation | null {
+  if (isLoanSettled(loan)) return null;
+  return {
+    source: "loan",
+    amountCents: loan.installmentCents,
+    dueDate: loan.nextDueDate,
+  };
 }

@@ -4,7 +4,11 @@ import { getDb } from "../../db/client";
 import { connections } from "../../db/schema";
 import type { AccountValues } from "../open-finance/accounts";
 import { replaceAccounts } from "../open-finance/accounts-repository";
-import { loadFinances } from "./service";
+import type { LoanValues } from "../open-finance/loans";
+import { replaceLoans } from "../open-finance/loans-repository";
+import { recordResourceStatus } from "../open-finance/resource-repository";
+import { loadContributionSuggestion } from "../plan/contribution-suggestion";
+import { LOANS_NOTICE, loadFinances } from "./service";
 
 const db = getDb();
 const USER = "finances-service-user";
@@ -185,6 +189,16 @@ describe("loadFinances (SPEC-113)", () => {
     ).toEqual({
       caixa: { totalCents: 0, syncedAt: null, stale: false, accounts: 0 },
       cartoes: { items: [] },
+      emprestimos: {
+        state: "unavailable",
+        notice: LOANS_NOTICE.unavailable,
+        authorizationNeeded: false,
+        syncedAt: null,
+        totalOutstandingCents: 0,
+        totalInstallmentCents: 0,
+        incompleteCount: 0,
+        items: [],
+      },
       obrigacoes: NO_OBLIGATIONS,
     });
   });
@@ -401,5 +415,291 @@ describe("cartões e obrigações em loadFinances (SPEC-115)", () => {
     expect(finances.cartoes.items[0]?.state).toBe("upcoming");
     expect(finances.obrigacoes.items[0]?.state).toBe("upcoming");
     expect(finances.obrigacoes.dueTotalCents).toBe(10_000);
+  });
+});
+
+function loanValue(
+  id: string,
+  productName: string,
+  overrides: Partial<LoanValues> = {},
+): LoanValues {
+  return {
+    sourceLoanId: id,
+    productName,
+    outstandingBalanceCents: 1_000_000,
+    installmentCents: 50_000,
+    interestRate: 0.25,
+    nextDueDate: "2027-01-05",
+    maturityDate: "2028-01-15",
+    currencyCode: "BRL",
+    observedAt: new Date(NOW.getTime() - DAY),
+    ...overrides,
+  };
+}
+
+/** Conexão do ambiente com o conjunto de empréstimos gravado (`ok`). */
+async function seedLoans(
+  itemId: string,
+  environment: string,
+  values: LoanValues[],
+  observedAt = new Date(NOW.getTime() - DAY),
+) {
+  const [row] = await db
+    .insert(connections)
+    .values({ userId: USER, itemId, environment, status: "UPDATED" })
+    .returning({ id: connections.id });
+  await replaceLoans(db, {
+    userId: USER,
+    itemId,
+    connectionId: row!.id,
+    observedAt,
+    loans: values,
+  });
+  return row!.id;
+}
+
+describe("empréstimos em loadFinances (SPEC-116)", () => {
+  const at = new Date(NOW.getTime() - DAY);
+
+  it("CA12: empréstimos completos com totais, ordem por vencimento e sem ids da Pluggy", async () => {
+    await seedLoans("item-1", "sandbox", [
+      loanValue("pluggy-loan-b", "Financiamento", {
+        nextDueDate: "2027-02-20",
+        outstandingBalanceCents: 3_000_000,
+        installmentCents: 120_000,
+      }),
+      loanValue("pluggy-loan-a", "Crédito pessoal"),
+      loanValue("pluggy-loan-c", "Consignado", {
+        outstandingBalanceCents: 0,
+        installmentCents: null,
+        nextDueDate: null,
+      }),
+    ]);
+    const { emprestimos } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(emprestimos).toEqual({
+      state: "complete",
+      notice: null,
+      authorizationNeeded: false,
+      syncedAt: at.toISOString(),
+      totalOutstandingCents: 4_000_000,
+      totalInstallmentCents: 170_000,
+      incompleteCount: 0,
+      items: [
+        {
+          id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          productName: "Crédito pessoal",
+          outstandingBalanceCents: 1_000_000,
+          installmentCents: 50_000,
+          nextDueDate: "2027-01-05",
+          maturityDate: "2028-01-15",
+          interestRate: 0.25,
+          settled: false,
+          missing: [],
+        },
+        expect.objectContaining({
+          productName: "Financiamento",
+          nextDueDate: "2027-02-20",
+        }),
+        expect.objectContaining({
+          productName: "Consignado",
+          settled: true,
+          missing: [],
+        }),
+      ],
+    });
+    expect(JSON.stringify(emprestimos)).not.toContain("pluggy-loan");
+  });
+
+  it("CA12: sem empréstimos e com uma conexão ok, o estado é none", async () => {
+    await seedLoans("item-1", "sandbox", []);
+    const { emprestimos } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(emprestimos).toMatchObject({
+      state: "none",
+      notice: "Nenhum empréstimo nas conexões",
+      totalOutstandingCents: 0,
+      items: [],
+    });
+  });
+
+  it("CA12: sem conexão coletada, o estado é unavailable; sem autorização, avisa", async () => {
+    const [row] = await db
+      .insert(connections)
+      .values({
+        userId: USER,
+        itemId: "item-1",
+        environment: "sandbox",
+        status: "UPDATED",
+      })
+      .returning({ id: connections.id });
+    await recordResourceStatus(db, {
+      itemId: "item-1",
+      connectionId: row!.id,
+      resource: "loans",
+      status: "not_authorized",
+      observedAt: null,
+    });
+    const { emprestimos } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(emprestimos).toMatchObject({
+      state: "unavailable",
+      notice: "Empréstimos ainda não sincronizados nas conexões.",
+      authorizationNeeded: true,
+    });
+  });
+
+  it("CA12: RN-30 empréstimo incompleto deixa o total devedor nulo e lista os campos ausentes", async () => {
+    await seedLoans("item-1", "sandbox", [
+      loanValue("a", "Crédito pessoal"),
+      loanValue("b", "Sem saldo", {
+        outstandingBalanceCents: null,
+        nextDueDate: null,
+      }),
+    ]);
+    const { emprestimos } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(emprestimos).toMatchObject({
+      state: "incomplete",
+      notice: LOANS_NOTICE.incomplete,
+      totalOutstandingCents: null,
+      totalInstallmentCents: 100_000,
+      incompleteCount: 1,
+    });
+    expect(emprestimos.items.at(-1)).toMatchObject({
+      productName: "Sem saldo",
+      missing: ["outstanding_balance", "next_due_date"],
+    });
+  });
+
+  it("CA13: RN-28 parcela vencida entra nas obrigações e no aporte sugerido", async () => {
+    await seed("item-1", "sandbox", at, [
+      deposit("a", 500_000, at),
+      card("c1", "Cartão", 100_000, "2026-12-20", at),
+    ]);
+    await seedLoans("item-2", "sandbox", [
+      loanValue("l1", "Crédito pessoal", {
+        installmentCents: 80_000,
+        nextDueDate: "2026-12-10",
+      }),
+      loanValue("l2", "Financiamento futuro", {
+        installmentCents: 70_000,
+        nextDueDate: "2027-02-20",
+      }),
+      loanValue("l3", "Sem data", {
+        installmentCents: 60_000,
+        nextDueDate: null,
+      }),
+    ]);
+    const finances = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(finances.obrigacoes.dueTotalCents).toBe(180_000);
+    expect(finances.obrigacoes.incomplete).toBe(false);
+    expect(finances.obrigacoes.items).toEqual([
+      {
+        source: "loan",
+        name: "Crédito pessoal",
+        amountCents: 80_000,
+        dueDate: "2026-12-10",
+        state: "overdue",
+      },
+      {
+        source: "credit_card",
+        name: "Cartão",
+        amountCents: 100_000,
+        dueDate: "2026-12-20",
+        state: "upcoming",
+      },
+      {
+        source: "loan",
+        name: "Financiamento futuro",
+        amountCents: 70_000,
+        dueDate: "2027-02-20",
+        state: "future",
+      },
+      {
+        source: "loan",
+        name: "Sem data",
+        amountCents: 60_000,
+        dueDate: null,
+        state: "no_date",
+      },
+    ]);
+    const suggestion = await loadContributionSuggestion(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(suggestion).toMatchObject({
+      status: "available",
+      availableCashCents: 500_000,
+      reserveCents: 0,
+      dueObligationsCents: 180_000,
+      suggestedCents: 320_000,
+      obligationsConsidered: true,
+      obligationsIncomplete: false,
+    });
+  });
+
+  it("RN-30: parcela próxima sem valor torna as obrigações incompletas e o aporte desconta só o total conhecido", async () => {
+    // Caixa R$ 5.000, fatura próxima R$ 1.000 e parcela próxima sem valor:
+    // sugere R$ 4.000 (não R$ 5.000) e avisa que o desconto pode ser maior.
+    await seed("item-1", "sandbox", at, [
+      deposit("a", 500_000, at),
+      card("c1", "Cartão", 100_000, "2026-12-20", at),
+    ]);
+    await seedLoans("item-2", "sandbox", [
+      loanValue("l1", "Sem parcela", {
+        installmentCents: null,
+        nextDueDate: "2026-12-28",
+      }),
+    ]);
+    const finances = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(finances.obrigacoes.incomplete).toBe(true);
+    expect(finances.obrigacoes.dueTotalCents).toBe(100_000);
+    const suggestion = await loadContributionSuggestion(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(suggestion).toMatchObject({
+      status: "available",
+      availableCashCents: 500_000,
+      reserveCents: 0,
+      dueObligationsCents: 100_000,
+      suggestedCents: 400_000,
+      obligationsConsidered: true,
+      obligationsIncomplete: true,
+    });
+  });
+
+  it("CA14: empréstimos de conexões do outro ambiente não entram no bloco nem nas obrigações", async () => {
+    await seedLoans("item-prod", "production", [
+      loanValue("p1", "Produção", { nextDueDate: "2026-12-10" }),
+    ]);
+    const sandbox = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(sandbox.emprestimos.state).toBe("unavailable");
+    expect(sandbox.emprestimos.items).toEqual([]);
+    expect(sandbox.obrigacoes).toEqual(NO_OBLIGATIONS);
+    const production = await loadFinances(db, USER, {
+      environment: "production",
+      now: NOW,
+    });
+    expect(production.emprestimos.items).toHaveLength(1);
+    expect(production.obrigacoes.dueTotalCents).toBe(50_000);
   });
 });
