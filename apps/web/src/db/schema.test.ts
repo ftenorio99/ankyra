@@ -46,6 +46,7 @@ describe("esquema do banco (CA2)", () => {
         "default_contribution_cents",
         "methodology_version",
         "min_order_cents",
+        "reserve_cents",
         "round_lot_cents",
         "theme",
         "updated_at",
@@ -58,6 +59,9 @@ describe("esquema do banco (CA2)", () => {
     expect(byName.round_lot_cents?.column_default).toBe("1000");
     expect(byName.methodology_version?.column_default).toContain("'v1'");
     expect(byName.default_contribution_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.column_default).toBe("0");
+    expect(byName.reserve_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.is_nullable).toBe("NO");
   });
 
   it("o índice single_user existe na tabela user", async () => {
@@ -462,6 +466,11 @@ describe("tabela accounts e estado por recurso (SPEC-113 CA17)", () => {
       available_balance_cents: ["bigint", "YES"],
       credit_limit_cents: ["bigint", "YES"],
       balance_due_date: ["date", "YES"],
+      // SPEC-115: a fatura relevante de `GET /bills`.
+      bill_total_cents: ["bigint", "YES"],
+      bill_paid_cents: ["bigint", "YES"],
+      bill_due_date: ["date", "YES"],
+      bill_closing_date: ["date", "YES"],
       currency_code: ["text", "YES"],
       observed_at: ["timestamp with time zone", "NO"],
       created_at: ["timestamp with time zone", "NO"],
@@ -562,6 +571,555 @@ describe("tabela accounts e estado por recurso (SPEC-113 CA17)", () => {
     expect(migration).not.toMatch(/\bDROP\b/);
     expect(migration).not.toMatch(/ALTER COLUMN/);
     expect(migration).toMatch(/CREATE TABLE "accounts"/);
+  });
+});
+
+describe("reserva em preferences (SPEC-114 CA5)", () => {
+  const user = "schema-reserve-user";
+
+  it("CA5: linha nova fica com reserva 0 e o banco recusa reserva negativa", async () => {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'reserva@example.test')`,
+    );
+    await getDb().execute(
+      sql`INSERT INTO preferences (user_id) VALUES (${user})`,
+    );
+    const row = await getDb().execute<{ reserve_cents: string }>(
+      sql`SELECT reserve_cents FROM preferences WHERE user_id = ${user}`,
+    );
+    expect(Number(row.rows[0]?.reserve_cents)).toBe(0);
+    await getDb().execute(
+      sql`UPDATE preferences SET reserve_cents = 200000 WHERE user_id = ${user}`,
+    );
+    await expect(
+      getDb().execute(
+        sql`UPDATE preferences SET reserve_cents = -1 WHERE user_id = ${user}`,
+      ),
+    ).rejects.toThrow();
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("a migração 0018 só acrescenta a coluna e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0018_preferences_reserve.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(
+      /ADD COLUMN "reserve_cents" bigint DEFAULT 0 NOT NULL/,
+    );
+    expect(migration).toMatch(/preferences_reserve_cents_non_negative/);
+  });
+});
+
+describe("estado dos cartões em connections (SPEC-115 CA16)", () => {
+  const user = "schema-cards-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'cartoes@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cards', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  it("CA16: credit_cards_status e credit_cards_synced_at são nulos por padrão", async () => {
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "credit_cards_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "credit_cards_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: CHECK de credit_cards_status", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET credit_cards_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: a fatura só existe em cartão e sempre com vencimento", async () => {
+    const connectionId = await seedConnection();
+    const insert = (kind: string, total: number | null, due: string | null) =>
+      getDb().execute(
+        sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, bill_total_cents, bill_due_date, observed_at)
+            VALUES (${connectionId}, ${user}, ${`acc-${kind}-${total}-${due}`}, ${kind}, 'Conta', ${total}, ${due}, now())`,
+      );
+    await insert("credit_card", 1_000, "2026-12-20");
+    await insert("credit_card", null, null);
+    await expect(insert("deposit", 1_000, "2026-12-20")).rejects.toThrow();
+    await expect(insert("deposit", null, "2026-12-20")).rejects.toThrow();
+    await expect(insert("credit_card", 1_000, null)).rejects.toThrow();
+  });
+
+  it("CA16: a migração 0019 só acrescenta as colunas e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0019_credit_cards_status.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/ADD COLUMN "credit_cards_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "credit_cards_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_credit_cards_status_values/);
+    for (const column of [
+      /ADD COLUMN "bill_total_cents" bigint/,
+      /ADD COLUMN "bill_paid_cents" bigint/,
+      /ADD COLUMN "bill_due_date" date/,
+      /ADD COLUMN "bill_closing_date" date/,
+      /accounts_bill_only_on_cards/,
+      /accounts_bill_needs_due_date/,
+    ]) {
+      expect(migration).toMatch(column);
+    }
+  });
+});
+
+describe("empréstimos (SPEC-116 CA16)", () => {
+  const user = "schema-loans-user";
+
+  async function seedConnection(): Promise<string> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'emprestimos@example.test')`,
+    );
+    const result = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-loans', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    return result.rows[0]!.id;
+  }
+
+  async function insertLoan(
+    connectionId: string,
+    values: {
+      source?: string;
+      balance?: number | null;
+      installment?: number | null;
+      rate?: number | null;
+    } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO loans (connection_id, user_id, source_loan_id, product_name, outstanding_balance_cents, installment_cents, interest_rate, observed_at) VALUES (${connectionId}, ${user}, ${values.source ?? "loan-1"}, 'Crédito pessoal', ${values.balance ?? null}, ${values.installment ?? null}, ${values.rate ?? null}, now())`,
+    );
+  }
+
+  it("CA16: colunas, tipos e nulidade do modelo de dados", async () => {
+    const rows = await columns("loans");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      id: ["uuid", "NO"],
+      connection_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      source_loan_id: ["text", "NO"],
+      product_name: ["text", "NO"],
+      outstanding_balance_cents: ["bigint", "YES"],
+      installment_cents: ["bigint", "YES"],
+      interest_rate: ["numeric", "YES"],
+      next_due_date: ["date", "YES"],
+      maturity_date: ["date", "YES"],
+      currency_code: ["text", "YES"],
+      observed_at: ["timestamp with time zone", "NO"],
+      created_at: ["timestamp with time zone", "NO"],
+      updated_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find((row) => row.column_name === "loans_status");
+    const syncedAt = connection.find(
+      (row) => row.column_name === "loans_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA16: índice único em (connection_id, source_loan_id) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'loans'`,
+    );
+    const byName = Object.fromEntries(
+      indexes.rows.map((row) => [row.indexname, row.indexdef]),
+    );
+    expect(byName.loans_source_idx).toContain("UNIQUE");
+    expect(byName.loans_source_idx).toContain(
+      "(connection_id, source_loan_id)",
+    );
+    expect(byName.loans_user_id_idx).toContain("(user_id)");
+
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await expect(insertLoan(connectionId)).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de valores não negativos", async () => {
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId, {
+      source: "ok",
+      balance: 0,
+      installment: 0,
+      rate: 0,
+    });
+    await expect(
+      insertLoan(connectionId, { source: "b", balance: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "i", installment: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertLoan(connectionId, { source: "r", rate: -0.1 }),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: CHECK de loans_status em connections", async () => {
+    const connectionId = await seedConnection();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET loans_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET loans_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA16: apagar a conexão apaga os empréstimos (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'loans' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    const connectionId = await seedConnection();
+    await insertLoan(connectionId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${connectionId}`,
+    );
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM loans`,
+    );
+    expect(left.rows[0]?.total).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA16: a migração 0020 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0020_loans.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "loans"/);
+    expect(migration).toMatch(/ADD COLUMN "loans_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "loans_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_loans_status_values/);
+  });
+});
+
+describe("fluxo de caixa do mês (SPEC-117 CA17)", () => {
+  const user = "schema-cash-flow-user";
+
+  async function seedAccount(): Promise<{
+    connectionId: string;
+    accountId: string;
+  }> {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'fluxo@example.test')`,
+    );
+    const connection = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO connections (user_id, item_id, environment, status) VALUES (${user}, 'item-schema-cash-flow', 'sandbox', 'UPDATED') RETURNING id`,
+    );
+    const connectionId = connection.rows[0]!.id;
+    const account = await getDb().execute<{ id: string }>(
+      sql`INSERT INTO accounts (connection_id, user_id, source_account_id, kind, name, currency_code, observed_at) VALUES (${connectionId}, ${user}, 'acc-1', 'deposit', 'Conta', 'BRL', now()) RETURNING id`,
+    );
+    return { connectionId, accountId: account.rows[0]!.id };
+  }
+
+  async function insertTotal(
+    accountId: string,
+    values: { competence?: string; inflow?: number; outflow?: number } = {},
+  ) {
+    await getDb().execute(
+      sql`INSERT INTO cash_flow_totals (account_id, user_id, competence, inflow_cents, outflow_cents, observed_at) VALUES (${accountId}, ${user}, ${values.competence ?? "2026-12"}, ${values.inflow ?? 0}, ${values.outflow ?? 0}, now())`,
+    );
+  }
+
+  async function countTotals(): Promise<number> {
+    const left = await getDb().execute<{ total: number }>(
+      sql`SELECT count(*)::int AS total FROM cash_flow_totals`,
+    );
+    return left.rows[0]?.total ?? -1;
+  }
+
+  it("CA17: colunas, tipos e nulidade, sem coluna de transação", async () => {
+    const rows = await columns("cash_flow_totals");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    const expected: Record<string, [string, "YES" | "NO"]> = {
+      account_id: ["uuid", "NO"],
+      user_id: ["text", "NO"],
+      competence: ["text", "NO"],
+      inflow_cents: ["bigint", "NO"],
+      outflow_cents: ["bigint", "NO"],
+      // Só contagens das lançadas e das sem categoria (RN-29).
+      posted_count: ["integer", "NO"],
+      uncategorized_count: ["integer", "NO"],
+      observed_at: ["timestamp with time zone", "NO"],
+    };
+    expect(Object.keys(byName).sort()).toEqual(Object.keys(expected).sort());
+    for (const [column, [type, nullable]] of Object.entries(expected)) {
+      expect(byName[column]?.data_type, column).toBe(type);
+      expect(byName[column]?.is_nullable, column).toBe(nullable);
+    }
+
+    const connection = await columns("connections");
+    const status = connection.find(
+      (row) => row.column_name === "transactions_status",
+    );
+    const syncedAt = connection.find(
+      (row) => row.column_name === "transactions_synced_at",
+    );
+    expect(status?.data_type).toBe("text");
+    expect(status?.is_nullable).toBe("YES");
+    expect(status?.column_default).toBeNull();
+    expect(syncedAt?.data_type).toBe("timestamp with time zone");
+    expect(syncedAt?.is_nullable).toBe("YES");
+  });
+
+  it("CA17: chave primária (account_id, competence) e índice em user_id", async () => {
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'cash_flow_totals'`,
+    );
+    const defs = indexes.rows.map((row) => row.indexdef);
+    expect(
+      defs.some(
+        (def) =>
+          def.includes("UNIQUE") && def.includes("(account_id, competence)"),
+      ),
+    ).toBe(true);
+    expect(
+      indexes.rows.find(
+        (row) => row.indexname === "cash_flow_totals_user_id_idx",
+      )?.indexdef,
+    ).toContain("(user_id)");
+
+    const { accountId } = await seedAccount();
+    await insertTotal(accountId);
+    await expect(insertTotal(accountId)).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-11" });
+  });
+
+  it("CA17: CHECK de competência e de valores não negativos", async () => {
+    const { accountId } = await seedAccount();
+    for (const competence of ["2026-13", "2026-1", "26-12", "2026-00", "x"]) {
+      await expect(insertTotal(accountId, { competence })).rejects.toThrow();
+    }
+    await expect(
+      insertTotal(accountId, { competence: "2026-01", inflow: -1 }),
+    ).rejects.toThrow();
+    await expect(
+      insertTotal(accountId, { competence: "2026-02", outflow: -1 }),
+    ).rejects.toThrow();
+    await insertTotal(accountId, { competence: "2026-03" });
+    expect(await countTotals()).toBe(1);
+  });
+
+  it("CA17: CHECK de transactions_status em connections", async () => {
+    const { connectionId } = await seedAccount();
+    for (const value of ["ok", "not_authorized", "failed", null]) {
+      await getDb().execute(
+        sql`UPDATE connections SET transactions_status = ${value} WHERE id = ${connectionId}`,
+      );
+    }
+    await expect(
+      getDb().execute(
+        sql`UPDATE connections SET transactions_status = 'pending' WHERE id = ${connectionId}`,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("CA17: apagar a conta ou a conexão apaga os totais (FKs em cascata)", async () => {
+    const fk = await getDb().execute<{ delete_rule: string }>(
+      sql`SELECT rc.delete_rule FROM information_schema.referential_constraints rc JOIN information_schema.table_constraints tc ON rc.constraint_name = tc.constraint_name WHERE tc.table_name = 'cash_flow_totals' AND tc.constraint_type = 'FOREIGN KEY'`,
+    );
+    expect(fk.rows.map((row) => row.delete_rule)).toEqual([
+      "CASCADE",
+      "CASCADE",
+    ]);
+    let seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM accounts WHERE id = ${seeded.accountId}`,
+    );
+    expect(await countTotals()).toBe(0);
+
+    seeded = await seedAccount();
+    await insertTotal(seeded.accountId);
+    await getDb().execute(
+      sql`DELETE FROM connections WHERE id = ${seeded.connectionId}`,
+    );
+    expect(await countTotals()).toBe(0);
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("CA17: a migração 0021 só acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0021_cash_flow_totals.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(/CREATE TABLE "cash_flow_totals"/);
+    expect(migration).toMatch(/ADD COLUMN "transactions_status" text/);
+    expect(migration).toMatch(
+      /ADD COLUMN "transactions_synced_at" timestamp with time zone/,
+    );
+    expect(migration).toMatch(/connections_transactions_status_values/);
+  });
+});
+
+describe("falhas dos eventos do webhook (SPEC-119 CA1)", () => {
+  const EVENT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const ITEM = "11111111-1111-4111-8111-111111111111";
+  const TOKEN = "00000000-0000-4000-8000-000000000001";
+
+  async function insertEvent(columnsSql: ReturnType<typeof sql>) {
+    await getDb().execute(columnsSql);
+  }
+
+  async function reset() {
+    await getDb().execute(sql`DELETE FROM open_finance_webhook_events`);
+  }
+
+  it("CA1: colunas attempts (padrão 1) e last_error, e índice em received_at", async () => {
+    const rows = await columns("open_finance_webhook_events");
+    const byName = Object.fromEntries(
+      rows.map((row) => [row.column_name, row]),
+    );
+    expect(byName.attempts?.data_type).toBe("integer");
+    expect(byName.attempts?.is_nullable).toBe("NO");
+    expect(byName.attempts?.column_default).toBe("1");
+    expect(byName.last_error?.data_type).toBe("text");
+    expect(byName.last_error?.is_nullable).toBe("YES");
+
+    const indexes = await getDb().execute<{
+      indexname: string;
+      indexdef: string;
+    }>(
+      sql`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'open_finance_webhook_events'`,
+    );
+    expect(
+      indexes.rows.find(
+        (row) =>
+          row.indexname === "open_finance_webhook_events_received_at_idx",
+      )?.indexdef,
+    ).toContain("(received_at)");
+  });
+
+  it("CA1: evento gravado sem as colunas novas fica com attempts = 1 e last_error = null", async () => {
+    await reset();
+    // Mesmo INSERT do código anterior à migração: sem attempts nem last_error.
+    await insertEvent(
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processed', ${TOKEN})`,
+    );
+    const result = await getDb().execute<{
+      attempts: number;
+      last_error: string | null;
+      status: string;
+    }>(
+      sql`SELECT attempts, last_error, status FROM open_finance_webhook_events WHERE event_id = ${EVENT}`,
+    );
+    expect(result.rows[0]).toEqual({
+      attempts: 1,
+      last_error: null,
+      status: "processed",
+    });
+    await reset();
+  });
+
+  it("CA1: aceita failed com motivo da lista; recusa motivo fora da lista, failed sem motivo, motivo fora de failed e attempts < 1", async () => {
+    await reset();
+    for (const code of [
+      "rate-limited",
+      "provider-error",
+      "item-not-found",
+      "item-rejected",
+      "sync-failed",
+    ]) {
+      await insertEvent(
+        sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, ${code})`,
+      );
+      await reset();
+    }
+    const rejected = [
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, 'processing-timeout')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN}, 'erro qualquer')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'failed', ${TOKEN})`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, last_error) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processed', ${TOKEN}, 'sync-failed')`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token, attempts) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'processing', ${TOKEN}, 0)`,
+      sql`INSERT INTO open_finance_webhook_events (event_id, event, item_id, status, claim_token) VALUES (${EVENT}, 'item/updated', ${ITEM}, 'released', ${TOKEN})`,
+    ];
+    for (const statement of rejected) {
+      await expect(insertEvent(statement)).rejects.toThrow();
+    }
+  });
+
+  it("CA1: a migração 0022 só troca o CHECK de status e acrescenta", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0022_webhook_event_failures.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/DROP (TABLE|COLUMN|INDEX)/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(
+      /ADD COLUMN "attempts" integer DEFAULT 1 NOT NULL/,
+    );
+    expect(migration).toMatch(/ADD COLUMN "last_error" text/);
+    expect(migration).toMatch(/open_finance_webhook_events_received_at_idx/);
+    expect(migration).toMatch(/'processing', 'processed', 'failed'/);
   });
 });
 

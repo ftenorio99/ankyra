@@ -9,6 +9,7 @@ export {
 export {
   type CivilDate,
   type Competence,
+  addDays,
   addMonths,
   competenceFromDate,
   isCivilDate,
@@ -133,4 +134,76 @@ export {
   estimateSaleTax,
   taxTreatment,
 } from "./tax";
-export { type AvailableCash, type CashAccount, availableCash } from "./cash";
+export {
+  type AvailableCash,
+  type CashAccount,
+  STALE_AFTER_DAYS,
+  availableCash,
+  isStaleObservation,
+} from "./cash";
+export {
+  type SuggestedContribution,
+  type SuggestedContributionInput,
+  suggestedContribution,
+} from "./suggested-contribution";
+export {
+  OBLIGATION_HORIZON_DAYS,
+  type Obligation,
+  type ObligationSource,
+  type ObligationState,
+  classifyObligation,
+  dueObligationsIncomplete,
+  dueObligationsTotal,
+  loanObligation,
+} from "./obligations";
+export {
+  type CreditCard,
+  type CreditCardBill,
+  type CreditCardBillInput,
+  type CreditCardBillPayment,
+  type CreditCardSummary,
+  creditCardObligation,
+  selectCreditCardBill,
+  summarizeCreditCard,
+} from "./credit-cards";
+export {
+  type LoanInput,
+  type LoanMissingField,
+  type LoanPeriodicity,
+  type LoansSummary,
+  type NextInstallmentInput,
+  isLoanIncomplete,
+  isLoanSettled,
+  loanMissingFields,
+  nextInstallmentDueDate,
+  summarizeLoans,
+} from "./loans";
+export {
+  type CashFlowTotals,
+  type CashFlowTransaction,
+  type CategoryCoverage,
+  type CompetenceCashFlow,
+  type MonthCashFlow,
+  type MonthCategoryCoverage,
+  OWN_TRANSFER_CATEGORY_GROUP,
+  cashFlowByCompetence,
+  countsInCashFlow,
+  isOwnTransferCategory,
+  monthCashFlow,
+  monthCategoryCoverage,
+} from "./cash-flow";
+export {
+  type AlertSeverity,
+  type FinancialHealth,
+  type FinancialHealthInput,
+  type FinancialHealthState,
+  HEALTH_ALERT_ORDER,
+  HEALTH_ALERT_SEVERITY,
+  HIGH_CARD_USAGE_BASIS_POINTS,
+  type HealthAlert,
+  type HealthAlertCode,
+  type HealthAlertFacts,
+  type HealthObligationInput,
+  INSTALLMENTS_INFLOW_SHARE_BASIS_POINTS,
+  financialHealth,
+} from "./financial-health";

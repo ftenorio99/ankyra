@@ -154,3 +154,21 @@ export function parseBRL(text: string): number | null {
   if (!Number.isSafeInteger(cents) || cents > MAX_INPUT_CENTS) return null;
   return cents;
 }
+
+/**
+ * Data civil "2026-12-20" → "20/12"; "20/12/2027" quando o ano difere do de
+ * `today` (data civil). Sem `Date`: vencimentos são datas civis.
+ */
+export function formatCivilDayMonth(civilDate: string, today?: string): string {
+  const match = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(
+    civilDate,
+  );
+  if (!match) {
+    throw new RangeError(
+      `formatCivilDayMonth: esperava AAAA-MM-DD (recebido ${civilDate})`,
+    );
+  }
+  const short = `${match[3]}/${match[2]}`;
+  if (today === undefined || today.slice(0, 4) === match[1]) return short;
+  return `${short}/${match[1]}`;
+}

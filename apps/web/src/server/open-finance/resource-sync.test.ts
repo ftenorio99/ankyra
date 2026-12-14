@@ -3,8 +3,13 @@ import { PluggyApiError } from "./client";
 import {
   collectResource,
   detailCollected,
+  fetchAllCursorPages,
   fetchAllPages,
+  IGNORED_RECORD,
+  MAX_TRANSACTION_PAGES_PER_ACCOUNT,
   IncompletePagesError,
+  RESOURCE_DETAIL_KEY,
+  RESOURCE_PRODUCT,
   itemNotReady,
   productAuthorization,
   productCollected,
@@ -307,5 +312,177 @@ describe("collectResource (SPEC-113)", () => {
     vi.mocked(recordResourceStatus).mockRejectedValueOnce(new Error("db"));
     const { input } = run({ normalize: () => null });
     expect(await collectResource(input)).toEqual({ status: "failed" });
+  });
+});
+
+describe("recurso loans (SPEC-116)", () => {
+  const ITEM = {
+    status: "UPDATED",
+    executionStatus: "PARTIAL_SUCCESS",
+    lastUpdatedAt: "2026-12-10T10:00:00Z",
+    products: ["INVESTMENTS", "LOANS"],
+    statusDetail: {
+      loans: { isUpdated: true, lastUpdatedAt: "2026-12-09T08:00:00Z" },
+      accounts: { isUpdated: false },
+    },
+  };
+
+  it("CA9: produto LOANS e chave loans do statusDetail", () => {
+    expect(RESOURCE_PRODUCT.loans).toBe("LOANS");
+    expect(RESOURCE_DETAIL_KEY.loans).toBe("loans");
+    expect(productAuthorization(ITEM, "loans")).toBe("authorized");
+    expect(productAuthorization({ products: ["ACCOUNTS"] }, "loans")).toBe(
+      "not_authorized",
+    );
+  });
+
+  it("CA8: PARTIAL_SUCCESS vale por produto e a data vem de statusDetail.loans", () => {
+    expect(productCollected(ITEM, "loans")).toBe(true);
+    expect(productCollected(ITEM, "accounts")).toBe(false);
+    expect(
+      productCollected(
+        { ...ITEM, statusDetail: { loans: { isUpdated: false } } },
+        "loans",
+      ),
+    ).toBe(false);
+    expect(productSyncedAt(ITEM, "loans")).toEqual(
+      new Date("2026-12-09T08:00:00Z"),
+    );
+  });
+
+  it("CA3: registro ignorado não é gravado nem conta como rejeitado", async () => {
+    const save = vi.fn(async (values: string[]) => ({
+      status: "ok" as const,
+      count: values.length,
+    }));
+    const outcome = await collectResource<string>({
+      db: {} as never,
+      item: ITEM,
+      itemId: "item",
+      connectionId: "conn",
+      resource: "loans",
+      fetchPage: async () => ({
+        results: [{ id: "a" }, { id: "overdraft" }],
+        total: 2,
+        totalPages: 1,
+      }),
+      normalize: (record) =>
+        record.id === "overdraft" ? IGNORED_RECORD : String(record.id),
+      save,
+    });
+    expect(outcome).toEqual({ status: "ok", count: 1 });
+    expect(save).toHaveBeenCalledWith(["a"], new Date("2026-12-09T08:00:00Z"));
+  });
+});
+
+describe("recurso transactions (SPEC-117)", () => {
+  it("produto TRANSACTIONS, chave transactions e data da origem do statusDetail", () => {
+    expect(RESOURCE_PRODUCT.transactions).toBe("TRANSACTIONS");
+    expect(RESOURCE_DETAIL_KEY.transactions).toBe("transactions");
+    const item = {
+      status: "UPDATED",
+      executionStatus: "PARTIAL_SUCCESS",
+      products: ["TRANSACTIONS"],
+      lastUpdatedAt: "2026-12-10T10:00:00Z",
+      statusDetail: {
+        transactions: {
+          isUpdated: true,
+          lastUpdatedAt: "2026-12-09T08:00:00Z",
+        },
+      },
+    };
+    expect(productAuthorization(item, "transactions")).toBe("authorized");
+    expect(productCollected(item, "transactions")).toBe(true);
+    expect(productSyncedAt(item, "transactions")?.toISOString()).toBe(
+      "2026-12-09T08:00:00.000Z",
+    );
+    expect(
+      productCollected(
+        { ...item, statusDetail: { transactions: { isUpdated: false } } },
+        "transactions",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("fetchAllCursorPages (SPEC-117 CA6)", () => {
+  function cursorPages(pages: { ids: string[]; after: string | null }[]): (
+    after: string | null,
+  ) => Promise<{
+    results: { id: string }[];
+    after: string | null;
+  }> {
+    let index = 0;
+    return vi.fn(async () => {
+      const page = pages[index++];
+      if (!page) throw new Error("página além do fim");
+      return { results: page.ids.map((id) => ({ id })), after: page.after };
+    });
+  }
+
+  it("segue o cursor até null e passa o after de cada página", async () => {
+    const fetchPage = cursorPages([
+      { ids: ["a", "b"], after: "c1" },
+      { ids: ["c"], after: "c2" },
+      { ids: [], after: null },
+    ]);
+    expect(await fetchAllCursorPages(fetchPage, { maxPages: 5 })).toEqual([
+      { id: "a" },
+      { id: "b" },
+      { id: "c" },
+    ]);
+    expect(vi.mocked(fetchPage).mock.calls).toEqual([[null], ["c1"], ["c2"]]);
+  });
+
+  it("uma página só basta quando next é null", async () => {
+    const fetchPage = cursorPages([{ ids: ["a"], after: null }]);
+    expect(await fetchAllCursorPages(fetchPage, { maxPages: 1 })).toEqual([
+      { id: "a" },
+    ]);
+  });
+
+  it("cursor repetido falha", async () => {
+    const fetchPage = cursorPages([
+      { ids: ["a"], after: "c1" },
+      { ids: ["b"], after: "c1" },
+      { ids: [], after: null },
+    ]);
+    await expect(
+      fetchAllCursorPages(fetchPage, { maxPages: 5 }),
+    ).rejects.toBeInstanceOf(IncompletePagesError);
+  });
+
+  it("id duplicado entre páginas falha", async () => {
+    const fetchPage = cursorPages([
+      { ids: ["a"], after: "c1" },
+      { ids: ["a"], after: null },
+    ]);
+    await expect(
+      fetchAllCursorPages(fetchPage, { maxPages: 5 }),
+    ).rejects.toBeInstanceOf(IncompletePagesError);
+  });
+
+  it("mais páginas que maxPages falha", async () => {
+    const fetchPage = cursorPages([
+      { ids: ["a"], after: "c1" },
+      { ids: ["b"], after: "c2" },
+      { ids: ["c"], after: null },
+    ]);
+    await expect(
+      fetchAllCursorPages(fetchPage, { maxPages: 2 }),
+    ).rejects.toBeInstanceOf(IncompletePagesError);
+    expect(MAX_TRANSACTION_PAGES_PER_ACCOUNT).toBe(20);
+  });
+
+  it("erro da página é propagado", async () => {
+    const error = new PluggyApiError("list transactions", 500);
+    await expect(
+      fetchAllCursorPages(
+        async () => {
+          throw error;
+        },
+        { maxPages: 2 },
+      ),
+    ).rejects.toBe(error);
   });
 });

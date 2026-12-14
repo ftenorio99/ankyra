@@ -3,21 +3,9 @@
 import { useEffect, useState } from "react";
 import { PrimaryButton, SecondaryButton, Section } from "../../../components";
 import { formatInstantDate } from "../../../lib/format";
+import { isSyncStale } from "../../../lib/freshness";
 import type { ConnectionDto } from "../../../server/contracts/open-finance";
 import { ConnectWidget } from "./connect-widget";
-
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** RN-14: sincronização é desatualizada quando passa de 7 dias (limite inclusivo). */
-export function isSyncStale(
-  lastSyncedAt: string | null | undefined,
-  now: Date = new Date(),
-): boolean {
-  if (!lastSyncedAt) return false;
-  const syncedMs = new Date(lastSyncedAt).getTime();
-  if (Number.isNaN(syncedMs)) return false;
-  return now.getTime() - syncedMs > SEVEN_DAYS_MS;
-}
 
 /**
  * Fluxo mínimo de conexão de instituição (Open Finance), na Carteira. Lista as
@@ -68,6 +56,59 @@ export function accountsStatusLabel(
   return null;
 }
 
+/**
+ * Estado dos cartões da conexão (SPEC-115), ao lado do das contas. `ok` e nulo
+ * não acrescentam nada.
+ */
+export function creditCardsStatusLabel(
+  status: ConnectionDto["creditCardsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar cartões";
+  if (status === "failed") return "cartões não atualizados na última tentativa";
+  return null;
+}
+
+/**
+ * Estado dos empréstimos da conexão (SPEC-116), ao lado dos de contas e
+ * cartões. `ok` e nulo não acrescentam nada.
+ */
+export function loansStatusLabel(
+  status: ConnectionDto["loansStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar empréstimos";
+  if (status === "failed") {
+    return "empréstimos não atualizados na última tentativa";
+  }
+  return null;
+}
+
+/**
+ * Estado das transações da conexão (SPEC-117, visível na SPEC-118), ao lado dos
+ * outros recursos. `ok` e nulo não acrescentam nada.
+ */
+export function transactionsStatusLabel(
+  status: ConnectionDto["transactionsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar transações";
+  if (status === "failed") {
+    return "transações não atualizadas na última tentativa";
+  }
+  return null;
+}
+
+/**
+ * Contas, cartões, empréstimos ou transações precisam de nova autorização: um
+ * só "Reautorizar", porque o Connect Token pede todos os produtos.
+ */
+export function needsReauthorization(connection: ConnectionDto): boolean {
+  return (
+    connection.accountsStatus === "not_authorized" ||
+    connection.creditCardsStatus === "not_authorized" ||
+    connection.loansStatus === "not_authorized" ||
+    connection.transactionsStatus === "not_authorized"
+  );
+}
+
 /** Rótulo de uma conexão: estado atual, último conjunto válido e resultado da última tentativa. */
 function connectionLabel(connection: ConnectionDto): string {
   const state = currentStateLabel(connection);
@@ -89,6 +130,12 @@ function connectionLabel(connection: ConnectionDto): string {
   }
   const accounts = accountsStatusLabel(connection.accountsStatus);
   if (accounts !== null) parts.push(accounts);
+  const cards = creditCardsStatusLabel(connection.creditCardsStatus);
+  if (cards !== null) parts.push(cards);
+  const loans = loansStatusLabel(connection.loansStatus);
+  if (loans !== null) parts.push(loans);
+  const transactions = transactionsStatusLabel(connection.transactionsStatus);
+  if (transactions !== null) parts.push(transactions);
   return parts.join(" · ");
 }
 
@@ -268,7 +315,7 @@ export function ConnectInstitution({
   }
 
   return (
-    <Section label="Open Finance">
+    <Section label="Open Finance" id="open-finance">
       <p>
         Conecte uma instituição para trazer as posições e o saldo das contas
         automaticamente.
@@ -301,7 +348,7 @@ export function ConnectInstitution({
                     Sincronizar novamente
                   </SecondaryButton>
                 )}
-                {connection.accountsStatus === "not_authorized" &&
+                {needsReauthorization(connection) &&
                   connection.status !== "LOGIN_ERROR" && (
                     <>
                       {" "}

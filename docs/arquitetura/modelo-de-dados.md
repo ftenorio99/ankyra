@@ -22,6 +22,8 @@ Uma linha por usuário.
 | `metodologia_versao`     | text         | `v1`                         |
 | `atualizado_em`          | timestamptz  |                              |
 
+No código, a tabela é `preferences`, com colunas em inglês. A SPEC-114 (migração `0018_preferences_reserve.sql`) acrescenta `reserve_cents bigint not null default 0`, com `CHECK (reserve_cents >= 0)` (`preferences_reserve_cents_non_negative`): a reserva que fica na conta e sai do aporte sugerido pelo saldo (RN-27). As linhas existentes ficam com 0. A reserva não entra no cálculo das ordens.
+
 ### `posicoes`
 
 Posição atual de cada ativo do usuário.
@@ -167,15 +169,19 @@ Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). S
 | `kind`                    | text           | `CHECK IN ('deposit', 'credit_card')`: `BANK` → `deposit`, `CREDIT` → `credit_card`        |
 | `subtype`                 | text, nulo     | como vem da Pluggy (`CHECKING_ACCOUNT`, `SAVINGS_ACCOUNT`, `CREDIT_CARD`)                  |
 | `name`                    | text           | nome do produto; texto com 4 ou mais dígitos vira o rótulo do subtipo                      |
-| `balance_cents`           | bigint, nulo   | depósito: saldo contábil (`closingBalance ?? balance`); cartão: fatura aberta. Com sinal   |
+| `balance_cents`           | bigint, nulo   | depósito: saldo contábil (`closingBalance ?? balance`); cartão: limite usado (inclui parcelas futuras, não é a fatura). Com sinal |
 | `available_balance_cents` | bigint, nulo   | só depósito: saldo disponível (`balance`). Com sinal                                       |
 | `credit_limit_cents`      | bigint, nulo   | só cartão                                                                                  |
-| `balance_due_date`        | date, nulo     | só cartão: vencimento da fatura                                                            |
+| `balance_due_date`        | date, nulo     | só cartão: `creditData.balanceDueDate` (ciclo já fechado); não é lido pelas regras         |
+| `bill_total_cents`        | bigint, nulo   | só cartão (SPEC-115): `totalAmount` da fatura relevante de `GET /bills`. Com sinal; nulo em moeda estrangeira |
+| `bill_paid_cents`         | bigint, nulo   | só cartão: soma dos pagamentos dessa fatura feitos a partir do fechamento; nulo sem valor   |
+| `bill_due_date`           | date, nulo     | só cartão: vencimento dessa fatura; nulo = nenhuma fatura fechada                          |
+| `bill_closing_date`       | date, nulo     | só cartão: fechamento dessa fatura                                                         |
 | `currency_code`           | text, nulo     | moeda não-BRL fica com os valores nulos                                                    |
 | `observed_at`             | timestamptz    | data da origem, igual para o conjunto da conexão                                           |
 | `created_at`, `updated_at` | timestamptz   |                                                                                            |
 
-Índice único `accounts_source_idx` em `(connection_id, source_account_id)` e índice em `user_id`. `CHECK` `accounts_card_fields_only_on_cards`: limite e vencimento só em cartão.
+Índice único `accounts_source_idx` em `(connection_id, source_account_id)` e índice em `user_id`. `CHECK` `accounts_card_fields_only_on_cards`: limite e vencimento só em cartão. A migração `0019` (SPEC-115) acrescenta as colunas `bill_*` com os `CHECK` `accounts_bill_only_on_cards` (fatura só em cartão) e `accounts_bill_needs_due_date` (sem vencimento, nenhuma coluna da fatura). Só a fatura relevante de cada cartão é gravada: nem a lista de faturas, nem lançamentos, pagamento mínimo ou encargos.
 
 **Estado por recurso em `connections`.** Cada recurso coletado além dos investimentos tem duas colunas, no padrão `<recurso>_status` e `<recurso>_synced_at`:
 
@@ -183,6 +189,72 @@ Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). S
 - `<recurso>_synced_at`: timestamptz, nulo. Data da origem do último conjunto válido do recurso; a troca do conjunto é monotônica por ela.
 
 A SPEC-113 cria `accounts_status` e `accounts_synced_at`. Uma falha num recurso grava só o status e mantém o último conjunto válido; os investimentos não são afetados.
+
+A SPEC-115 (migração `0019`) cria `credit_cards_status` e `credit_cards_synced_at`, o estado dos cartões (produto `CREDIT_CARDS` da Pluggy). A troca do conjunto em `accounts` passa a ser **por `kind`**: as contas de depósito (`kind = 'deposit'`) seguem `accounts_status`/`accounts_synced_at`, e os cartões (`kind = 'credit_card'`), `credit_cards_status`/`credit_cards_synced_at`. Cada troca apaga e regrava só as linhas do seu `kind`, com monotonicidade pela coluna `*_synced_at` daquele `kind`, sob a mesma trava por `itemId`. O `observed_at` de cada linha é a data da origem do seu produto.
+
+### `loans` (SPEC-116)
+
+Empréstimos do Open Finance (produto `LOANS` da Pluggy). Só os campos que as regras usam (minimização, ADR 0011): nunca `contractNumber`, `ipocCode`, `cnpjConsignee`, garantias, tarifas, `kind`, `contractAmount` nem `raw_data`. O cheque especial (`UNARRANGED_ACCOUNT_OVERDRAFT`) não é gravado: já está no saldo negativo da conta (RN-26). Migração `0020`.
+
+| Coluna                      | Tipo          | Observação                                                                                     |
+| --------------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
+| `id`                        | uuid; PK      | `gen_random_uuid()`                                                                            |
+| `connection_id`             | uuid          | FK `connections.id`, `ON DELETE CASCADE`                                                       |
+| `user_id`                   | text          | FK `user.id`, `ON DELETE CASCADE`                                                              |
+| `source_loan_id`            | text          | `id` do empréstimo na Pluggy                                                                   |
+| `product_name`              | text          | `productName`; vazio ou com 4 ou mais dígitos vira "Empréstimo"/"Financiamento"                |
+| `outstanding_balance_cents` | bigint, nulo  | saldo devedor (`payments.contractOutstandingBalance`)                                          |
+| `installment_cents`         | bigint, nulo  | parcela: `paidAmount` do pagamento regular mais recente                                        |
+| `interest_rate`             | numeric, nulo | taxa anual pré-fixada em fração (`0.6` = 60% a.a.)                                             |
+| `next_due_date`             | date, nulo    | próximo vencimento, derivado por `nextInstallmentDueDate` na sincronização                     |
+| `maturity_date`             | date, nulo    | vencimento final do contrato (`dueDate`)                                                       |
+| `currency_code`             | text, nulo    | moeda não-BRL fica com saldo e parcela nulos                                                   |
+| `observed_at`               | timestamptz   | data da origem, igual para o conjunto da conexão                                               |
+| `created_at`, `updated_at`  | timestamptz   |                                                                                                |
+
+Índice único `loans_source_idx` em `(connection_id, source_loan_id)` e índice em `user_id`. `CHECK` `loans_non_negative_values`: saldo, parcela e taxa nunca negativos.
+
+`connections` ganha `loans_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `loans_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. A troca do conjunto é monotônica por `loans_synced_at`, sob a mesma trava por `itemId`; um conjunto válido vazio apaga os empréstimos da conexão.
+
+### `cash_flow_totals` (SPEC-117)
+
+Fluxo de caixa do mês (RN-29): só os totais de entradas e saídas por conta de depósito e competência, calculados na memória a cada sincronização a partir das transações da Pluggy (ADR 0011). Nenhuma transação individual, descrição, contraparte, categoria, data ou valor isolado é gravado. Migração `0021`.
+
+| Coluna          | Tipo        | Observação                                                         |
+| --------------- | ----------- | ------------------------------------------------------------------ |
+| `account_id`    | uuid        | FK `accounts.id`, `ON DELETE CASCADE`                              |
+| `user_id`       | text        | FK `user.id`, `ON DELETE CASCADE`                                  |
+| `competence`    | text        | `AAAA-MM` (`CHECK` `cash_flow_totals_competence_format`)           |
+| `inflow_cents`  | bigint      | entradas lançadas da competência                                   |
+| `outflow_cents` | bigint      | saídas lançadas da competência                                     |
+| `posted_count`  | integer     | transações lançadas da competência (padrão 0)                      |
+| `uncategorized_count` | integer | lançadas sem `categoryId` (padrão 0)                            |
+| `observed_at`   | timestamptz | data da origem do conjunto (`transactions_synced_at`), nunca `now` |
+
+PK `(account_id, competence)` e índice em `user_id`. `CHECK` `cash_flow_totals_non_negative`: entradas e saídas nunca negativas. `CHECK` `cash_flow_totals_counts`: `0 <= uncategorized_count <= posted_count`. As contagens servem para alertar quando o enriquecimento de categoria parou (RN-29); não identificam transação nenhuma. Não há `connection_id`: a conexão vem pela junção com `accounts`, e a FK em cascata apaga os totais quando a conta some ou a conexão é apagada.
+
+`connections` ganha `transactions_status` (`CHECK IN ('ok', 'not_authorized', 'failed')`) e `transactions_synced_at`, com a semântica de `<recurso>_status`/`<recurso>_synced_at`. Só as contas com `kind = 'deposit'` e `currency_code = 'BRL'` ganham totais, sempre da competência corrente e da anterior (pela data de São Paulo). A troca é monotônica por `transactions_synced_at`, sob a mesma trava por `itemId`: data anterior à gravada é descartada; igual ou posterior **substitui** todos os totais da conexão (nunca soma), o que apaga a competência que saiu da janela e as contas que deixaram de ser elegíveis. A data igual também regrava porque a janela depende do dia: na virada do mês, o mesmo conjunto produz competências diferentes.
+
+### `open_finance_webhook_events` (SPEC-85, SPEC-119)
+
+Eventos recebidos pelo webhook da Pluggy, deduplicados por `event_id` com *fencing* por `claim_token`. A SPEC-119 (migração `0022`) acrescenta o estado `failed`, as tentativas e o último erro.
+
+| Coluna         | Tipo        | Observação                                                                                   |
+| -------------- | ----------- | -------------------------------------------------------------------------------------------- |
+| `event_id`     | uuid        | PK; o `eventId` da Pluggy                                                                    |
+| `event`        | text        | tipo do evento (`item/updated`, …)                                                           |
+| `item_id`      | uuid        | item da Pluggy; o dono é o da conexão com o mesmo `item_id` no ambiente (sem `user_id`)      |
+| `status`       | text        | `processing`, `processed` ou `failed`                                                        |
+| `claim_token`  | uuid        | dono do *claim*; concluir ou marcar falha exige o mesmo token em `processing`                |
+| `claimed_at`   | timestamptz | início do *claim* atual                                                                      |
+| `received_at`  | timestamptz | primeira entrega                                                                             |
+| `processed_at` | timestamptz | conclusão                                                                                    |
+| `attempts`     | integer     | vezes que o evento foi reivindicado; padrão `1`                                              |
+| `last_error`   | text        | código curto da última falha, só em `failed`                                                 |
+
+`CHECK`s: `open_finance_webhook_events_status_values` (`status IN ('processing', 'processed', 'failed')`), `open_finance_webhook_events_attempts_positive` (`attempts >= 1`), `open_finance_webhook_events_last_error_values` (`last_error IN ('rate-limited', 'provider-error', 'item-not-found', 'item-rejected', 'sync-failed')`) e `open_finance_webhook_events_failed_has_error` (`(status = 'failed') = (last_error IS NOT NULL)`). Índice `open_finance_webhook_events_received_at_idx` em `received_at`, para a listagem. Os eventos gravados antes da migração ficam com `attempts = 1` e `last_error = null`.
+
+Estados: um evento novo entra `processing`. Sucesso (inclusive coleta com `LOGIN_ERROR` ou `OUTDATED`) e evento ignorado vão a `processed`; exceção no processamento vai a `failed` com o código (`failWebhookEvent`), sem apagar a linha. Uma nova entrega da Pluggy reivindica `failed` ou `processing` com *claim* de 300 s ou mais; o reprocessamento manual, `failed` ou `processing` com *claim* de 15 min ou mais. Os dois somam uma tentativa e limpam `last_error`. Um evento em `processing` há 15 min ou mais aparece como falha (`processing-timeout`) só na leitura.
 
 ## Regras de integridade
 

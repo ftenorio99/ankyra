@@ -81,6 +81,22 @@ describe("Hoje (SPEC-48, CA1, CA8, CA9, CA10, CA11, CA12, CA14)", () => {
     );
   });
 
+  it("SPEC-118 CA15: link Finanças na seção Patrimônio na estratégia, depois de Evolução", async () => {
+    await renderWith();
+    const section = screen
+      .getByRole("heading", { name: "Patrimônio na estratégia" })
+      .closest("section")!;
+    const links = Array.from(section.querySelectorAll("a"));
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/evolucao",
+      "/financas",
+    ]);
+    expect(screen.getByRole("link", { name: /Finanças/ })).toHaveAttribute(
+      "href",
+      "/financas",
+    );
+  });
+
   it("CA9: quatro blocos com atual e alvo, cada um com sua barra", async () => {
     await renderWith();
     expect(screen.getAllByRole("img")).toHaveLength(4);

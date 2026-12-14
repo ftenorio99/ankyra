@@ -1,0 +1,67 @@
+/* Lista de eventos do Open Finance (SPEC-119): linha de lista do DESIGN.md. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line2);
+  font-size: 15px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.institution {
+  display: block;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.status {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.detail {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.reason {
+  flex-basis: 100%;
+  color: var(--soft);
+}
+
+.action {
+  flex-basis: 100%;
+  padding-top: 4px;
+}
+
+.message {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.message:empty {
+  display: none;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--soft);
+}

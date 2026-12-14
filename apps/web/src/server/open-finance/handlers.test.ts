@@ -284,6 +284,8 @@ describe("conteúdo das respostas (CA19)", () => {
       "accountsStatus",
       "accountsSyncedAt",
       "connectorName",
+      "creditCardsStatus",
+      "creditCardsSyncedAt",
       "executionStatus",
       "id",
       "imported",
@@ -291,7 +293,11 @@ describe("conteúdo das respostas (CA19)", () => {
       "lastAcquired",
       "lastRejected",
       "lastSyncedAt",
+      "loansStatus",
+      "loansSyncedAt",
       "status",
+      "transactionsStatus",
+      "transactionsSyncedAt",
     ]);
   });
 });

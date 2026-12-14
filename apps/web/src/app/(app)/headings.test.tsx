@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import LearnPage from "./aprender/page";
 import PortfolioPage from "./carteira/page";
 import EvolutionPage from "./evolucao/page";
+import FinancesPage from "./financas/page";
 import TodayPage from "./page";
 import PlanPage from "./plano/page";
 import SignalsPage from "./sinais/page";
@@ -21,6 +22,35 @@ vi.mock("../../server/open-finance/session-connections", () => ({
 vi.mock("../../server/finances/session-finances", () => ({
   loadSessionFinances: async () => ({
     caixa: { totalCents: 0, syncedAt: null, stale: false, accounts: 0 },
+    cartoes: { items: [] },
+    emprestimos: {
+      state: "unavailable",
+      notice: "Empréstimos ainda não sincronizados nas conexões.",
+      authorizationNeeded: false,
+      syncedAt: null,
+      totalOutstandingCents: 0,
+      totalInstallmentCents: 0,
+      incompleteCount: 0,
+      items: [],
+    },
+    mes: { current: null, previous: null },
+    obrigacoes: {
+      considered: false,
+      dueTotalCents: null,
+      incomplete: false,
+      outdated: false,
+      items: [],
+    },
+    estado: {
+      state: "incomplete",
+      alerts: [],
+      resources: {
+        accounts: "no_connection",
+        creditCards: "no_connection",
+        loans: "no_connection",
+        transactions: "no_connection",
+      },
+    },
   }),
 }));
 vi.mock("../../server/open-finance/session-investments", () => ({
@@ -35,6 +65,7 @@ vi.mock("../../server/plan/session-plan", () => ({
   loadSessionPlan: async () => ({
     status: "ready",
     defaultContributionCents: 500_000,
+    suggestion: null,
     simulation: {
       competence: "2026-11",
       planType: "contribution",
@@ -141,6 +172,7 @@ const PAGES = [
   ["Sinais", SignalsPage],
   ["Evolução", EvolutionPage],
   ["Aprender", LearnPage],
+  ["Finanças", FinancesPage],
 ] as const;
 
 describe("títulos das telas", () => {

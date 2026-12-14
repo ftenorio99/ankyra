@@ -15,4 +15,13 @@ describe("Section (CA2)", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("conteúdo")).toBeInTheDocument();
   });
+
+  it("aceita uma âncora opcional (SPEC-118)", () => {
+    const { container } = render(
+      <Section label="Open Finance" id="open-finance">
+        <p>conexões</p>
+      </Section>,
+    );
+    expect(container.querySelector("section#open-finance")).not.toBeNull();
+  });
 });

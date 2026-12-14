@@ -4,8 +4,18 @@ import type { Database } from "../../db/client";
 import { user } from "../../db/schema";
 import type { PluggyConfig } from "./config";
 import type { PluggyClient, PluggyResource } from "./client";
-import { normalizeAccount } from "./accounts";
+import {
+  ACCOUNT_KIND_RESOURCE,
+  type AccountValues,
+  accountResource,
+  normalizeAccount,
+  withBill,
+} from "./accounts";
+import { civilDateInSaoPaulo } from "../../lib/civil-date";
 import { replaceAccounts } from "./accounts-repository";
+import { collectTransactions } from "./cash-flow-sync";
+import { normalizeLoan } from "./loans";
+import { replaceLoans } from "./loans-repository";
 import { convertInvestmentMoney } from "./money";
 import {
   ConnectionConflictError,
@@ -16,7 +26,9 @@ import {
   type InvestmentValues,
 } from "./repository";
 import {
+  IGNORED_RECORD,
   collectResource,
+  collectResources,
   detailCollected,
   fetchAllPages,
   nestedResource,
@@ -152,8 +164,14 @@ export type SyncResult = {
   syncedAt: Date | null;
   investments: number;
   rejected: number;
-  /** Coleta das contas (SPEC-113); nunca derruba os investimentos. */
+  /** Coleta das contas de depósito (SPEC-113); nunca derruba os investimentos. */
   accounts: ResourceOutcome;
+  /** Coleta dos cartões (SPEC-115), da mesma busca das contas. */
+  creditCards: ResourceOutcome;
+  /** Coleta dos empréstimos (SPEC-116), depois das contas. */
+  loans: ResourceOutcome;
+  /** Totais do fluxo de caixa do mês (SPEC-117), depois das contas. */
+  transactions: ResourceOutcome;
 };
 
 /**
@@ -374,29 +392,105 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     throw error;
   }
 
-  // 6. Contas (SPEC-113), depois dos investimentos e com a conexão gravada.
-  // `collectResource` nunca lança: a falha fica em `accounts_status`.
-  const accounts = await collectResource({
+  // 6. Contas de depósito (SPEC-113) e cartões (SPEC-115), depois dos
+  // investimentos e com a conexão gravada: uma só busca em `/accounts`, com
+  // estado e troca do conjunto por produto. Os cartões levam a fatura relevante
+  // de `GET /bills`, buscada cartão a cartão antes da troca do conjunto: uma
+  // falha nela vale só para os cartões. `collectResources` nunca lança: a
+  // falha fica em `accounts_status` / `credit_cards_status`.
+  const today = civilDateInSaoPaulo(now());
+  const outcomes = await collectResources<AccountValues>({
     db,
     item,
     itemId,
     connectionId: result.connection.id,
-    resource: "accounts",
+    resources: ["accounts", "credit_cards"],
     fetchPage: (page) => client.listAccounts(itemId, page),
-    normalize: normalizeAccount,
-    save: (values, observedAt) =>
+    classify: accountResource,
+    normalize: (resource, record, observedAt) => {
+      const value = normalizeAccount(record, observedAt);
+      return value && ACCOUNT_KIND_RESOURCE[value.kind] === resource
+        ? value
+        : null;
+    },
+    prepare: async (resource, values) => {
+      if (resource !== "credit_cards") return values;
+      const cards: AccountValues[] = [];
+      // Em sequência: um `429` interrompe as demais buscas.
+      for (const card of values) {
+        const bills = await fetchAllPages((page) =>
+          client.listBills(card.sourceAccountId, page),
+        );
+        cards.push(withBill(card, bills, today));
+      }
+      return cards;
+    },
+    save: (resource, values, observedAt) =>
       replaceAccounts(db, {
         userId,
         itemId,
         connectionId: result.connection.id,
+        kind: resource === "credit_cards" ? "credit_card" : "deposit",
         observedAt,
         accounts: values,
       }),
   });
+  const accounts = outcomes.accounts ?? { status: "skipped" };
+  const creditCards = outcomes.credit_cards ?? { status: "skipped" };
 
-  // A conexão devolvida reflete o estado das contas depois da coleta.
+  // 7. Empréstimos (SPEC-116), depois das contas. Com a Pluggy limitando as
+  // chamadas (`429` em `/accounts`), não são tentados nesta execução.
+  const accountsRateLimited =
+    (accounts.status === "failed" && accounts.rateLimited === true) ||
+    (creditCards.status === "failed" && creditCards.rateLimited === true);
+  const loans: ResourceOutcome = accountsRateLimited
+    ? { status: "skipped" }
+    : await collectResource({
+        db,
+        item,
+        itemId,
+        connectionId: result.connection.id,
+        resource: "loans",
+        fetchPage: (page) => client.listLoans(itemId, page),
+        normalize: (record, observedAt) => {
+          const value = normalizeLoan(record, observedAt);
+          return value === "ignored" ? IGNORED_RECORD : value;
+        },
+        save: (values, observedAt) =>
+          replaceLoans(db, {
+            userId,
+            itemId,
+            connectionId: result.connection.id,
+            observedAt,
+            loans: values,
+          }),
+      });
+
+  // 8. Transações (SPEC-117): totais do fluxo de caixa do mês sobre o último
+  // conjunto válido de contas de depósito, mesmo que a etapa das contas tenha
+  // falhado agora. Depois de um `429` (nas contas ou nos empréstimos) não são
+  // tentadas: o lote já vai parar.
+  const rateLimited =
+    accountsRateLimited ||
+    (loans.status === "failed" && loans.rateLimited === true);
+  const transactions: ResourceOutcome = rateLimited
+    ? { status: "skipped" }
+    : await collectTransactions({
+        db,
+        client,
+        item,
+        itemId,
+        userId,
+        connectionId: result.connection.id,
+        now: now(),
+      });
+
+  // A conexão devolvida reflete o estado dos recursos depois da coleta.
   const connection =
-    accounts.status === "skipped"
+    accounts.status === "skipped" &&
+    creditCards.status === "skipped" &&
+    loans.status === "skipped" &&
+    transactions.status === "skipped"
       ? result.connection
       : ((await findConnectionById(db, result.connection.id).catch(
           () => null,
@@ -412,5 +506,8 @@ export async function syncConnection(input: SyncInput): Promise<SyncResult> {
     investments: result.investments,
     rejected,
     accounts,
+    creditCards,
+    loans,
+    transactions,
   };
 }

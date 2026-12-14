@@ -1,4 +1,4 @@
-import { Section } from "../../../components";
+import { ActionLink, Section } from "../../../components";
 import { loadSessionPreferences } from "../../../server/preferences/session-preferences";
 import { SignOutButton } from "../sign-out-button";
 import screen from "../screen.module.css";
@@ -8,7 +8,7 @@ import { ThemeSettings } from "./theme-settings";
 
 export const metadata = { title: PERFIL_TEXT.title };
 
-/** Perfil (`/perfil`): tema, plano, versão da metodologia, avisos e saída. */
+/** Perfil (`/perfil`): tema, plano, metodologia, Open Finance, avisos e saída. */
 export default async function ProfilePage() {
   const prefs = await loadSessionPreferences();
   return (
@@ -25,6 +25,7 @@ export default async function ProfilePage() {
         <PlanPreferencesForm
           initial={{
             defaultContributionCents: prefs.defaultContributionCents,
+            reserveCents: prefs.reserveCents,
             minOrderCents: prefs.minOrderCents,
             roundLotCents: prefs.roundLotCents,
           }}
@@ -35,6 +36,12 @@ export default async function ProfilePage() {
         <p
           className={screen.plain}
         >{`Metodologia ${prefs.methodologyVersion}`}</p>
+      </Section>
+
+      <Section label={PERFIL_TEXT.openFinanceLegend}>
+        <ActionLink href="/perfil/eventos">
+          {PERFIL_TEXT.webhookEvents}
+        </ActionLink>
       </Section>
 
       <Section label="Avisos">

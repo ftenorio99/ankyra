@@ -171,7 +171,7 @@ O caixa disponível é a soma dos saldos das contas de depósito (conta corrente
 `aporte sugerido = max(0, caixa disponível (RN-26) − reserva − obrigações próximas (RN-28))`, em centavos, arredondado para baixo ao real inteiro. A reserva é um valor fixo das preferências (padrão R$ 0). Enquanto não houver dados de obrigações, o termo vale zero e a tela diz que obrigações não foram consideradas. A sugestão só preenche o campo do aporte quando o usuário a aceita; nunca substitui um valor digitado e não muda o cálculo das ordens.
 
 ### RN-28 Obrigações próximas
-Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um empréstimo. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
+Uma obrigação é a fatura a vencer de um cartão (a última fatura fechada, com o valor ainda devido; não o limite usado, que inclui parcelas futuras) ou a próxima parcela de um empréstimo. Fatura zerada ou já paga não é obrigação. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
 
 | Estado | Condição |
 |---|---|
@@ -180,10 +180,10 @@ Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um emp
 | Futura | Vencimento depois de hoje + 30 dias |
 | Sem data | A instituição não informou o vencimento |
 
-As obrigações próximas de RN-27 são a soma das vencidas e das próximas.
+As obrigações próximas de RN-27 são a soma das vencidas e das próximas com valor conhecido. Uma fatura vencida sem pagamento registrado tem valor desconhecido, porque a instituição pode só registrar o pagamento no fechamento seguinte: continua vencida, fica fora da soma e deixa as obrigações incompletas. Com pagamento parcial registrado, o restante continua devido. Obrigação vinda de cartões ou empréstimos sincronizados há mais de 7 dias (o limite de RN-26), ou de conexão cuja última coleta desse recurso não foi autorizada ou falhou, é mostrada com a data, fica fora da soma e deixa as obrigações incompletas, como o caixa antigo fica fora do aporte (decisão da SPEC-118).
 
 ### RN-29 Fluxo de caixa do mês
-Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica, também não. Resultado do mês = entradas − saídas.
+Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica pela categoria de mesma titularidade, também não. Transferência para terceiros conta normalmente. Resultado do mês = entradas − saídas. Quando todas ou a maioria das transações lançadas do mês vêm sem categoria, as transferências próprias não são reconhecidas, e o mês informa isso junto com os totais.
 
 ### RN-30 Estado da saúde financeira e alertas
 Os alertas são fatos, nunca recomendações (`linguagem-e-avisos.md`):
@@ -191,11 +191,12 @@ Os alertas são fatos, nunca recomendações (`linguagem-e-avisos.md`):
 | Alerta | Condição | Gravidade |
 |---|---|---|
 | Caixa não cobre as obrigações | Caixa disponível < obrigações próximas | Alta |
-| Liquidez não calculada | Falta saldo ou valor de alguma obrigação próxima | Média |
+| Liquidez não calculada | Falta saldo, ou valor de alguma obrigação vencida ou próxima, ou alguma delas vem de dados antigos ou não atualizados (RN-28) | Média |
 | Saídas maiores que entradas | Resultado do mês (RN-29) < 0 | Média |
-| Cartão com uso alto | Fatura aberta ≥ 80% do limite em algum cartão | Média |
+| Cartão com uso alto | Limite usado ≥ 80% do limite em algum cartão | Média |
 | Parcelas pesam nas entradas | Soma das parcelas mensais ≥ 30% das entradas do mês | Média |
 | Empréstimo com dados incompletos | Empréstimo sem saldo devedor, parcela ou vencimento | Média |
 | Fatura a vencer | Alguma obrigação de cartão no estado "próxima" | Informativa |
+| Mês sem categorias | A maioria das transações lançadas do mês corrente veio sem categoria (RN-29): transferências entre contas próprias podem estar somadas | Informativa |
 
-O estado é **Atenção** com algum alerta alto ou médio, **Incompleto** quando não há conta de depósito sincronizada, e **Estável** nos demais casos.
+O estado é **Incompleto** quando não há conta de depósito sincronizada; senão **Atenção** com algum alerta alto ou médio, e **Estável** nos demais casos (alertas informativos não mudam o estado). Incompleto vem antes de Atenção porque, sem conta de depósito, "Liquidez não calculada" sempre aparece. Os alertas do mês usam o mês corrente; "Caixa não cobre" vale também com obrigações incompletas, porque o total conhecido já é um piso. Os alertas aparecem do mais grave ao informativo e, na mesma gravidade, na ordem da tabela. O "Mês sem categorias" e a regra de frescor das obrigações entraram na SPEC-118.

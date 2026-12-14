@@ -3,7 +3,11 @@ import type { SelicSeries } from "@ankyra/core";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CashDto, FinancesDto } from "../../../server/contracts/finances";
+import type {
+  HealthDto,
+  CashDto,
+  FinancesDto,
+} from "../../../server/contracts/finances";
 import type { ConnectionDto } from "../../../server/contracts/open-finance";
 import type {
   PositionDto,
@@ -14,6 +18,16 @@ import type { PortfolioRisk } from "../../../server/portfolio/session-portfolio"
 import PortfolioPage from "./page";
 import { deviationText } from "./portfolio-blocks";
 
+const NO_HEALTH: HealthDto = {
+  state: "incomplete",
+  alerts: [],
+  resources: {
+    accounts: "no_connection",
+    creditCards: "no_connection",
+    loans: "no_connection",
+    transactions: "no_connection",
+  },
+};
 const loadSessionPositions = vi.fn<() => Promise<PositionsResponse>>();
 vi.mock("../../../server/positions/session-positions", () => ({
   loadSessionPositions: () => loadSessionPositions(),
@@ -30,7 +44,31 @@ const EMPTY_CASH: CashDto = {
   stale: false,
   accounts: 0,
 };
+// Sem cartões nem empréstimos conhecidos: a Carteira não lê estes blocos.
+const NO_CARDS: Omit<FinancesDto, "caixa"> = {
+  cartoes: { items: [] },
+  emprestimos: {
+    state: "unavailable",
+    notice: null,
+    authorizationNeeded: false,
+    syncedAt: null,
+    totalOutstandingCents: 0,
+    totalInstallmentCents: 0,
+    incompleteCount: 0,
+    items: [],
+  },
+  mes: { current: null, previous: null },
+  estado: NO_HEALTH,
+  obrigacoes: {
+    considered: false,
+    dueTotalCents: null,
+    incomplete: false,
+    outdated: false,
+    items: [],
+  },
+};
 const loadSessionFinances = vi.fn<() => Promise<FinancesDto>>(async () => ({
+  ...NO_CARDS,
   caixa: EMPTY_CASH,
 }));
 vi.mock("../../../server/finances/session-finances", () => ({
@@ -124,7 +162,7 @@ beforeEach(() => {
     pendingCount: 0,
   });
   loadSessionConnections.mockResolvedValue([]);
-  loadSessionFinances.mockResolvedValue({ caixa: EMPTY_CASH });
+  loadSessionFinances.mockResolvedValue({ ...NO_CARDS, caixa: EMPTY_CASH });
 });
 
 afterEach(() => {
@@ -474,6 +512,16 @@ describe("Carteira: seção Posições com dados reais (CA19)", () => {
     ).toHaveAttribute("href", "/carteira/posicoes");
   });
 
+  it("SPEC-118 CA15: link Finanças na seção Posições, sempre visível", async () => {
+    render(await PortfolioPage());
+    const section = screen
+      .getByRole("heading", { name: "Posições" })
+      .closest("section")!;
+    const links = Array.from(section.querySelectorAll("a"));
+    expect(links.at(-1)?.getAttribute("href")).toBe("/financas");
+    expect(links.at(-1)?.textContent).toContain("Finanças");
+  });
+
   it("sem posição mostra Nenhuma posição informada e o link Informar posições", async () => {
     render(await PortfolioPage());
     expect(screen.getByText("Nenhuma posição informada.")).toBeInTheDocument();
@@ -541,11 +589,18 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
     lastSyncedAt: "2026-11-21T15:00:00.000Z",
     accountsStatus: "ok",
     accountsSyncedAt: "2026-11-21T15:00:00.000Z",
+    creditCardsStatus: null,
+    creditCardsSyncedAt: null,
+    loansStatus: null,
+    loansSyncedAt: null,
+    transactionsStatus: null,
+    transactionsSyncedAt: null,
   };
 
   it("RN-26: com contas mostra o total e a data DD/MM", async () => {
     loadSessionConnections.mockResolvedValue([CONNECTION]);
     loadSessionFinances.mockResolvedValue({
+      ...NO_CARDS,
       caixa: {
         totalCents: 130_000,
         syncedAt: "2026-11-21T15:00:00.000Z",
@@ -565,6 +620,7 @@ describe("Carteira: caixa disponível (SPEC-113 CA14)", () => {
   it("RN-26: saldo com mais de 7 dias mostra a data e o aviso de antigo", async () => {
     loadSessionConnections.mockResolvedValue([CONNECTION]);
     loadSessionFinances.mockResolvedValue({
+      ...NO_CARDS,
       caixa: {
         totalCents: 130_000,
         syncedAt: "2026-11-12T15:00:00.000Z",
