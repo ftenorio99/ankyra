@@ -62,8 +62,10 @@ export default async function TodayPage() {
               : undefined
           }
         />
-        <ActionLink href="/evolucao">Evolução</ActionLink>
-        <ActionLink href="/financas">Finanças</ActionLink>
+        <div className={styles.actions}>
+          <ActionLink href="/evolucao">Evolução</ActionLink>
+          <ActionLink href="/financas">Finanças</ActionLink>
+        </div>
       </Section>
 
       <Section label="Blocos">

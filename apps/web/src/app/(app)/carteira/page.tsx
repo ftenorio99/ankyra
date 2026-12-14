@@ -114,7 +114,7 @@ export default async function PortfolioPage() {
         {connections.length > 0 && (
           <p className={styles.plain}>{cashLineText(finances.caixa, now)}</p>
         )}
-        <div className={styles.footerAction}>
+        <div className={`${styles.footerAction} ${styles.actions}`}>
           <ActionLink href="/carteira/posicoes">
             {updatedAt === null ? "Informar posições" : "Atualizar posições"}
           </ActionLink>
