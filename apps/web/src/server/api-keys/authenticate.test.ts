@@ -63,7 +63,6 @@ describe("autenticação por chave (SPEC-95)", () => {
       ["PUT", "/api/posicoes"],
       ["PATCH", "/api/preferencias"],
       ["POST", "/api/plano/concluir"],
-      ["POST", "/api/plano/simular"],
       ["POST", "/api/plano/fechamentos/2026-12/reabrir"],
       ["GET", "/api/preferencias"],
       ["GET", "/api/open-finance/conexoes"],
@@ -75,6 +74,13 @@ describe("autenticação por chave (SPEC-95)", () => {
         status: "forbidden",
       });
     }
+  });
+
+  it("SPEC-96 CA1: chave válida em POST /api/plano/simular passa", async () => {
+    const { key, authenticate } = await setup();
+    expect(await authenticate(ask(key, "POST", "/api/plano/simular"))).toEqual({
+      status: "ok",
+    });
   });
 
   it("CA9: chave inválida numa rota fora da lista responde 401, não 403", async () => {
