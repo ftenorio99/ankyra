@@ -68,6 +68,26 @@ export function accountsStatusLabel(
   return null;
 }
 
+/**
+ * Estado dos cartões da conexão (SPEC-115), ao lado do das contas. `ok` e nulo
+ * não acrescentam nada.
+ */
+export function creditCardsStatusLabel(
+  status: ConnectionDto["creditCardsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar cartões";
+  if (status === "failed") return "cartões não atualizados na última tentativa";
+  return null;
+}
+
+/** Contas ou cartões precisam de nova autorização: um só "Reautorizar". */
+export function needsReauthorization(connection: ConnectionDto): boolean {
+  return (
+    connection.accountsStatus === "not_authorized" ||
+    connection.creditCardsStatus === "not_authorized"
+  );
+}
+
 /** Rótulo de uma conexão: estado atual, último conjunto válido e resultado da última tentativa. */
 function connectionLabel(connection: ConnectionDto): string {
   const state = currentStateLabel(connection);
@@ -89,6 +109,8 @@ function connectionLabel(connection: ConnectionDto): string {
   }
   const accounts = accountsStatusLabel(connection.accountsStatus);
   if (accounts !== null) parts.push(accounts);
+  const cards = creditCardsStatusLabel(connection.creditCardsStatus);
+  if (cards !== null) parts.push(cards);
   return parts.join(" · ");
 }
 
@@ -301,7 +323,7 @@ export function ConnectInstitution({
                     Sincronizar novamente
                   </SecondaryButton>
                 )}
-                {connection.accountsStatus === "not_authorized" &&
+                {needsReauthorization(connection) &&
                   connection.status !== "LOGIN_ERROR" && (
                     <>
                       {" "}

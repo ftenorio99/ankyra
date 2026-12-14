@@ -394,6 +394,11 @@ export const connections = pgTable(
     // falha num recurso não derruba os investimentos nem os outros recursos.
     accountsStatus: text("accounts_status"),
     accountsSyncedAt: timestamp("accounts_synced_at", { withTimezone: true }),
+    /** Estado da coleta dos cartões (SPEC-115), como `accounts_status`. */
+    creditCardsStatus: text("credit_cards_status"),
+    creditCardsSyncedAt: timestamp("credit_cards_synced_at", {
+      withTimezone: true,
+    }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -407,6 +412,10 @@ export const connections = pgTable(
     check(
       "connections_accounts_status_values",
       sql`${table.accountsStatus} IN ('ok', 'not_authorized', 'failed')`,
+    ),
+    check(
+      "connections_credit_cards_status_values",
+      sql`${table.creditCardsStatus} IN ('ok', 'not_authorized', 'failed')`,
     ),
   ],
 );
@@ -496,6 +505,13 @@ export const accounts = pgTable(
     }),
     creditLimitCents: bigint("credit_limit_cents", { mode: "number" }),
     balanceDueDate: date("balance_due_date", { mode: "string" }),
+    // Fatura relevante do cartão (SPEC-115, `GET /bills`): a fechada de
+    // vencimento mais próximo, ou a mais recente. `bill_total_cents` com sinal;
+    // `bill_paid_cents` soma os pagamentos feitos a partir do fechamento.
+    billTotalCents: bigint("bill_total_cents", { mode: "number" }),
+    billPaidCents: bigint("bill_paid_cents", { mode: "number" }),
+    billDueDate: date("bill_due_date", { mode: "string" }),
+    billClosingDate: date("bill_closing_date", { mode: "string" }),
     currencyCode: text("currency_code"),
     observedAt: timestamp("observed_at", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
@@ -518,6 +534,14 @@ export const accounts = pgTable(
     check(
       "accounts_card_fields_only_on_cards",
       sql`${table.kind} = 'credit_card' OR (${table.creditLimitCents} IS NULL AND ${table.balanceDueDate} IS NULL)`,
+    ),
+    check(
+      "accounts_bill_only_on_cards",
+      sql`${table.kind} = 'credit_card' OR (${table.billTotalCents} IS NULL AND ${table.billPaidCents} IS NULL AND ${table.billDueDate} IS NULL AND ${table.billClosingDate} IS NULL)`,
+    ),
+    check(
+      "accounts_bill_needs_due_date",
+      sql`${table.billDueDate} IS NOT NULL OR (${table.billTotalCents} IS NULL AND ${table.billPaidCents} IS NULL AND ${table.billClosingDate} IS NULL)`,
     ),
   ],
 );

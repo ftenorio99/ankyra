@@ -9,13 +9,11 @@ import { createPreferencesRepository } from "../preferences/repository";
 
 /**
  * Obrigações próximas (RN-28) que saem do aporte sugerido. É o único ponto que
- * lê obrigações para a sugestão. Enquanto o `FinancesDto` não tem o bloco
- * `obrigacoes` (SPEC-115 e 116), devolve `null`: "obrigações não consideradas".
+ * lê obrigações para a sugestão: o total do bloco `obrigacoes` (SPEC-115), que
+ * é `null` sem nenhuma fonte conhecida ("obrigações não consideradas").
  */
 export function dueObligationsFrom(finances: FinancesDto): number | null {
-  // Ainda não há bloco `obrigacoes` a ler (a SPEC-115 troca este corpo).
-  void finances;
-  return null;
+  return finances.obrigacoes.dueTotalCents;
 }
 
 /**

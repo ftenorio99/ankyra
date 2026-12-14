@@ -32,6 +32,10 @@ export type ConnectionRow = {
   accountsStatus: "ok" | "not_authorized" | "failed" | null;
   /** Data da origem do último conjunto válido de contas. */
   accountsSyncedAt: Date | null;
+  /** Estado da coleta dos cartões (SPEC-115); nulo = ainda não tentada. */
+  creditCardsStatus: "ok" | "not_authorized" | "failed" | null;
+  /** Data da origem do último conjunto válido de cartões. */
+  creditCardsSyncedAt: Date | null;
 };
 
 /** Campos da conexão a gravar (o `itemId` é a chave do upsert). */
@@ -90,6 +94,8 @@ const connectionColumns = {
   consentExpiresAt: connections.consentExpiresAt,
   accountsStatus: connections.accountsStatus,
   accountsSyncedAt: connections.accountsSyncedAt,
+  creditCardsStatus: connections.creditCardsStatus,
+  creditCardsSyncedAt: connections.creditCardsSyncedAt,
 };
 
 const toConnection = (row: {

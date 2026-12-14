@@ -169,15 +169,19 @@ Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). S
 | `kind`                    | text           | `CHECK IN ('deposit', 'credit_card')`: `BANK` → `deposit`, `CREDIT` → `credit_card`        |
 | `subtype`                 | text, nulo     | como vem da Pluggy (`CHECKING_ACCOUNT`, `SAVINGS_ACCOUNT`, `CREDIT_CARD`)                  |
 | `name`                    | text           | nome do produto; texto com 4 ou mais dígitos vira o rótulo do subtipo                      |
-| `balance_cents`           | bigint, nulo   | depósito: saldo contábil (`closingBalance ?? balance`); cartão: fatura aberta. Com sinal   |
+| `balance_cents`           | bigint, nulo   | depósito: saldo contábil (`closingBalance ?? balance`); cartão: limite usado (inclui parcelas futuras, não é a fatura). Com sinal |
 | `available_balance_cents` | bigint, nulo   | só depósito: saldo disponível (`balance`). Com sinal                                       |
 | `credit_limit_cents`      | bigint, nulo   | só cartão                                                                                  |
-| `balance_due_date`        | date, nulo     | só cartão: vencimento da fatura                                                            |
+| `balance_due_date`        | date, nulo     | só cartão: `creditData.balanceDueDate` (ciclo já fechado); não é lido pelas regras         |
+| `bill_total_cents`        | bigint, nulo   | só cartão (SPEC-115): `totalAmount` da fatura relevante de `GET /bills`. Com sinal; nulo em moeda estrangeira |
+| `bill_paid_cents`         | bigint, nulo   | só cartão: soma dos pagamentos dessa fatura feitos a partir do fechamento; nulo sem valor   |
+| `bill_due_date`           | date, nulo     | só cartão: vencimento dessa fatura; nulo = nenhuma fatura fechada                          |
+| `bill_closing_date`       | date, nulo     | só cartão: fechamento dessa fatura                                                         |
 | `currency_code`           | text, nulo     | moeda não-BRL fica com os valores nulos                                                    |
 | `observed_at`             | timestamptz    | data da origem, igual para o conjunto da conexão                                           |
 | `created_at`, `updated_at` | timestamptz   |                                                                                            |
 
-Índice único `accounts_source_idx` em `(connection_id, source_account_id)` e índice em `user_id`. `CHECK` `accounts_card_fields_only_on_cards`: limite e vencimento só em cartão.
+Índice único `accounts_source_idx` em `(connection_id, source_account_id)` e índice em `user_id`. `CHECK` `accounts_card_fields_only_on_cards`: limite e vencimento só em cartão. A migração `0019` (SPEC-115) acrescenta as colunas `bill_*` com os `CHECK` `accounts_bill_only_on_cards` (fatura só em cartão) e `accounts_bill_needs_due_date` (sem vencimento, nenhuma coluna da fatura). Só a fatura relevante de cada cartão é gravada: nem a lista de faturas, nem lançamentos, pagamento mínimo ou encargos.
 
 **Estado por recurso em `connections`.** Cada recurso coletado além dos investimentos tem duas colunas, no padrão `<recurso>_status` e `<recurso>_synced_at`:
 
@@ -185,6 +189,8 @@ Contas do Open Finance: de depósito (`deposit`) e de cartão (`credit_card`). S
 - `<recurso>_synced_at`: timestamptz, nulo. Data da origem do último conjunto válido do recurso; a troca do conjunto é monotônica por ela.
 
 A SPEC-113 cria `accounts_status` e `accounts_synced_at`. Uma falha num recurso grava só o status e mantém o último conjunto válido; os investimentos não são afetados.
+
+A SPEC-115 (migração `0019`) cria `credit_cards_status` e `credit_cards_synced_at`, o estado dos cartões (produto `CREDIT_CARDS` da Pluggy). A troca do conjunto em `accounts` passa a ser **por `kind`**: as contas de depósito (`kind = 'deposit'`) seguem `accounts_status`/`accounts_synced_at`, e os cartões (`kind = 'credit_card'`), `credit_cards_status`/`credit_cards_synced_at`. Cada troca apaga e regrava só as linhas do seu `kind`, com monotonicidade pela coluna `*_synced_at` daquele `kind`, sob a mesma trava por `itemId`. O `observed_at` de cada linha é a data da origem do seu produto.
 
 ## Regras de integridade
 

@@ -32,6 +32,7 @@ function deposit(
     availableBalanceCents: cents,
     creditLimitCents: null,
     balanceDueDate: null,
+    bill: null,
     currencyCode: "BRL",
     observedAt,
   };
@@ -48,13 +49,56 @@ async function seed(
     .values({ userId: USER, itemId, environment, status: "UPDATED" })
     .returning({ id: connections.id });
   if (values.length === 0) return;
+  const deposits = values.filter((value) => value.kind === "deposit");
+  const cards = values.filter((value) => value.kind === "credit_card");
   await replaceAccounts(db, {
+    kind: "deposit",
     userId: USER,
     itemId,
     connectionId: row!.id,
     observedAt,
-    accounts: values,
+    accounts: deposits,
   });
+  if (cards.length > 0) {
+    await replaceAccounts(db, {
+      kind: "credit_card",
+      userId: USER,
+      itemId,
+      connectionId: row!.id,
+      observedAt,
+      accounts: cards,
+    });
+  }
+}
+
+/**
+ * Cartão com a fatura a vencer (`GET /bills`) de `billCents`. O limite usado é
+ * maior que a fatura (parcelas futuras) e não entra nas obrigações (RN-28).
+ */
+function card(
+  id: string,
+  billCents: number,
+  billDueDate: string,
+  observedAt: Date,
+): AccountValues {
+  return {
+    sourceAccountId: id,
+    kind: "credit_card",
+    subtype: "CREDIT_CARD",
+    name: `Cartão ${id}`,
+    balanceCents: billCents + 77_700,
+    availableBalanceCents: null,
+    creditLimitCents: 1_000_000,
+    balanceDueDate: null,
+    bill: {
+      totalCents: billCents,
+      paidCents: 0,
+      dueDate: billDueDate,
+      closingDate: "2026-12-01",
+    },
+    currencyCode: "BRL",
+    observedAt,
+  };
 }
 
 async function setReserve(cents: number) {
@@ -157,16 +201,74 @@ describe("loadContributionSuggestion (SPEC-114 CA8)", () => {
   });
 });
 
-describe("dueObligationsFrom (SPEC-114 CA9)", () => {
-  it("RN-28: sem o bloco obrigacoes no FinancesDto, devolve null", () => {
+describe("aporte sugerido com as faturas (SPEC-115 CA12)", () => {
+  it("RN-27: desconta as faturas próximas; a vencida sem pagamento registrado tem valor desconhecido (RN-28)", async () => {
+    const at = new Date(NOW.getTime() - DAY);
+    await seed("item-1", "sandbox", at, [
+      deposit("a", 200_000, at),
+      card("vencido", 30_000, "2026-12-10", at),
+      card("proximo", 20_000, "2026-12-20", at),
+      card("zerado", 0, "2026-12-01", at),
+    ]);
+    await setReserve(50_000);
+    // A vencida sem pagamento registrado fica fora da soma (pode já estar paga).
+    expect(await loadContributionSuggestion(db, USER, SANDBOX)).toEqual({
+      status: "available",
+      suggestedCents: 130_000,
+      availableCashCents: 200_000,
+      reserveCents: 50_000,
+      dueObligationsCents: 20_000,
+      obligationsConsidered: true,
+      syncedAt: at.toISOString(),
+    });
+  });
+
+  it("RN-27: sem cartões conhecidos as obrigações seguem não consideradas", async () => {
+    const at = new Date(NOW.getTime() - DAY);
+    await seed("item-1", "sandbox", at, [deposit("a", 200_000, at)]);
+    await setReserve(50_000);
+    expect(await loadContributionSuggestion(db, USER, SANDBOX)).toMatchObject({
+      status: "available",
+      suggestedCents: 150_000,
+      dueObligationsCents: null,
+      obligationsConsidered: false,
+    });
+  });
+});
+
+describe("dueObligationsFrom (SPEC-114 CA9, SPEC-115)", () => {
+  const caixa = {
+    totalCents: 800_000,
+    syncedAt: NOW.toISOString(),
+    stale: false,
+    accounts: 1,
+  };
+
+  it("RN-28: obrigações não consideradas devolvem null", () => {
     const finances: FinancesDto = {
-      caixa: {
-        totalCents: 800_000,
-        syncedAt: NOW.toISOString(),
-        stale: false,
-        accounts: 1,
+      caixa,
+      cartoes: { items: [] },
+      obrigacoes: {
+        considered: false,
+        dueTotalCents: null,
+        incomplete: false,
+        items: [],
       },
     };
     expect(dueObligationsFrom(finances)).toBeNull();
+  });
+
+  it("RN-28: devolve o total das obrigações vencidas e próximas", () => {
+    const finances: FinancesDto = {
+      caixa,
+      cartoes: { items: [] },
+      obrigacoes: {
+        considered: true,
+        dueTotalCents: 12_345,
+        incomplete: false,
+        items: [],
+      },
+    };
+    expect(dueObligationsFrom(finances)).toBe(12_345);
   });
 });

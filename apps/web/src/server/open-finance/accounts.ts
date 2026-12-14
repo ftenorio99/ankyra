@@ -1,6 +1,15 @@
-import type { PluggyResource } from "./client";
-import { convertAccountMoney } from "./money";
-import { nestedResource, resourceString } from "./resource-sync";
+import {
+  type CreditCardBill,
+  type CreditCardBillInput,
+  selectCreditCardBill,
+} from "@ankyra/core";
+import type { PluggyBill, PluggyResource } from "./client";
+import { centsFrom, convertAccountMoney, signedCentsFrom } from "./money";
+import {
+  type SyncedResource,
+  nestedResource,
+  resourceString,
+} from "./resource-sync";
 
 /**
  * Normalização das contas do agregador (SPEC-113). Só os campos que as regras
@@ -15,14 +24,16 @@ export type AccountValues = {
   kind: AccountKind;
   subtype: string | null;
   name: string;
-  /** Depósito: saldo contábil; cartão: fatura aberta. Com sinal. */
+  /** Depósito: saldo contábil; cartão: limite usado (não é a fatura). Com sinal. */
   balanceCents: number | null;
   /** Só depósito: saldo disponível. Com sinal. */
   availableBalanceCents: number | null;
   /** Só cartão. */
   creditLimitCents: number | null;
-  /** Só cartão: vencimento da fatura, `AAAA-MM-DD`. */
+  /** Só cartão: `creditData.balanceDueDate` (ciclo já fechado), `AAAA-MM-DD`. */
   balanceDueDate: string | null;
+  /** Só cartão: a fatura relevante de `GET /bills` (SPEC-115); `null` = nenhuma. */
+  bill: CreditCardBill | null;
   currencyCode: string;
   observedAt: Date;
 };
@@ -38,6 +49,24 @@ const SUBTYPE_LABEL: Record<string, string> = {
   CREDIT_CARD: "Cartão de crédito",
 };
 
+/**
+ * Recurso com estado próprio de cada tipo de conta (SPEC-115): as contas de
+ * depósito são o produto `ACCOUNTS` e os cartões, `CREDIT_CARDS`.
+ */
+export const ACCOUNT_KIND_RESOURCE = {
+  deposit: "accounts",
+  credit_card: "credit_cards",
+} as const satisfies Record<AccountKind, SyncedResource>;
+
+/** Recurso de uma conta da Pluggy pelo `type`; tipo desconhecido dá `null`. */
+export function accountResource(
+  resource: PluggyResource,
+): SyncedResource | null {
+  const type = resourceString(resource, "type");
+  const kind = type ? KIND_BY_TYPE[type] : undefined;
+  return kind ? ACCOUNT_KIND_RESOURCE[kind] : null;
+}
+
 // Uma sequência de 4 ou mais dígitos pode ser número de conta ou de cartão.
 const LOOKS_LIKE_NUMBER = /\d{4,}/;
 
@@ -48,8 +77,12 @@ function accountName(resource: PluggyResource, subtype: string | null): string {
   return (subtype && SUBTYPE_LABEL[subtype]) || "Conta";
 }
 
-/** Data civil `AAAA-MM-DD` válida (aceita o sufixo de horário); senão `null`. */
-function civilDate(value: unknown): string | null {
+/**
+ * Data civil `AAAA-MM-DD` válida (aceita o sufixo de horário); senão `null`.
+ * Lê só a parte da data, sem converter fuso: a Pluggy manda `T00:00:00.000Z` nos
+ * conectores reais e `T03:00:00.000Z` no sandbox, e a data é a mesma.
+ */
+export function civilDate(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const match = /^(\d{4})-(\d{2})-(\d{2})(T.*)?$/.exec(value.trim());
   if (!match) return null;
@@ -71,7 +104,8 @@ function civilDate(value: unknown): string | null {
  * conta de depósito em BRL sem `balance` nem `closingBalance`).
  * Na conta de depósito, o disponível vem de `balance` e o contábil de
  * `bankData.closingBalance ?? balance`; `automaticallyInvestedBalance` não é
- * lido. No cartão, `balance` é a fatura aberta.
+ * lido. No cartão, `balance` é o limite usado (inclui parcelas futuras), não a
+ * fatura: a fatura vem de `GET /bills` (`withBill`).
  */
 export function normalizeAccount(
   resource: PluggyResource,
@@ -114,6 +148,7 @@ export function normalizeAccount(
       availableBalanceCents: money.balanceCents,
       creditLimitCents: null,
       balanceDueDate: null,
+      bill: null,
     };
   }
   return {
@@ -124,5 +159,71 @@ export function normalizeAccount(
     balanceDueDate: civilDate(
       nestedResource(resource, "creditData").balanceDueDate,
     ),
+    bill: null,
   };
+}
+
+/** Fatura recusada: a coleta dos cartões vira `failed`, sem trocar o conjunto. */
+export class BillRejectedError extends Error {
+  constructor() {
+    super("fatura de cartão recusada");
+    this.name = "BillRejectedError";
+  }
+}
+
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+
+/**
+ * Normaliza uma fatura da Pluggy (SPEC-115). Lança `BillRejectedError` (sem dados
+ * da fatura na mensagem) com vencimento ausente ou inválido, fechamento
+ * inválido, moeda inválida ou valor malformado. Moeda estrangeira válida deixa
+ * os valores nulos (valor não informado), como nas contas.
+ */
+export function normalizeBill(
+  bill: PluggyBill,
+  cardCurrency: string,
+): CreditCardBillInput {
+  const dueDate = civilDate(bill.dueDate);
+  if (dueDate === null) throw new BillRejectedError();
+  const closingDate =
+    bill.billClosingDate === null || bill.billClosingDate === undefined
+      ? null
+      : civilDate(bill.billClosingDate);
+  if (bill.billClosingDate && closingDate === null) {
+    throw new BillRejectedError();
+  }
+  const currency = (bill.totalAmountCurrencyCode ?? cardCurrency)
+    .trim()
+    .toUpperCase();
+  if (!CURRENCY_CODE.test(currency)) throw new BillRejectedError();
+  if (currency !== "BRL") {
+    return { totalCents: null, dueDate, closingDate, payments: [] };
+  }
+  const total = signedCentsFrom(bill.totalAmount);
+  if (!total.ok) throw new BillRejectedError();
+  const payments = (bill.payments ?? []).map((payment) => {
+    const paymentCurrency = (payment.currencyCode ?? currency)
+      .trim()
+      .toUpperCase();
+    const amount = centsFrom(payment.amount);
+    if (!amount.ok) throw new BillRejectedError();
+    return {
+      amountCents: paymentCurrency === "BRL" ? amount.cents : null,
+      paymentDate: civilDate(payment.paymentDate),
+    };
+  });
+  return { totalCents: total.cents, dueDate, closingDate, payments };
+}
+
+/**
+ * O cartão com a fatura relevante (RN-28) escolhida entre as faturas da Pluggy,
+ * na data civil `today`. Lança `BillRejectedError` com uma fatura recusada.
+ */
+export function withBill(
+  card: AccountValues,
+  bills: readonly PluggyBill[],
+  today: string,
+): AccountValues {
+  const inputs = bills.map((bill) => normalizeBill(bill, card.currencyCode));
+  return { ...card, bill: selectCreditCardBill(inputs, today) };
 }

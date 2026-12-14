@@ -207,6 +207,9 @@ export type SeedAccount = {
   name?: string;
   balanceCents: number | null;
   availableBalanceCents?: number | null;
+  /** Só cartão (SPEC-115): a fatura de `GET /bills`, total e vencimento. */
+  billTotalCents?: number | null;
+  billDueDate?: string | null;
 };
 
 /**
@@ -239,8 +242,8 @@ export async function seedOpenFinanceAccounts(
     ]);
     for (const account of accounts) {
       await client.query(
-        `INSERT INTO accounts (connection_id, user_id, source_account_id, kind, subtype, name, balance_cents, available_balance_cents, currency_code, observed_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'BRL', $9)`,
+        `INSERT INTO accounts (connection_id, user_id, source_account_id, kind, subtype, name, balance_cents, available_balance_cents, currency_code, observed_at, bill_total_cents, bill_paid_cents, bill_due_date)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'BRL', $9, $10, $11, $12)`,
         [
           connectionId,
           userId,
@@ -253,6 +256,9 @@ export async function seedOpenFinanceAccounts(
             ? account.balanceCents
             : account.availableBalanceCents,
           observedAt,
+          account.billTotalCents ?? null,
+          account.billDueDate ? 0 : null,
+          account.billDueDate ?? null,
         ],
       );
     }
@@ -267,6 +273,19 @@ export async function setAccountsStatus(
   await withClient(async (client) => {
     await client.query(
       `UPDATE connections SET accounts_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
+      [status, email],
+    );
+  });
+}
+
+/** Muda `credit_cards_status` das conexões do usuário no banco de e2e (SPEC-115). */
+export async function setCreditCardsStatus(
+  email: string,
+  status: "ok" | "not_authorized" | "failed" | null,
+): Promise<void> {
+  await withClient(async (client) => {
+    await client.query(
+      `UPDATE connections SET credit_cards_status = $1 WHERE user_id IN (SELECT id FROM "user" WHERE email = $2)`,
       [status, email],
     );
   });

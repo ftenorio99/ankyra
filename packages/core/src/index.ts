@@ -9,6 +9,7 @@ export {
 export {
   type CivilDate,
   type Competence,
+  addDays,
   addMonths,
   competenceFromDate,
   isCivilDate,
@@ -139,3 +140,22 @@ export {
   type SuggestedContributionInput,
   suggestedContribution,
 } from "./suggested-contribution";
+export {
+  OBLIGATION_HORIZON_DAYS,
+  type Obligation,
+  type ObligationSource,
+  type ObligationState,
+  classifyObligation,
+  dueObligationsIncomplete,
+  dueObligationsTotal,
+} from "./obligations";
+export {
+  type CreditCard,
+  type CreditCardBill,
+  type CreditCardBillInput,
+  type CreditCardBillPayment,
+  type CreditCardSummary,
+  creditCardObligation,
+  selectCreditCardBill,
+  summarizeCreditCard,
+} from "./credit-cards";

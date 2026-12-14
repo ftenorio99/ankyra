@@ -171,7 +171,7 @@ O caixa disponível é a soma dos saldos das contas de depósito (conta corrente
 `aporte sugerido = max(0, caixa disponível (RN-26) − reserva − obrigações próximas (RN-28))`, em centavos, arredondado para baixo ao real inteiro. A reserva é um valor fixo das preferências (padrão R$ 0). Enquanto não houver dados de obrigações, o termo vale zero e a tela diz que obrigações não foram consideradas. A sugestão só preenche o campo do aporte quando o usuário a aceita; nunca substitui um valor digitado e não muda o cálculo das ordens.
 
 ### RN-28 Obrigações próximas
-Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um empréstimo. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
+Uma obrigação é a fatura a vencer de um cartão (a última fatura fechada, com o valor ainda devido; não o limite usado, que inclui parcelas futuras) ou a próxima parcela de um empréstimo. Fatura zerada ou já paga não é obrigação. O estado depende do vencimento, contado em dias corridos no fuso `America/Sao_Paulo`:
 
 | Estado | Condição |
 |---|---|
@@ -180,7 +180,7 @@ Uma obrigação é a fatura aberta de um cartão ou a próxima parcela de um emp
 | Futura | Vencimento depois de hoje + 30 dias |
 | Sem data | A instituição não informou o vencimento |
 
-As obrigações próximas de RN-27 são a soma das vencidas e das próximas.
+As obrigações próximas de RN-27 são a soma das vencidas e das próximas com valor conhecido. Uma fatura vencida sem pagamento registrado tem valor desconhecido, porque a instituição pode só registrar o pagamento no fechamento seguinte: continua vencida, fica fora da soma e deixa as obrigações incompletas. Com pagamento parcial registrado, o restante continua devido.
 
 ### RN-29 Fluxo de caixa do mês
 Entradas e saídas da competência corrente (`AAAA-MM`) somam só as transações lançadas nas contas de depósito; pendentes, canceladas e recusadas ficam de fora. Compras no cartão não entram (o pagamento da fatura já é a saída), e transferências entre contas do próprio usuário, quando a instituição as identifica, também não. Resultado do mês = entradas − saídas.

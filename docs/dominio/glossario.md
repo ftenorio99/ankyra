@@ -728,6 +728,38 @@ Arquivos: `packages/core/src/cash.ts`; em `apps/web/src`, `db/schema.ts` + migra
 
 Arquivos: `packages/core/src/suggested-contribution.ts`; em `apps/web/src`, `db/schema.ts` + migração `0018_preferences_reserve.sql`, `server/contracts/preferences.ts`, `server/contracts/plan.ts`, `server/preferences/repository.ts`, `server/plan/contribution-suggestion.ts`, `server/plan/session-plan.ts`, `app/(app)/plano/` (`contribution-suggestion.tsx`, `plan-simulator.tsx`, `plan-text.ts`), `app/(app)/perfil/plan-preferences-form.tsx`; no e2e, `tests/e2e/zz-plan-suggestion.spec.ts`, `tests/e2e/perfil.spec.ts` e `tests/e2e/telas/plan-suggestion.spec.ts`.
 
+### Cartões de crédito e faturas (SPEC-115)
+
+| Português                                    | Inglês                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| obrigação                                    | `Obligation` (`source`, `amountCents` ou `null` = valor não informado, `dueDate`)            |
+| origem da obrigação                          | `ObligationSource` (`"credit_card"`; a SPEC-116 acrescenta `"loan"`)                         |
+| estado da obrigação                          | `ObligationState`: vencida `overdue`, próxima `upcoming`, futura `future`, sem data `no_date`, quitada `settled` |
+| quitada                                      | `settled`: data passada sem nada devido (valor 0); é a leitura de "valor maior que zero" de RN-28 e não conta como vencida. No cartão, fatura zerada ou paga é quitada, vencida ou não |
+| classificar a obrigação                      | `classifyObligation(obligation, today)` (RN-28, datas civis de São Paulo)                    |
+| total das obrigações próximas                | `dueObligationsTotal` (vencidas + próximas com valor)                                        |
+| obrigações incompletas                       | `dueObligationsIncomplete` (vencida ou próxima sem valor; RN-30)                             |
+| horizonte das obrigações próximas            | `OBLIGATION_HORIZON_DAYS` (30 dias)                                                          |
+| somar dias a uma data civil                  | `addDays` (`competence.ts`)                                                                  |
+| cartão de crédito                            | `CreditCard` (núcleo); `CardDto` / `cartoes` na API                                          |
+| resumo do cartão                             | `summarizeCreditCard` (`CreditCardSummary`)                                                  |
+| limite usado                                 | `usedLimitCents` (`max(0, balance)` do cartão; inclui parcelas futuras, não é a fatura)       |
+| uso do limite                                | `usageBasisPoints` (limite usado ÷ limite, pontos-base, 8000 = 80,00%)                       |
+| fatura (fechada) de cartão                   | `CreditCardBillInput` (da Pluggy) / `CreditCardBill` (gravada: `totalCents`, `paidCents`, `dueDate`, `closingDate`) |
+| fatura a vencer                              | `billCents` (valor ainda devido: `max(0, total − pago)`); `billTotalCents` é o total          |
+| escolher a fatura relevante                  | `selectCreditCardBill(bills, today)` (vencimento mais próximo a partir de hoje; senão a mais recente) |
+| faturas do cartão na Pluggy                  | `PluggyClient.listBills(accountId)` (`GET /bills`); `normalizeBill`, `withBill` (`accounts.ts`) |
+| colunas da fatura                            | `bill_total_cents`, `bill_paid_cents`, `bill_due_date`, `bill_closing_date` em `accounts`     |
+| fatura aberta (ciclo corrente)               | não calculada (fora de escopo da SPEC-115)                                                   |
+| fatura como obrigação                        | `creditCardObligation(card, today)` (sem fatura, zerada ou paga não é obrigação; vencida sem pagamento registrado tem valor `null`) |
+| obrigações (bloco da API)                    | `obrigacoes` / `ObligationsDto` (`considered`, `dueTotalCents`, `incomplete`, `items`); `collectObligations` |
+| estado dos cartões na conexão                | `credit_cards_status` (`creditCardsStatus`), `credit_cards_synced_at`                        |
+| precisa autorizar cartões                    | `not_authorized` em `credit_cards_status`                                                    |
+| cartões não atualizados na última tentativa  | `failed` em `credit_cards_status`                                                            |
+| coleta de vários recursos numa busca         | `collectResources` (`resource-sync.ts`)                                                      |
+
+Arquivos: `packages/core/src/obligations.ts`, `credit-cards.ts` e `competence.ts` (`addDays`); em `apps/web/src`, `db/schema.ts` + migração `0019_credit_cards_status.sql`, `server/open-finance/` (`resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `repository.ts`, `handlers.ts`, `sync-job.ts`), `server/finances/service.ts`, `server/contracts/finances.ts`, `server/plan/contribution-suggestion.ts`, `app/(app)/carteira/connect-institution.tsx`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |

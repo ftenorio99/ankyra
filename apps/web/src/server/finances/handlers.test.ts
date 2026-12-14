@@ -50,7 +50,14 @@ function markedAccounts(): PluggyResource[] {
   ];
 }
 
-function client(listAccounts: PluggyClient["listAccounts"]): PluggyClient {
+function client(
+  listAccounts: PluggyClient["listAccounts"],
+  listBills: PluggyClient["listBills"] = async () => ({
+    results: [],
+    total: 0,
+    totalPages: 1,
+  }),
+): PluggyClient {
   return {
     getItem: async () => ({
       id: ITEM,
@@ -62,6 +69,7 @@ function client(listAccounts: PluggyClient["listAccounts"]): PluggyClient {
     }),
     listInvestments: async () => ({ results: [], total: 0, totalPages: 1 }),
     listAccounts,
+    listBills,
   } as unknown as PluggyClient;
 }
 
@@ -122,6 +130,31 @@ describe("GET /api/financas (SPEC-113 CA12)", () => {
         syncedAt: "2026-12-12T12:00:00.000Z",
         stale: false,
         accounts: 1,
+      },
+      // SPEC-115: o cartão da mesma busca, com o `uuid` interno.
+      cartoes: {
+        items: [
+          {
+            id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+            name: "Cartão",
+            usedLimitCents: 1_000,
+            creditLimitCents: 1_357_924,
+            usageBasisPoints: 7,
+            // Sem fatura fechada em `GET /bills`: sem fatura e sem obrigação.
+            billCents: null,
+            billTotalCents: null,
+            dueDate: null,
+            closingDate: null,
+            state: "no_date",
+            observedAt: "2026-12-12T12:00:00.000Z",
+          },
+        ],
+      },
+      obrigacoes: {
+        considered: true,
+        dueTotalCents: 0,
+        incomplete: false,
+        items: [],
       },
     });
   });
@@ -212,7 +245,7 @@ describe("sigilo (SPEC-113 CA16)", () => {
     expect(containsSecret(await failing.text())).toBe(false);
     // A resposta boa traz só o total, a data e a contagem, nunca as contas.
     const body = JSON.parse(okText) as { caixa: Record<string, unknown> };
-    expect(Object.keys(body)).toEqual(["caixa"]);
+    expect(Object.keys(body)).toEqual(["caixa", "cartoes", "obrigacoes"]);
     expect(Object.keys(body.caixa).sort()).toEqual([
       "accounts",
       "stale",
@@ -226,5 +259,211 @@ describe("sigilo (SPEC-113 CA16)", () => {
     expect(new PluggyApiError("list accounts", 500).message).toBe(
       "Pluggy request failed for list accounts with status 500",
     );
+  });
+});
+
+describe("cartões em GET /api/financas (SPEC-115 CA10/CA15)", () => {
+  // Valores marcados do cartão: só podem aparecer na resposta boa, nunca em
+  // log nem erro.
+  const CARD_NAME = "Cartão Marcado Platinum";
+  const CARD_BALANCE = 2468.13;
+  const CARD_LIMIT = 9753.11;
+  const CARD_DUE = "2026-12-19";
+  const CARD_CLOSING = "2026-12-09";
+  const CARD_BILL = 1864.29;
+  const CARD_NUMBER = "5555444433331111";
+
+  function markedBill(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "bill-pluggy-id",
+      dueDate: `${CARD_DUE}T00:00:00.000Z`,
+      billClosingDate: `${CARD_CLOSING}T00:00:00.000Z`,
+      totalAmount: CARD_BILL,
+      totalAmountCurrencyCode: "BRL",
+      payments: [],
+      ...overrides,
+    };
+  }
+
+  const okBills: PluggyClient["listBills"] = async () => ({
+    results: [markedBill()],
+    total: 1,
+    totalPages: 1,
+  });
+
+  function markedCard(): PluggyResource {
+    return {
+      id: "card-pluggy-id",
+      type: "CREDIT",
+      subtype: "CREDIT_CARD",
+      name: CARD_NAME,
+      number: CARD_NUMBER,
+      owner: SECRET_OWNER,
+      balance: CARD_BALANCE,
+      currencyCode: "BRL",
+      creditData: {
+        creditLimit: CARD_LIMIT,
+        balanceDueDate: CARD_DUE,
+        brand: "VISA",
+      },
+    };
+  }
+
+  function containsCardSecret(text: string): boolean {
+    return [
+      CARD_NAME,
+      "2468",
+      "246813",
+      "9753",
+      "975311",
+      CARD_DUE,
+      "19/12",
+      CARD_CLOSING,
+      "1864",
+      "186429",
+      "bill-pluggy-id",
+      CARD_NUMBER,
+      "1111",
+      SECRET_OWNER,
+    ].some((secret) => text.includes(secret));
+  }
+
+  it("CA10: devolve cada cartão com limite usado, fatura, limite, uso, vencimento e estado, sem id da Pluggy nem número", async () => {
+    await syncConnection({
+      userId: USER,
+      itemId: ITEM,
+      config: CONFIG,
+      db,
+      now: () => NOW,
+      client: client(
+        async () => ({
+          results: [markedCard()],
+          total: 1,
+          totalPages: 1,
+        }),
+        okBills,
+      ),
+    });
+    const response = await handleGetFinances(deps());
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    const body = JSON.parse(text) as {
+      cartoes: { items: Array<Record<string, unknown>> };
+      obrigacoes: Record<string, unknown>;
+    };
+    expect(body.cartoes.items).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        name: CARD_NAME,
+        usedLimitCents: 246_813,
+        creditLimitCents: 975_311,
+        usageBasisPoints: 2_530,
+        billCents: 186_429,
+        billTotalCents: 186_429,
+        dueDate: CARD_DUE,
+        closingDate: CARD_CLOSING,
+        state: "upcoming",
+        observedAt: "2026-12-12T12:00:00.000Z",
+      },
+    ]);
+    // RN-28: a obrigação é a fatura de `GET /bills`, não o limite usado.
+    expect(body.obrigacoes).toMatchObject({
+      considered: true,
+      dueTotalCents: 186_429,
+      incomplete: false,
+    });
+    expect(text).not.toContain("card-pluggy-id");
+    expect(text).not.toContain("bill-pluggy-id");
+    expect(text).not.toContain(CARD_NUMBER);
+    expect(text).not.toContain(SECRET_OWNER);
+    expect(text).not.toContain("VISA");
+  });
+
+  it("CA15: nenhum log, erro ou resposta de erro contém valor, limite, vencimento ou nome de cartão", async () => {
+    const lines: string[] = [];
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        lines.push(args.map(String).join(" "));
+      });
+    }
+    const outcomes: unknown[] = [];
+    const cards: PluggyClient["listAccounts"] = async () => ({
+      results: [markedCard()],
+      total: 1,
+      totalPages: 1,
+    });
+    const listers: Array<
+      [PluggyClient["listAccounts"], PluggyClient["listBills"]]
+    > = [
+      [cards, okBills],
+      [
+        async () => {
+          throw new PluggyApiError("list accounts", 500);
+        },
+        okBills,
+      ],
+      [
+        async () => {
+          throw new PluggyApiError("list accounts", 429);
+        },
+        okBills,
+      ],
+      [
+        async () => ({ results: [markedCard()], total: 2, totalPages: 1 }),
+        okBills,
+      ],
+      [
+        async () => ({
+          results: [{ ...markedCard(), currencyCode: undefined }],
+          total: 1,
+          totalPages: 1,
+        }),
+        okBills,
+      ],
+      // SPEC-115: falhas em `GET /bills`.
+      [
+        cards,
+        async () => {
+          throw new PluggyApiError("list bills", 403);
+        },
+      ],
+      [
+        cards,
+        async () => ({
+          results: [markedBill({ dueDate: `${CARD_BILL}` })],
+          total: 1,
+          totalPages: 1,
+        }),
+      ],
+      [
+        cards,
+        async () => ({ results: [markedBill()], total: 2, totalPages: 1 }),
+      ],
+    ];
+    for (const [listAccounts, listBills] of listers) {
+      const result = await syncConnection({
+        userId: USER,
+        itemId: ITEM,
+        config: CONFIG,
+        db,
+        client: client(listAccounts, listBills),
+      });
+      outcomes.push(result.creditCards, result.accounts);
+    }
+    const unauthorized = await handleGetFinances(
+      deps({ getUserId: async () => null }),
+    );
+    const failing = await handleGetFinances(
+      deps({
+        log: (line) => lines.push(line),
+        readEnvironment: () => {
+          throw new Error("ambiente");
+        },
+      }),
+    );
+    expect(containsCardSecret(lines.join("\n"))).toBe(false);
+    expect(containsCardSecret(JSON.stringify(outcomes))).toBe(false);
+    expect(containsCardSecret(await unauthorized.text())).toBe(false);
+    expect(containsCardSecret(await failing.text())).toBe(false);
   });
 });
