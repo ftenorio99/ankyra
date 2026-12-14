@@ -140,7 +140,8 @@ function render(command: Command, body: unknown): string {
       const view = todaySchema.parse(body);
       return [
         `Competência: ${formatCompetence(view.competence)}`,
-        completionText(view as unknown as TodayView).headline,
+        // `params` não tem tipo conferido: a frase pronta também é limpa.
+        clean(completionText(view as unknown as TodayView).headline),
         `Patrimônio: ${formatBRL(view.totalCents)}`,
       ].join("\n");
     }

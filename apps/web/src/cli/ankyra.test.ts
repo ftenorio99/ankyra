@@ -216,6 +216,21 @@ describe("CLI ankyra: saída em texto (SPEC-95 CA18)", () => {
     expect(out).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f]/);
     expect(out).toContain("A[31mB · CDI · R$ 0,01");
   });
+
+  it("remove caracteres de controle também da frase de hoje", async () => {
+    const { code, out } = await run(["hoje"], {
+      response: json({
+        ...TODAY,
+        completion: {
+          key: "rebalance",
+          params: { orderCount: "\u001b[31mX\u0007" },
+        },
+      }),
+    });
+    expect(code).toBe(0);
+    expect(out).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f]/);
+    expect(out).toContain("Rebalancear a carteira. [31mX ordens.");
+  });
 });
 
 describe("CLI ankyra: --json (SPEC-95 CA19)", () => {
