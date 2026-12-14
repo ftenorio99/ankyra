@@ -46,6 +46,7 @@ describe("esquema do banco (CA2)", () => {
         "default_contribution_cents",
         "methodology_version",
         "min_order_cents",
+        "reserve_cents",
         "round_lot_cents",
         "theme",
         "updated_at",
@@ -58,6 +59,9 @@ describe("esquema do banco (CA2)", () => {
     expect(byName.round_lot_cents?.column_default).toBe("1000");
     expect(byName.methodology_version?.column_default).toContain("'v1'");
     expect(byName.default_contribution_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.column_default).toBe("0");
+    expect(byName.reserve_cents?.data_type).toBe("bigint");
+    expect(byName.reserve_cents?.is_nullable).toBe("NO");
   });
 
   it("o índice single_user existe na tabela user", async () => {
@@ -562,6 +566,46 @@ describe("tabela accounts e estado por recurso (SPEC-113 CA17)", () => {
     expect(migration).not.toMatch(/\bDROP\b/);
     expect(migration).not.toMatch(/ALTER COLUMN/);
     expect(migration).toMatch(/CREATE TABLE "accounts"/);
+  });
+});
+
+describe("reserva em preferences (SPEC-114 CA5)", () => {
+  const user = "schema-reserve-user";
+
+  it("CA5: linha nova fica com reserva 0 e o banco recusa reserva negativa", async () => {
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+    await getDb().execute(
+      sql`INSERT INTO "user" (id, name, email) VALUES (${user}, 'Teste', 'reserva@example.test')`,
+    );
+    await getDb().execute(
+      sql`INSERT INTO preferences (user_id) VALUES (${user})`,
+    );
+    const row = await getDb().execute<{ reserve_cents: string }>(
+      sql`SELECT reserve_cents FROM preferences WHERE user_id = ${user}`,
+    );
+    expect(Number(row.rows[0]?.reserve_cents)).toBe(0);
+    await getDb().execute(
+      sql`UPDATE preferences SET reserve_cents = 200000 WHERE user_id = ${user}`,
+    );
+    await expect(
+      getDb().execute(
+        sql`UPDATE preferences SET reserve_cents = -1 WHERE user_id = ${user}`,
+      ),
+    ).rejects.toThrow();
+    await getDb().execute(sql`TRUNCATE TABLE "user" CASCADE`);
+  });
+
+  it("a migração 0018 só acrescenta a coluna e o CHECK", () => {
+    const migration = readFileSync(
+      resolve(__dirname, "../../drizzle/0018_preferences_reserve.sql"),
+      "utf8",
+    );
+    expect(migration).not.toMatch(/\bDROP\b/);
+    expect(migration).not.toMatch(/ALTER COLUMN/);
+    expect(migration).toMatch(
+      /ADD COLUMN "reserve_cents" bigint DEFAULT 0 NOT NULL/,
+    );
+    expect(migration).toMatch(/preferences_reserve_cents_non_negative/);
   });
 });
 

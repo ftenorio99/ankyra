@@ -22,6 +22,8 @@ Uma linha por usuário.
 | `metodologia_versao`     | text         | `v1`                         |
 | `atualizado_em`          | timestamptz  |                              |
 
+No código, a tabela é `preferences`, com colunas em inglês. A SPEC-114 (migração `0018_preferences_reserve.sql`) acrescenta `reserve_cents bigint not null default 0`, com `CHECK (reserve_cents >= 0)` (`preferences_reserve_cents_non_negative`): a reserva que fica na conta e sai do aporte sugerido pelo saldo (RN-27). As linhas existentes ficam com 0. A reserva não entra no cálculo das ordens.
+
 ### `posicoes`
 
 Posição atual de cada ativo do usuário.

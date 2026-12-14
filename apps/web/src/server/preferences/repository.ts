@@ -13,6 +13,8 @@ export type PreferenceRow = {
   defaultContributionCents: number;
   minOrderCents: number;
   roundLotCents: number;
+  /** Reserva do aporte sugerido pelo saldo (SPEC-114); não entra nas ordens. */
+  reserveCents: number;
 };
 
 /** Sem linha, o usuário vê os padrões: tema do sistema e os de RN-09. */
@@ -21,6 +23,7 @@ export const DEFAULT_PREFERENCE_ROW: Readonly<PreferenceRow> = {
   defaultContributionCents: DEFAULT_CONTRIBUTION_CENTS,
   minOrderCents: DEFAULT_PLAN_PREFERENCE_VALUES.minOrderCents,
   roundLotCents: DEFAULT_PLAN_PREFERENCE_VALUES.roundLotCents,
+  reserveCents: 0,
 };
 
 export type PreferencesRepository = {
@@ -43,6 +46,7 @@ export function createPreferencesRepository(
         defaultContributionCents: preferences.defaultContributionCents,
         minOrderCents: preferences.minOrderCents,
         roundLotCents: preferences.roundLotCents,
+        reserveCents: preferences.reserveCents,
       })
       .from(preferences)
       .where(eq(preferences.userId, userId))
