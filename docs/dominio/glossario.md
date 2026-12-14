@@ -698,6 +698,25 @@ Arquivos: em `apps/web/src`, `server/contracts/open-finance.ts`, `server/open-fi
 
 Arquivos: em `apps/web/src`, `db/schema.ts` + migração `0014_open_finance_freshness.sql`, `server/market-data/freshness.ts`, `server/open-finance/` (`config.ts`, `client.ts`, `repository.ts`, `connection.ts`, `handlers.ts`, `webhook.ts`, `sync-job.ts`), `app/api/jobs/open-finance/route.ts`, `app/api/open-finance/webhook/route.ts`, `proxy.ts`, `app/(app)/carteira/connect-institution.tsx`; no e2e, `tests/e2e/zz-open-finance-sync.spec.ts` e `tests/e2e/telas/open-finance-freshness.spec.ts`.
 
+### Open Finance: contas e caixa disponível (SPEC-113)
+
+| Português                                  | Inglês                                                                    |
+| ------------------------------------------ | ------------------------------------------------------------------------- |
+| contas (do Open Finance)                   | `accounts` (tabela; `AccountValues`, `normalizeAccount`)                  |
+| conta de depósito                          | `deposit` (`kind`)                                                        |
+| conta de cartão de crédito                 | `credit_card` (`kind`)                                                    |
+| caixa disponível                           | `availableCash` (núcleo, RN-26); `caixa` / `CashDto` na API               |
+| conta lida pelo caixa                      | `CashAccount`                                                             |
+| estado das contas na conexão               | `accounts_status` (`accountsStatus`), `accounts_synced_at`                |
+| precisa autorizar contas                   | `not_authorized`                                                          |
+| contas não atualizadas na última tentativa | `failed`                                                                  |
+| produtos pedidos no Connect Token          | `REQUESTED_PRODUCTS`                                                      |
+| recurso sincronizado / coleta do recurso   | `SyncedResource` / `collectResource` (`resource-sync.ts`)                 |
+| finanças (serviço e rota)                  | `finances` (`loadFinances`, `FinancesDto`, `GET /api/financas`)           |
+| reautorizar                                | botão "Reautorizar" (fluxo de reconexão)                                  |
+
+Arquivos: `packages/core/src/cash.ts`; em `apps/web/src`, `db/schema.ts` + migração `0017_accounts.sql`, `server/open-finance/` (`client.ts`, `money.ts`, `resource-sync.ts`, `resource-repository.ts`, `accounts.ts`, `accounts-repository.ts`, `connection.ts`, `sync-job.ts`), `server/finances/`, `server/contracts/finances.ts`, `app/api/financas/route.ts`, `app/(app)/carteira/` (`page.tsx`, `cash-line.ts`, `connect-institution.tsx`), `lib/format.ts` (`formatDayMonth`); no e2e, `tests/e2e/zz-open-finance-accounts.spec.ts` e `tests/e2e/telas/cash.spec.ts`.
+
 ### Lembrete mensal e aviso da Selic (SPEC-94)
 
 | Português                         | Inglês                                                     |

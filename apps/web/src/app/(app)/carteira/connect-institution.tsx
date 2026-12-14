@@ -56,6 +56,18 @@ function currentStateLabel(connection: ConnectionDto): string {
   }
 }
 
+/**
+ * Estado das contas da conexão (SPEC-113), acrescentado ao rótulo. `ok` e nulo
+ * (ainda não tentado) não acrescentam nada.
+ */
+export function accountsStatusLabel(
+  status: ConnectionDto["accountsStatus"],
+): string | null {
+  if (status === "not_authorized") return "precisa autorizar contas";
+  if (status === "failed") return "contas não atualizadas na última tentativa";
+  return null;
+}
+
 /** Rótulo de uma conexão: estado atual, último conjunto válido e resultado da última tentativa. */
 function connectionLabel(connection: ConnectionDto): string {
   const state = currentStateLabel(connection);
@@ -75,6 +87,8 @@ function connectionLabel(connection: ConnectionDto): string {
   ) {
     parts.push("última tentativa incompleta");
   }
+  const accounts = accountsStatusLabel(connection.accountsStatus);
+  if (accounts !== null) parts.push(accounts);
   return parts.join(" · ");
 }
 
@@ -256,8 +270,8 @@ export function ConnectInstitution({
   return (
     <Section label="Open Finance">
       <p>
-        Conecte uma instituição para trazer as posições automaticamente. O
-        mapeamento para as classes entra em uma etapa seguinte.
+        Conecte uma instituição para trazer as posições e o saldo das contas
+        automaticamente.
       </p>
 
       {notice !== null && <p role="status">{notice}</p>}
@@ -287,6 +301,19 @@ export function ConnectInstitution({
                     Sincronizar novamente
                   </SecondaryButton>
                 )}
+                {connection.accountsStatus === "not_authorized" &&
+                  connection.status !== "LOGIN_ERROR" && (
+                    <>
+                      {" "}
+                      {/* Mesmo fluxo de "Reconectar": token com o item e widget em atualização. */}
+                      <SecondaryButton
+                        type="button"
+                        onClick={() => requestToken(connection.itemId)}
+                      >
+                        Reautorizar
+                      </SecondaryButton>
+                    </>
+                  )}
               </div>
               <p>
                 {connection.lastSyncedAt
