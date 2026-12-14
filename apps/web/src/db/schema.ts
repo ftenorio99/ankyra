@@ -150,7 +150,7 @@ export const preferences = pgTable(
   ],
 );
 
-// Chaves de API pessoais (SPEC-95, ADR 0011). Só o SHA-256 da chave é guardado:
+// Chaves de API pessoais (SPEC-95, ADR 0012). Só o SHA-256 da chave é guardado:
 // o valor completo aparece uma única vez, na criação. Revogar preenche
 // `revoked_at` e mantém a linha. O único escopo é `read`.
 export const apiKeys = pgTable(

@@ -20,7 +20,7 @@ export function isApiKeyFormat(value: string): boolean {
 
 /**
  * SHA-256 em hexadecimal. A chave tem 256 bits aleatórios, o que dispensa hash
- * lento (ADR 0011).
+ * lento (ADR 0012).
  */
 export function hashApiKey(key: string): string {
   return createHash("sha256").update(key).digest("hex");

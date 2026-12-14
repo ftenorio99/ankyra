@@ -14,7 +14,7 @@ O app responde, todo mês, a três perguntas:
 
 ## Estado do repositório
 
-Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). A chave de API somente de leitura e a CLI (8.4) estão prontas; faltam a exportação em CSV e o servidor MCP (8.5 e 8.6). A ordem de leitura para entender o produto:
+Os épicos 1 a 7 e 9 estão na `main`: fundação, núcleo da metodologia testado contra os vetores, coleta de dados de mercado, carteira e plano mensal, acompanhamento, Aprender, Open Finance e saúde financeira (caixa, faturas, empréstimos, fluxo do mês e aporte sugerido). O app está em produção desde 13/12/2026, com jobs agendados, cópias diárias e o lembrete pelo Telegram pronto, à espera do bot (épico 8, stories 8.1 a 8.3). A chave de API somente de leitura com a CLI (8.4) e a exportação dos fechamentos em CSV (8.6) estão prontas; falta o servidor MCP (8.5). A ordem de leitura para entender o produto:
 
 | # | Documento | Para quê |
 |---|---|---|
