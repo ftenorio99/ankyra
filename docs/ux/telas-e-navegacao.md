@@ -112,7 +112,11 @@ Lições previstas: 1 O desafio do investidor brasileiro · 2 Como testar sem se
 
 ## Perfil (`/perfil`)
 
-Tema (sistema, claro, escuro); aporte padrão; reserva (valor que fica na conta e não entra no aporte sugerido pelo saldo, padrão R$ 0); ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; avisos legais; exportar dados; sair.
+Tema (sistema, claro, escuro); aporte padrão; reserva (valor que fica na conta e não entra no aporte sugerido pelo saldo, padrão R$ 0); ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; seção "Open Finance" com o link "Eventos do Open Finance →" para `/perfil/eventos` (SPEC-119); avisos legais; exportar dados; sair.
+
+## Eventos do Open Finance (`/perfil/eventos`)
+
+SPEC-119. Os 50 eventos mais recentes do webhook, um por linha: tipo em português e instituição à esquerda, estado ("Processado", "Em processamento", "Falhou") à direita, e embaixo "Recebido em DD/MM/AAAA às HH:MM · N tentativas" (São Paulo). Evento que falhou mostra o motivo e o botão "Reprocessar"; sem eventos, "Nenhum evento recebido." e "Conectar uma instituição →".
 
 ## Finanças (`/financas`)
 

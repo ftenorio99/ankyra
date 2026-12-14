@@ -20,9 +20,11 @@ import { syncConnection } from "./connection";
 import {
   claimWebhookEvent,
   completeWebhookEvent,
+  failWebhookEvent,
   findConnectionByItemAndEnvironment,
-  releaseWebhookEvent,
+  type WebhookErrorCode,
 } from "./repository";
+import { toWebhookErrorCode } from "./webhook-error-code";
 
 const DEFAULT_TOLERANCE_SECONDS = 300;
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -195,10 +197,50 @@ export async function handlePluggyWebhook(
     return NextResponse.json(duplicate, { headers: NO_STORE });
   }
 
+  const result = await processWebhookEvent(
+    { config, createClient: deps.createClient, db: deps.db, now },
+    { event, eventId, itemId, claimToken },
+  );
+  if (result.outcome === "failed") {
+    return webhookError(
+      503,
+      "aquisicao-falhou",
+      "Não foi possível adquirir os investimentos.",
+    );
+  }
+  const response: PluggyWebhookResponse = { ok: true, action: result.outcome };
+  return NextResponse.json(response, { headers: NO_STORE });
+}
+
+/** Dependências do processamento comum de um evento já reivindicado. */
+export type ProcessWebhookDeps = {
+  config: PluggyConfig;
+  createClient: (config: PluggyConfig) => PluggyClient;
+  db: Database;
+  now: () => Date;
+};
+
+export type ProcessWebhookResult =
+  | { outcome: "synced" | "ignored" }
+  | { outcome: "failed"; errorCode: WebhookErrorCode };
+
+/**
+ * Processamento comum de um evento já reivindicado com `claimToken`, usado pelo
+ * webhook e pelo reprocessamento (SPEC-119): busca a conexão por `itemId` e
+ * ambiente, roda `syncConnection` (investimentos, contas, cartões, empréstimos
+ * e transações), registra `source_freshness` e conclui o evento. Uma exceção
+ * marca o evento como `failed` com o código curto, sem apagar a linha.
+ */
+export async function processWebhookEvent(
+  deps: ProcessWebhookDeps,
+  input: { event: string; eventId: string; itemId: string; claimToken: string },
+): Promise<ProcessWebhookResult> {
+  const { config, now } = deps;
+  const { event, eventId, itemId, claimToken } = input;
+
   if (!HANDLED_ITEM_EVENTS.has(event)) {
     await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
-    const ignored: PluggyWebhookResponse = { ok: true, action: "ignored" };
-    return NextResponse.json(ignored, { headers: NO_STORE });
+    return { outcome: "ignored" };
   }
 
   const connection = await findConnectionByItemAndEnvironment(
@@ -208,12 +250,11 @@ export async function handlePluggyWebhook(
   );
   if (connection === null) {
     await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
-    const ignored: PluggyWebhookResponse = { ok: true, action: "ignored" };
-    return NextResponse.json(ignored, { headers: NO_STORE });
+    return { outcome: "ignored" };
   }
 
-  const client = deps.createClient(config);
   try {
+    const client = deps.createClient(config);
     const result = await syncConnection({
       userId: connection.userId,
       itemId,
@@ -258,10 +299,13 @@ export async function handlePluggyWebhook(
     }
 
     await completeWebhookEvent(deps.db, { eventId, claimToken, now: now() });
-  } catch {
-    await releaseWebhookEvent(deps.db, { eventId, claimToken }).catch(() => {
-      // Melhor esforço.
-    });
+  } catch (error) {
+    const errorCode = toWebhookErrorCode(error);
+    await failWebhookEvent(deps.db, { eventId, claimToken, errorCode }).catch(
+      () => {
+        // Melhor esforço: sem banco, o claim vence e a Pluggy tenta de novo.
+      },
+    );
     await recordFailure(deps.db, {
       source: "open_finance",
       at: now(),
@@ -269,13 +313,8 @@ export async function handlePluggyWebhook(
     }).catch(() => {
       // Melhor esforço.
     });
-    return webhookError(
-      503,
-      "aquisicao-falhou",
-      "Não foi possível adquirir os investimentos.",
-    );
+    return { outcome: "failed", errorCode };
   }
 
-  const synced: PluggyWebhookResponse = { ok: true, action: "synced" };
-  return NextResponse.json(synced, { headers: NO_STORE });
+  return { outcome: "synced" };
 }

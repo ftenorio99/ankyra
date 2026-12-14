@@ -151,5 +151,51 @@ export type MappingErrorCode =
   | "mapeamento-invalido";
 
 export type OpenFinanceError = {
-  erro: { codigo: OpenFinanceErrorCode | MappingErrorCode; mensagem: string };
+  erro: {
+    codigo: OpenFinanceErrorCode | MappingErrorCode | WebhookEventsErrorCode;
+    mensagem: string;
+  };
 };
+
+/** `eventId` da rota de reprocessamento (SPEC-119). */
+export const webhookEventIdParamSchema = z.uuid();
+
+/**
+ * Motivo de um evento que falhou: os códigos gravados em `last_error` e
+ * `processing-timeout`, que só existe na leitura (evento preso, SPEC-119).
+ */
+export type WebhookEventErrorCode =
+  | "rate-limited"
+  | "provider-error"
+  | "item-not-found"
+  | "item-rejected"
+  | "sync-failed"
+  | "processing-timeout";
+
+/** Evento do webhook como sai da API: sem `itemId`, `claimToken` nem payload. */
+export type WebhookEventDto = {
+  eventId: string;
+  event: string;
+  connectorName: string | null;
+  receivedAt: string;
+  /** Estado efetivo: `processing` há 15 min ou mais conta como `failed`. */
+  status: "processing" | "processed" | "failed";
+  attempts: number;
+  /** Motivo da falha; `null` fora de `failed`. */
+  lastError: WebhookEventErrorCode | null;
+};
+
+export type WebhookEventsResponse = {
+  events: WebhookEventDto[];
+};
+
+export type WebhookEventReprocessedResponse = {
+  event: WebhookEventDto;
+};
+
+export type WebhookEventsErrorCode =
+  | "nao-autenticado"
+  | "evento-invalido"
+  | "agregador-nao-configurado"
+  | "evento-nao-encontrado"
+  | "evento-nao-reprocessavel";

@@ -13,6 +13,8 @@ export const PERFIL_TEXT = {
   saved: "Preferências salvas.",
   saveFailed: "Não foi possível salvar agora. Tente de novo.",
   save: "Salvar",
+  openFinanceLegend: "Open Finance",
+  webhookEvents: "Eventos do Open Finance",
   themeFailed: "Não foi possível salvar o tema agora. Tente de novo.",
   notice:
     "O Ankyra registra uma metodologia pessoal em teste. Não é recomendação de investimento.",

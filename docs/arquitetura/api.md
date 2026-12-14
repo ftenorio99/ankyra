@@ -24,6 +24,8 @@ Rotas do Next.js em `/api`. JSON, autenticadas por sessão (exceto `/api/auth/*`
 | `GET /api/exportar`                                              | CSV dos fechamentos                                                                                                                                                                                                                                                                        |                      |
 | `POST /api/jobs/selic` · `focus` · `series-mensais` · `open-finance` · `lembretes` | Jobs; exigem `Authorization: Bearer $JOBS_SECRET` (401 sem ele ou com valor errado; 503 `jobs-nao-configurados` sem segredo de 32 caracteres ou mais). Idempotentes.                                                                                                                       | RN-21 (`selic`)      |
 | `GET /api/financas`                                              | Finanças do usuário (épico 9): nesta etapa, os blocos `caixa` (caixa disponível), `cartoes`, `emprestimos`, `mes` (fluxo de caixa) e `obrigacoes`. Só lê o banco | RN-26, RN-28, RN-29, RN-30 |
+| `GET /api/open-finance/eventos`                                  | `{ "events": WebhookEventDto[] }`: os 50 eventos do webhook mais recentes do usuário no ambiente configurado (SPEC-119). Sem credenciais da Pluggy, `{ "events": [] }`. 401 `nao-autenticado` | RF-75, RNF-04 |
+| `POST /api/open-finance/eventos/:eventId/reprocessar`             | Corpo vazio. Reprocessa um evento `failed` (ou preso em `processing` há 15 min) pelo mesmo processamento do webhook: 200 `{ "event": WebhookEventDto }` com o evento relido, `processed` ou `failed`. 401 `nao-autenticado`; 400 `evento-invalido`; 503 `agregador-nao-configurado`; 404 `evento-nao-encontrado` (inexistente, de outro usuário ou de outro ambiente); 409 `evento-nao-reprocessavel` | RF-75, RNF-04 |
 | `GET /api/saude`                                                 | Estado do app e frescor por fonte (`source_freshness`), sem dados pessoais nem texto de erro; 503 `banco-indisponivel` sem banco                                                                                                                                                           | RN-23                |
 
 ## Contratos
@@ -215,6 +217,29 @@ A SPEC-115 acrescenta `creditCardsStatus` (`"ok" | "not_authorized" | "failed" |
 A SPEC-116 acrescenta `loansStatus` (`"ok" | "not_authorized" | "failed" | null`) e `loansSyncedAt` (ISO ou `null`), o estado da coleta dos empréstimos (produto `LOANS`). A Carteira mostra "precisa autorizar empréstimos" ou "empréstimos não atualizados na última tentativa", no mesmo rótulo, e o botão "Reautorizar" continua um só por conexão.
 
 A SPEC-117 acrescenta `transactionsStatus` (`"ok" | "not_authorized" | "failed" | null`) e `transactionsSyncedAt` (ISO ou `null`), o estado da coleta das transações (produto `TRANSACTIONS`) que alimenta o bloco `mes`. Ainda sem uso em tela: o rótulo de autorização vem com a página `/financas` (SPEC-118).
+
+### Open Finance: eventos do webhook e reprocessamento (SPEC-119)
+
+`WebhookEventDto`, em `GET /api/open-finance/eventos` (lista, do mais novo para o mais antigo por `receivedAt`, desempate por `eventId`) e na resposta do reprocessamento:
+
+```json
+{
+  "eventId": "…",
+  "event": "item/updated",
+  "connectorName": "Banco Exemplo",
+  "receivedAt": "2026-12-13T17:05:00.000Z",
+  "status": "failed",
+  "attempts": 2,
+  "lastError": "provider-error"
+}
+```
+
+- `status` é o estado efetivo: `processing` com o *claim* há 15 min ou mais (`WEBHOOK_STUCK_AFTER_SECONDS = 900`) sai como `failed` com `lastError: "processing-timeout"`. A regra é de leitura: o `GET` não escreve.
+- `lastError` é `null` fora de `failed`; senão, um de `rate-limited`, `provider-error`, `item-not-found`, `item-rejected`, `sync-failed` ou `processing-timeout`. Nunca a mensagem da exceção.
+- Só entram eventos cujo `item_id` pertence a uma conexão do usuário no ambiente configurado; o DTO não traz `itemId`, `claimToken`, `connectionId` nem nada do payload.
+- O reprocessamento valida, nesta ordem, sessão, `eventId` (UUID), credenciais da Pluggy e dono/ambiente; depois reivindica o evento num `UPDATE` atômico (`claimWebhookEventForReprocess`, novo `claim_token`, `attempts + 1`) e chama `processWebhookEvent`, a mesma função do webhook. Dois pedidos simultâneos: um 200 e o outro 409. Toda resposta leva `Cache-Control: no-store`.
+
+O `POST /api/open-finance/webhook` mantém as respostas (`synced`, `ignored`, `duplicate`, 503 `aquisicao-falhou`), mas a falha deixa de apagar o evento: grava `failed` com o código. Uma nova entrega da Pluggy reivindica o evento `failed` ou `processing` com o *claim* vencido (300 s), somando uma tentativa.
 
 ## Interfaces futuras
 
