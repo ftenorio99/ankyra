@@ -52,9 +52,11 @@ import {
 export type NamedObligation = Obligation & { name: string; observedAt: Date };
 
 /**
- * Frescor de uma obrigação (SPEC-118): o recurso de origem está desatualizado
- * quando a última coleta da conexão não foi autorizada ou falhou, ou quando a
- * data da origem passou de 7 dias (o limite de RN-26).
+ * Frescor de uma obrigação (SPEC-118, RN-28): o recurso de origem está
+ * desatualizado quando a última coleta da conexão não foi autorizada, ou
+ * quando a data da origem passou de 7 dias (o limite de RN-26). Uma coleta
+ * com falha não basta: os dados anteriores continuam valendo até completarem
+ * 7 dias, porque o job diário e o webhook tentam de novo (decisão do dono).
  */
 export function isOutdatedResource(
   resourceStatus: string | null,
@@ -62,9 +64,7 @@ export function isOutdatedResource(
   now: Date,
 ): boolean {
   return (
-    resourceStatus === "not_authorized" ||
-    resourceStatus === "failed" ||
-    isStaleObservation(observedAt, now)
+    resourceStatus === "not_authorized" || isStaleObservation(observedAt, now)
   );
 }
 

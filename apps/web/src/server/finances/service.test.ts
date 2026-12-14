@@ -1034,13 +1034,43 @@ describe("estado da saúde financeira em loadFinances (SPEC-118)", () => {
     });
   });
 
-  it("RN-28: parcela de conexão com empréstimos em falha fica fora do total e deixa as obrigações incompletas", async () => {
+  it("RN-28: parcela de conexão com empréstimos em falha continua no total enquanto os dados têm até 7 dias", async () => {
     await seed("item-0", "sandbox", at, [deposit("a", 1_000_000, at)]);
     await seedLoans("item-1", "sandbox", [
       loanValue("l1", "Crédito pessoal", { nextDueDate: "2026-12-20" }),
     ]);
     await setStatuses("item-1", { loansStatus: "failed" });
-    const { obrigacoes, emprestimos } = await loadFinances(db, USER, {
+    const { obrigacoes } = await loadFinances(db, USER, {
+      environment: "sandbox",
+      now: NOW,
+    });
+    expect(obrigacoes).toMatchObject({
+      dueTotalCents: 50_000,
+      incomplete: false,
+      outdated: false,
+    });
+    expect(obrigacoes.items[0]).toMatchObject({
+      name: "Crédito pessoal",
+      outdated: false,
+    });
+  });
+
+  it("RN-28: parcela de conexão com empréstimos em falha há mais de 7 dias fica fora do total e deixa as obrigações incompletas", async () => {
+    await seed("item-0", "sandbox", at, [deposit("a", 1_000_000, at)]);
+    const old = new Date(NOW.getTime() - 8 * DAY);
+    await seedLoans(
+      "item-1",
+      "sandbox",
+      [
+        loanValue("l1", "Crédito pessoal", {
+          nextDueDate: "2026-12-20",
+          observedAt: old,
+        }),
+      ],
+      old,
+    );
+    await setStatuses("item-1", { loansStatus: "failed" });
+    const { emprestimos, obrigacoes } = await loadFinances(db, USER, {
       environment: "sandbox",
       now: NOW,
     });

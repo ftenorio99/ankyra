@@ -49,8 +49,9 @@ const STATES: {
   {
     state: "recursos-pendentes",
     scenario: "resources-pending",
-    // Parcela de empréstimos em falha deixa a liquidez não calculada.
-    heading: "Atenção.",
+    // Empréstimos em falha com dados de 1 dia: a parcela continua no total
+    // (RN-28, tolerância de 7 dias), então nenhum alerta muda o estado.
+    heading: "Estável.",
     dark: false,
   },
 ];
