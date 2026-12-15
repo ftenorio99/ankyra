@@ -1,147 +1,248 @@
 # Runbook de produção
 
-Como publicar, atualizar, copiar e restaurar o Ankyra em produção (SPEC-92 e SPEC-93). Todas as ações deste documento rodam no servidor ou nos painéis do Fernando e são **ação do Fernando** (`acao-externa`): o agente não as executa.
+Como publicar, operar, copiar e restaurar o Ankyra em produção pelo padrão do `stoa` (ADR 0013, SPEC-134). Todas as ações deste documento rodam na sua máquina, no servidor ou nos painéis, e são **ação do Fernando**: o agente não as executa.
 
 ## Visão geral
 
 | Peça | Onde |
 |---|---|
 | Servidor | Máquina `n8n` (acesso por Tailscale: `ssh root@n8n`), Ubuntu ARM64 com Docker e Compose |
-| Endereço | `https://ankyra.blackboxinovacao.com.br`, pelo Nginx Proxy Manager que já atende o servidor |
-| Imagens | `ghcr.io/ftenorio99/ankyra` (app e agendador) e `ghcr.io/ftenorio99/ankyra-backup` (cópias), publicadas pelo workflow "Imagem" depois do CI verde na `main` |
-| Compose | `deploy/compose.prod.yml`: `db`, `web`, `backup` e `scheduler`, projeto `ankyra`, nenhuma porta publicada |
-| Cópias | `restic`, cifradas, num bucket do Cloudflare R2 só do Ankyra; todo dia às 03:00 |
+| Endereço | `https://ankyra.blackboxinovacao.com.br`, pelo Nginx Proxy Manager, com destino `ankyra-prod-web:3000` |
+| Publicação | `app-publish ankyra-prod deploy\|rollback\|version`, do `stoa`, na sua máquina. Ele gera a imagem `ankyra:<tag>` com `make release-images` (linux/arm64), envia por SSH e chama o `app-deploy` no servidor |
+| Pilha | `/opt/ankyra-prod`: `compose.yaml` e `app.conf` (de `deploy/prod/`) e `.env` (600). Serviços `db` (`ankyra-prod-db`, Postgres 19), `web` (`ankyra-prod-web`) e `scheduler`. Durante o deploy, também `migrate` e `web-candidate` |
+| Banco | Volume `ankyra-prod_db-data` |
+| Cópias | `backup-bancos.sh` do servidor (todo dia às 6h10 UTC, 03h10 em São Paulo; 14 dias em `/var/backups/bancos`) e cópia cifrada para o R2 pelo `offsite-backup` do `stoa` (7h00 UTC). O `app-deploy` também faz um dump antes de cada deploy (`/var/backups/deploy/ankyra-prod`, os 5 últimos) |
 | Jobs | Serviço `scheduler` (seção [Jobs](#jobs)) |
 
-**Memória.** O servidor é compartilhado e tem pouca RAM livre. Uso medido: `web` ~140 MB, `db` ~70 MB, `scheduler` ~15 MB e `backup` quase nada parado (sobe por alguns segundos às 03:00), cerca de 230 MB no total. Os tetos (`db` 256 MB, `web` 320 MB, `backup` 160 MB, `scheduler` 64 MB, ~800 MB somados) não são reservados: só limitam. Cada serviço roda sem swap extra (`memswap_limit` igual ao teto) e com `oom_score_adj: 500`: se um passar do teto, só ele reinicia; se a máquina inteira ficar sem memória, o kernel escolhe um contêiner do Ankyra antes dos vizinhos. Disco: a imagem do app tem cerca de 340 MB e a das cópias reaproveita as camadas do Postgres.
+**Memória.** O servidor é compartilhado e tem pouca RAM livre. Uso medido: `web` ~140 MB, `db` ~70 MB e `scheduler` ~15 MB. Os tetos (`db` 256 MB, `web` 320 MB, `scheduler` 64 MB) não são reservados, só limitam. Cada serviço roda sem swap extra e com `oom_score_adj: 500`: se a máquina inteira ficar sem memória, o kernel escolhe um contêiner do Ankyra antes dos vizinhos. O deploy só começa com 416 MiB disponíveis (`MIN_DEPLOY_MIB`), espaço para o `web-candidate`.
 
-## O que preparar antes
+## Publicar
 
-1. **DNS:** registro `A` de `ankyra.blackboxinovacao.com.br` para o IP público do servidor (o mesmo dos outros subdomínios). Ainda não crie o host no proxy.
-2. **Cloudflare R2:** um bucket privado só do Ankyra (ex.: `ankyra-backups`) e um token de API do R2 com permissão de leitura e escrita **só nesse bucket**. Anote o ID da conta, o Access Key ID e o Secret Access Key. Não cole as chaves em conversa nenhuma.
-3. **GitHub:** um token clássico com só `read:packages`, para o servidor baixar as imagens privadas do GHCR.
-4. **Gerenciador de senhas:** um item "Ankyra produção" para guardar a senha do restic e as demais.
-
-## Primeira ida para produção
-
-No servidor (`ssh root@n8n`):
+Na sua máquina, com o `stoa` instalado:
 
 ```bash
-# 1. Folga de recursos: ~400 MB de RAM na coluna "available" e ~3 GB de disco livres
-free -h && df -h /
-docker image prune   # opcional: libera disco (não RAM) de imagens sem uso; confirme antes
-
-# 2. Pasta do Compose
-mkdir -p /opt/ankyra && cd /opt/ankyra
-# Copie para cá, do repositório: deploy/compose.prod.yml, deploy/compose.primeiro-acesso.yml
-# e deploy/.env.production.example (como .env). Por exemplo, do seu computador:
-#   scp deploy/compose.prod.yml deploy/compose.primeiro-acesso.yml root@n8n:/opt/ankyra/
-#   scp deploy/.env.production.example root@n8n:/opt/ankyra/.env
-
-# 3. Segredos
-openssl rand -hex 24      # POSTGRES_PASSWORD (só letras e números)
-openssl rand -base64 32   # BETTER_AUTH_SECRET
-openssl rand -base64 32   # JOBS_SECRET
-openssl rand -base64 32   # RESTIC_PASSWORD (guarde também no gerenciador de senhas)
-nano .env && chmod 600 .env
-# ANKYRA_IMAGE_TAG: o sha curto da última execução verde do workflow "Imagem" (ou "main")
-# RESTIC_LOCAL_DIR: não use em produção (só no teste de restauração)
-
-# 4. Acesso ao GHCR
-echo '<token read:packages>' | docker login ghcr.io -u ftenorio99 --password-stdin
-
-# 5. Primeira subida, sem site público: app em 127.0.0.1:3020 e banco em 127.0.0.1:5433.
-#    As portas vêm de ANKYRA_FIRST_ACCESS_PORT e ANKYRA_FIRST_ACCESS_DB_PORT (padrão 3020 e 5433).
-#    Se alguma estiver ocupada no servidor (ss -tlnp | grep :3020), defina outra no .env.
-#    Em etapas, olhando a memória entre elas.
-docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml pull
-docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait db web
-docker compose -f compose.prod.yml logs web | head   # deve mostrar "Migrações aplicadas."
-docker stats --no-stream ankyra-web ankyra-db-1 && free -h
-docker compose -f compose.prod.yml -f compose.primeiro-acesso.yml up -d --wait backup scheduler
-docker stats --no-stream && free -h   # o "available" deve continuar acima de ~800 MB
+app-publish ankyra-prod deploy     # publica a main
+app-publish ankyra-prod version    # versão no ar
+app-publish ankyra-prod rollback   # volta para a versão anterior
 ```
 
-**Criar a conta** (o primeiro cadastro é o único usuário; ninguém mais consegue se cadastrar depois). No seu computador:
+O `deploy` faz, nesta ordem: confere a memória; sobe o `db` sem recriá-lo; faz o dump; roda o `migrate`; testa o `web-candidate` ao lado da versão no ar, que precisa ficar saudável em até 60 s; e troca `web` e `scheduler`. Se a migração falhar ou o candidato não ficar saudável, a versão no ar continua. O `rollback` troca a imagem, mas não desfaz migrações: se a versão nova migrou, restaure o dump feito antes dela ([Restaurar](#restaurar)).
+
+## Operar no servidor
+
+O `compose.yaml` exige a versão, então o `docker compose` direto não funciona. Use a ação `compose` do `app-deploy`, que põe a versão registrada:
 
 ```bash
-ssh -N -L 3000:127.0.0.1:3020 -L 5433:127.0.0.1:5433 root@n8n
+app-deploy ankyra-prod compose ps
+app-deploy ankyra-prod compose logs --tail 50 web
+app-deploy ankyra-prod compose up -d --wait web scheduler   # depois de mudar o .env
+app-deploy ankyra-prod compose up -d --wait db              # depois de mudar a definição do banco
 ```
 
-O túnel local fica sempre em `localhost:3000`: o arquivo de primeiro acesso define `BETTER_AUTH_URL: http://localhost:3000` para que o Better Auth aceite o cadastro vindo do túnel (com o endereço público, o cadastro responde `403 INVALID_ORIGIN`). Se você trocou `ANKYRA_FIRST_ACCESS_PORT`, ajuste só o lado direito do `-L` (`3000:127.0.0.1:<porta>`).
+## Troca da pilha antiga para a nova (uma vez só)
 
-Com o túnel aberto, entre em `http://localhost:3000/entrar` e use "Criar acesso". Ainda com o túnel, rode a carga histórica a partir do seu clone do repositório (uma vez só; repetir é seguro):
+Leva a produção de `/opt/ankyra` (GHCR, Postgres 18, cópias pelo container `backup`) para `/opt/ankyra-prod` (`stoa`, Postgres 19, `backup-bancos.sh`). Rode **uma caixa por vez** e só passe para a próxima com a conferência da anterior certa. O banco 18 (volume `ankyra_db-data`) não é tocado em nenhum passo e fica 30 dias como volta.
+
+A versão no ar é a `872e381`. Ela **não grava o batimento** que o healthcheck do `scheduler` confere (SPEC-134). Por isso, nesta troca, ela roda só com o `web`. O `scheduler` sobe no primeiro deploy (passo 8), e o `rollback` para ela não serve (passo 9).
+
+### Passo 0: antes de começar
+
+- A `main` com a SPEC-134 está mergeada, e o CI está verde.
+- Escolha um horário fora da agenda dos jobs (seção [Jobs](#jobs)): entre o passo 5 e o passo 8, o agendador fica parado.
+- No servidor: `free -m` (coluna "available" acima de ~700 MiB, já que as duas pilhas ficam de pé juntas) e `df -h /` (~2 GB livres).
+
+### Passo 1: instalar a pilha nova
+
+Na sua máquina:
 
 ```bash
-DATABASE_URL='postgres://ankyra:<POSTGRES_PASSWORD>@localhost:5433/ankyra' npm run dados:semente
+app-publish ankyra-prod install
 ```
 
-Se você trocou `ANKYRA_FIRST_ACCESS_DB_PORT`, ajuste a porta na `DATABASE_URL` e no `-L` do túnel.
-
-Feche o túnel e, no servidor, suba **sem** o arquivo de primeiro acesso (nenhuma porta fica publicada):
+No servidor, preencha o `.env` novo com os valores do `.env` de hoje. Ficam de fora `ANKYRA_IMAGE_TAG`, `RESTIC_*`, `AWS_*`, `RESTIC_LOCAL_DIR` e `ANKYRA_FIRST_ACCESS_*`, que deixam de existir:
 
 ```bash
-cd /opt/ankyra && docker compose -f compose.prod.yml up -d --wait
+grep -v -E '^(ANKYRA_IMAGE_TAG|RESTIC_|AWS_|ANKYRA_FIRST_ACCESS_)' /opt/ankyra/.env   # os valores a copiar
+nano /opt/ankyra-prod/.env && chmod 600 /opt/ankyra-prod/.env
 ```
 
-**Host no Nginx Proxy Manager** (painel na porta 81 do servidor):
+Confira: as variáveis do `env.example` estão todas no `.env` novo, e nenhuma das que saíram ficou lá.
 
-- *Domain Names:* `ankyra.blackboxinovacao.com.br`
-- *Scheme/Forward:* `http`, `ankyra-web`, porta `3000`
-- *Block Common Exploits* e *Websockets Support* ligados
-- *SSL:* novo certificado Let's Encrypt, *Force SSL*, *HTTP/2*, *HSTS*
-- *Custom locations:* `/api/jobs/` com o bloco avançado abaixo, para os jobs nunca serem chamados de fora:
-
-```nginx
-deny all;
-```
-
-**Verificação:**
+### Passo 2: registrar a versão no ar
 
 ```bash
-curl -sI https://ankyra.blackboxinovacao.com.br/entrar | grep -i -E 'HTTP/|strict-transport|x-frame'
-curl -s https://ankyra.blackboxinovacao.com.br/api/saude
-curl -s -o /dev/null -w '%{http_code}\n' -X POST https://ankyra.blackboxinovacao.com.br/api/jobs/selic   # 403
-docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/scheduler.mjs run selic           # status=200
-docker compose -f compose.prod.yml exec backup backup.sh                                                  # primeira cópia
-docker compose -f compose.prod.yml exec backup restore.sh latest                                          # "contagens iguais"
+docker tag ghcr.io/ftenorio99/ankyra:872e381 ankyra:872e381
+app-deploy ankyra-prod adopt 872e381
+app-deploy ankyra-prod version   # 872e381
 ```
 
-**Pluggy:** no painel da Pluggy, a URL do webhook é `https://ankyra.blackboxinovacao.com.br/api/open-finance/webhook`. Troque `PLUGGY_ENVIRONMENT` para `production` só quando decidir ligar as instituições reais.
-
-## Atualização
+### Passo 3: início da parada, dump e contagens do banco 18
 
 ```bash
 cd /opt/ankyra
-nano .env   # ANKYRA_IMAGE_TAG=<novo sha>
-docker compose -f compose.prod.yml pull && docker compose -f compose.prod.yml up -d --wait
-docker image prune -f
+docker compose -f compose.prod.yml stop web scheduler backup
+(umask 077 && docker compose -f compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > /root/ankyra-18.dump)
+docker compose -f compose.prod.yml exec -T db pg_restore --list < /root/ankyra-18.dump | head -5   # lista sem erro
 ```
 
-As migrações rodam sozinhas na subida do `web`; se falharem, o contêiner não sobe e a versão anterior continua no ar até você voltar a tag.
+Contagens por tabela e das migrações aplicadas, com o banco 18 ainda no ar:
 
-**Voltar de versão:** ponha a tag anterior em `ANKYRA_IMAGE_TAG` e repita o `pull`/`up`. Se a versão nova aplicou uma migração, restaure antes a cópia feita antes da atualização (seção abaixo).
+```bash
+cat > /root/ankyra-contagens.sql << 'SQL'
+SELECT table_schema || '.' || table_name,
+       (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+FROM information_schema.tables
+WHERE table_schema IN ('public', 'drizzle') AND table_type = 'BASE TABLE'
+ORDER BY 1;
+SQL
+docker compose -f compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -f -' < /root/ankyra-contagens.sql > /root/ankyra-contagens-18.txt
+cat /root/ankyra-contagens-18.txt   # uma linha por tabela, inclusive drizzle.__drizzle_migrations
+```
+
+### Passo 4: banco novo, restauração e comparação
+
+```bash
+free -m
+app-deploy ankyra-prod compose up -d --wait db
+docker exec -i ankyra-prod-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' < /root/ankyra-18.dump; echo "saída: $?"   # 0
+docker exec ankyra-prod-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SHOW server_version"'   # 19.0
+docker exec -i ankyra-prod-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -f -' < /root/ankyra-contagens.sql > /root/ankyra-contagens-19.txt
+diff /root/ankyra-contagens-18.txt /root/ankyra-contagens-19.txt && echo "contagens iguais"
+```
+
+Se o `pg_restore` sair com código diferente de 0 ou o `diff` mostrar alguma linha, pare e vá para a [volta](#volta-antes-do-passo-8).
+
+### Passo 5: só o `web` na `872e381`, sobre o banco novo
+
+```bash
+app-deploy ankyra-prod compose up -d --wait web
+docker exec ankyra-prod-web wget -qO- http://127.0.0.1:3000/api/saude   # JSON com o banco no ar
+```
+
+O `scheduler` não sobe aqui: o da `872e381` nunca ficaria saudável e o `--wait` falharia.
+
+### Passo 6: fim da parada, destino no Nginx Proxy Manager
+
+No painel do NPM (porta 81), no host `ankyra.blackboxinovacao.com.br`:
+
+- *Forward Hostname:* troque `ankyra-web` por `ankyra-prod-web` (porta `3000`);
+- *Custom locations:* na `/api/jobs/`, troque o destino também para `ankyra-prod-web` e mantenha o `deny all;`.
+
+Teste no navegador (entrar, Hoje, Posições) e:
+
+```bash
+curl -s https://ankyra.blackboxinovacao.com.br/api/saude
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://ankyra.blackboxinovacao.com.br/api/jobs/selic   # 403
+```
+
+### Passo 7: backup do banco novo
+
+Entra antes do deploy para o banco novo estar na rotina mesmo que o deploy fique para outro dia.
+
+```bash
+nano /etc/backup-bancos.conf
+```
+
+Acrescente a linha **com as aspas**, com o usuário e o banco do `.env` (`POSTGRES_USER` e `POSTGRES_DB`):
+
+```text
+"ankyra-prod-db|<usuário>|<banco>"
+```
+
+Sem as aspas, a rotina não faz o backup e ainda diz que concluiu. Teste a rotina na hora:
+
+```bash
+/usr/local/sbin/backup-bancos.sh
+ls -l /var/backups/bancos | grep ankyra-prod   # dump de hoje, com tamanho maior que zero
+```
+
+No dia seguinte, confira o dump da madrugada em `/var/backups/bancos` e a cópia no R2 (`offsite-backup check` e o log do timer, como em `docs/backup.md` do `stoa`).
+
+### Passo 8: primeiro deploy pelo `stoa`
+
+Na sua máquina:
+
+```bash
+app-publish ankyra-prod deploy
+```
+
+Ele aplica a migração `0023` e sobe o `scheduler` pela primeira vez na pilha nova. Depois, dispare à mão os jobs cujo horário passou desde o passo 3:
+
+```bash
+app-deploy ankyra-prod compose exec scheduler node apps/web/scripts/scheduler.mjs run <job>   # status=200
+```
+
+**Se a troca falhar:** o `app-deploy` tenta voltar `web` e `scheduler` para a `872e381`. O `web` volta, mas o `scheduler` dela não fica saudável, e o `app-deploy` termina com "ATENÇÃO". Nesse caso:
+
+```bash
+app-deploy ankyra-prod compose ps                # ankyra-prod-web healthy, na 872e381
+app-deploy ankyra-prod compose stop scheduler    # fica parado até o deploy da correção
+```
+
+Os jobs perdidos nesse intervalo são disparados à mão depois do deploy da correção.
+
+### Passo 9: testes depois do primeiro deploy
+
+```bash
+docker inspect -f '{{.Config.Healthcheck.Test}}' ankyra-prod-web          # wget ... /api/saude
+docker inspect -f '{{.Config.Image}}' ankyra-prod-web                     # ankyra:<tag da main>
+app-deploy ankyra-prod compose ps                                         # web e scheduler healthy
+app-deploy ankyra-prod version                                            # a tag da main
+cat /opt/ankyra-prod/previous                                             # 872e381
+```
+
+**Não rode `rollback` agora.** O `previous` é a `872e381`, que não grava o batimento: a volta para ela deixaria o `scheduler` unhealthy. O `rollback` passa a valer a partir do segundo deploy.
+
+### Passo 10: ensaio do `rollback` (no segundo deploy)
+
+Quando houver uma versão nova da `main`, faça o deploy dela. O `previous` passa a ser a do passo 8, que grava o batimento. Então, na sua máquina:
+
+```bash
+app-publish ankyra-prod rollback   # ida: volta para a versão do passo 8
+app-publish ankyra-prod version    # a do passo 8
+app-publish ankyra-prod rollback   # volta: de novo a versão nova
+app-publish ankyra-prod version    # a versão nova
+```
+
+A cada passo, no servidor, confira `docker inspect -f '{{.Config.Image}}' ankyra-prod-web` e `app-deploy ankyra-prod compose ps`.
+
+### Volta antes do passo 8
+
+Se algo der errado entre o passo 3 e o passo 8, a pilha antiga volta como estava. **O que foi escrito no banco novo depois do passo 5 se perde.**
+
+1. No NPM, o destino do host e da `/api/jobs/` de volta para `ankyra-web`.
+2. Tire a linha `"ankyra-prod-db|..."` do `/etc/backup-bancos.conf`, se ela já entrou.
+3. No servidor:
+
+```bash
+app-deploy ankyra-prod compose stop web db
+cd /opt/ankyra && docker compose -f compose.prod.yml up -d --wait
+curl -s https://ankyra.blackboxinovacao.com.br/api/saude
+```
+
+### Passo 11: limpeza
+
+- Logo depois da troca: `docker logout ghcr.io` no servidor, revogue o token `read:packages` no GitHub e apague `/opt/ankyra/.env.bak-*`, o `.bak-manual` e `/root/ankyra-18.dump` (o banco 18 continua no volume).
+- **A partir de 2027-01-14, com a sua aprovação:** remova a pilha antiga (`cd /opt/ankyra && docker compose -f compose.prod.yml down`), a pasta `/opt/ankyra`, o volume `ankyra_db-data` e as imagens `ghcr.io/ftenorio99/*` do servidor. Apague os pacotes do GHCR no GitHub e decida o que fazer com o bucket das cópias antigas no R2: guardar até as mensais vencerem ou apagar.
 
 ## Cópias
 
-- Rodam todo dia às 03:00 (`America/Sao_Paulo`) no serviço `backup`: `pg_dump`, conferência do arquivo, envio cifrado para o R2, retenção de 7 diárias, 4 semanais e 12 mensais e `restic check`.
-- Ver o resultado: `docker compose -f compose.prod.yml logs backup | tail`.
-- Listar: `docker compose -f compose.prod.yml exec backup sh -c '. /run/backup.env && restic snapshots'`.
-- Cópia manual (antes de uma atualização, por exemplo): `docker compose -f compose.prod.yml exec backup backup.sh`.
+- **Diárias:** o `backup-bancos.sh` do servidor faz o dump de `ankyra-prod-db` às 6h10 UTC e guarda 14 dias em `/var/backups/bancos`. O `offsite-backup` do `stoa` envia a cópia cifrada para o R2 às 7h00 UTC.
+- **Antes de cada deploy:** o `app-deploy` faz um dump em `/var/backups/deploy/ankyra-prod` (`<data>-antes-de-<tag>.dump`), confere com `pg_restore --list` e guarda os 5 últimos.
+- A linha do Ankyra no `/etc/backup-bancos.conf` é `"ankyra-prod-db|<usuário>|<banco>"`, **com as aspas**.
 
-**Teste de restauração mensal**, junto da rotina mensal: restaura a última cópia num banco separado e compara as contagens com o banco do app.
+## Restaurar
 
-```bash
-docker compose -f compose.prod.yml exec backup restore.sh latest
-```
-
-**Restaurar de verdade** (apaga o banco do app e o substitui pela cópia; pede o nome do banco como confirmação):
+Apaga o banco do app e o substitui por um dump (o de antes de um deploy ou um de `/var/backups/bancos`):
 
 ```bash
-docker compose -f compose.prod.yml stop web scheduler
-docker compose -f compose.prod.yml exec backup restore.sh <snapshot|latest> --sobre-o-banco-do-app
-docker compose -f compose.prod.yml up -d --wait
+app-deploy ankyra-prod compose stop web scheduler
+docker exec ankyra-prod-db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
+docker exec -i ankyra-prod-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges' < <dump>
+app-deploy ankyra-prod compose up -d --wait web scheduler
 ```
+
+Antes de restaurar de verdade, faça um dump do estado atual. Para comparar sem apagar nada, restaure num banco temporário e compare as contagens com o `/root/ankyra-contagens.sql` do passo 3.
 
 ## Jobs
 
@@ -155,11 +256,13 @@ O serviço `scheduler` usa a imagem do app e chama as rotas `/api/jobs/*` pela r
 | `open-finance` | todo dia, 07:00 |
 | `lembretes` | todo dia, 08:00 e 20:10 |
 
+O laço grava um batimento em `/tmp/ankyra-scheduler-heartbeat` a cada minuto. O healthcheck dá `unhealthy` se ele tiver mais de 2 minutos.
+
 Erro de rede, 502 e 503 são repetidos até 3 vezes (esperas de 30 s e 2 min); 401 não. Cada execução vira uma linha no log, sem segredo nem corpo da resposta:
 
 ```bash
-docker compose -f compose.prod.yml logs scheduler | tail
-docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/scheduler.mjs run selic   # disparo manual
+app-deploy ankyra-prod compose logs --tail 50 scheduler
+app-deploy ankyra-prod compose exec scheduler node apps/web/scripts/scheduler.mjs run selic   # disparo manual
 ```
 
 | Status | Significa |
@@ -170,24 +273,26 @@ docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/schedule
 | 503 | `JOBS_SECRET` ausente ou curto no `web` |
 | erro-de-rede | O `web` não respondeu |
 
+O lugar de conferir se os jobs estão em dia é `GET /api/saude` (frescor de cada fonte). Um job perdido (servidor desligado no horário) roda na próxima janela.
+
 ## Lembretes pelo Telegram
 
-O job `lembretes` manda, uma vez por evento, o lembrete "o plano de {mês} está disponível" e o aviso "a meta Selic mudou" (SPEC-94). As mensagens não levam valores da carteira. Sem as duas variáveis abaixo, o job roda sem enviar nada.
+O job `lembretes` manda, uma vez por evento, o lembrete "o plano de {mês} está disponível" e o aviso "a meta Selic mudou" (SPEC-94). As mensagens não levam valores da carteira. Sem as duas variáveis abaixo, o job roda sem enviar nada. Só o `web` as recebe; o `web-candidate` não, para não enviar mensagens durante o deploy.
 
 1. No Telegram, abra uma conversa com **@BotFather**, envie `/newbot`, escolha um nome e um usuário terminado em `bot`. Ele responde com o **token**: guarde no gerenciador de senhas.
 2. Abra a conversa com o seu bot novo e mande qualquer mensagem (por exemplo, `/start`). Sem isso o bot não consegue escrever para você.
 3. Descubra o seu **chat_id**: no seu computador, abra `https://api.telegram.org/bot<TOKEN>/getUpdates` e procure `"chat":{"id": ...}` (um número).
-4. No `.env` do servidor, preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` e recrie o `web` e o `scheduler`: `docker compose -f compose.prod.yml up -d --wait web scheduler`.
-5. Teste: `docker compose -f compose.prod.yml exec scheduler node apps/web/scripts/scheduler.mjs run lembretes`. Responde `status=200`; só chega mensagem se houver evento pendente (plano do mês ainda não concluído ou mudança recente da Selic).
+4. No `/opt/ankyra-prod/.env`, preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` e recrie o `web`: `app-deploy ankyra-prod compose up -d --wait web`.
+5. Teste: `app-deploy ankyra-prod compose exec scheduler node apps/web/scripts/scheduler.mjs run lembretes`. Responde `status=200`; só chega mensagem se houver evento pendente (plano do mês ainda não concluído ou mudança recente da Selic).
 
 O registro dos envios fica na tabela `notification_log`. Para mandar de novo um aviso, apague a linha dele.
 
-O lugar de conferir se os jobs estão em dia é `GET /api/saude` (frescor de cada fonte). Um job perdido (servidor desligado no horário) roda na próxima janela.
+**Pluggy:** no painel da Pluggy, a URL do webhook é `https://ankyra.blackboxinovacao.com.br/api/open-finance/webhook`. Troque `PLUGGY_ENVIRONMENT` para `production` só quando decidir ligar as instituições reais.
 
 ## Se o servidor for perdido
 
-1. Prepare outra máquina com Docker (ARM64 ou AMD64) e refaça [Primeira ida para produção](#primeira-ida-para-produção) com o mesmo `.env` (guardado no gerenciador de senhas) e com o DNS apontando para ela, **sem** criar conta.
-2. Antes do host no proxy, restaure a última cópia: `docker compose -f compose.prod.yml exec backup restore.sh latest --sobre-o-banco-do-app`.
-3. Crie o host no proxy e verifique.
+Siga a recuperação do `stoa` (`docs/backup.md`, seção do servidor perdido), que traz de volta os dumps, os `.env` e a configuração do NPM a partir da cópia no R2. Para o Ankyra:
 
-Sem a `RESTIC_PASSWORD`, as cópias não abrem: ela precisa existir fora do servidor.
+1. `app-publish ankyra-prod install` e o `.env` da cópia em `/opt/ankyra-prod/`.
+2. `app-deploy ankyra-prod compose up -d --wait db` e a restauração do último dump, como em [Restaurar](#restaurar).
+3. `app-publish ankyra-prod deploy`, o host no NPM com destino `ankyra-prod-web` e a linha no `/etc/backup-bancos.conf`.
