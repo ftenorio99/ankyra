@@ -11,11 +11,12 @@ export type HealthDeps = {
 const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
- * Prazo da leitura (SPEC-134). Com o banco parado, a conexão pode ficar pendurada em vez de
- * falhar; o healthcheck do Compose (timeout de 5 s) precisa de um 503 antes disso para a
- * troca e a volta do app-deploy enxergarem o banco fora do ar.
+ * Prazo da leitura (SPEC-134). Com o banco parado, a conexão fica pendurada em vez de falhar.
+ * O healthcheck do Compose (deploy/prod/compose.yaml) marca o contêiner unhealthy depois de
+ * 12 falhas seguidas, com 5 s entre o fim de uma checagem e o início da próxima: com 1 s de
+ * prazo, isso leva cerca de 12 × (5 s + 1 s) = 72 s, dentro dos 90 s do CA10.
  */
-export const HEALTH_READ_TIMEOUT_MS = 3_000;
+export const HEALTH_READ_TIMEOUT_MS = 1_000;
 
 class HealthReadTimeout extends Error {}
 

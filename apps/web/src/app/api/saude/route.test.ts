@@ -134,8 +134,8 @@ describe("GET /api/saude", () => {
     ]);
   });
 
-  it("o prazo padrão da leitura fica abaixo do timeout de 5 s do healthcheck (SPEC-134 CA10)", () => {
-    expect(HEALTH_READ_TIMEOUT_MS).toBeLessThan(5_000);
+  it("com o prazo padrão, 12 checagens de 5 s ficam unhealthy em menos de 90 s (SPEC-134 CA10)", () => {
+    expect(12 * (5_000 + HEALTH_READ_TIMEOUT_MS)).toBeLessThanOrEqual(75_000);
   });
 
   it("mostra o frescor do Focus depois do job, com e sem erro (CA18)", async () => {
