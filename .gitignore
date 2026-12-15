@@ -25,3 +25,6 @@ Thumbs.db
 data/local/
 *.sqlite
 next-env.d.ts
+
+# worktrees do Claude Code
+.claude/worktrees/

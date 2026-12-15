@@ -1,18 +1,20 @@
 # CLAUDE.md
 
-Regras deste projeto para o Claude Code. Base mantida no repositório `fabrica` (`templates/CLAUDE.md`); ajustes específicos do projeto ficam na seção "Projeto", no fim do arquivo.
+Regras deste projeto para o Claude Code. Ajustes específicos do projeto ficam na seção "Projeto", no fim do arquivo.
 
 ## Fluxo da fábrica
-Toda tarefa segue o mesmo loop, com duas aprovações humanas: a spec antes de qualquer código e o PR antes do merge.
+O ciclo da issue roda pela Fábrica nativa do Claude Code (plugin `fabrica-cc`, repositório `fabrica-claude-code`). O ciclo completo tem duas aprovações humanas, a spec antes de qualquer código e o PR antes do merge; a trilha leve, para issue clara e não sensível, tem só a do PR. `/fabrica-cc:status <nº>` mostra em que ponto a issue está, e `/fabrica-cc:avancar <nº>` roda as etapas até o próximo portão.
 
-1. Issue com a label `agente` → triagem (`/fabrica:triagem`). Se faltar informação: perguntas na issue + `precisa-info`.
-2. Spec em `specs/SPEC-<nº>.md` com critérios de aceite (`/fabrica:spec`), gravada na branch da issue → `spec-pronta`. A implementação continua na mesma branch, e spec e código chegam juntos no PR. Numa issue pequena e sem ambiguidade (atalho), a própria triagem publica uma spec curta no comentário dela e aplica `spec-pronta`, sem `/fabrica:spec`.
-3. O usuário aplica `spec-aprovada`. Sem essa label, não escreva código para a issue.
-4. Implementação (`/fabrica:implementar`) com `make test` e `make lint` verdes. Falhou duas vezes → pare e reporte na issue.
-5. Revisão automática contra a spec (`/fabrica:revisar`) → PR com `Fixes #<nº>` → `pronto-revisao`.
+1. Issue com a label `agente` → `/fabrica-cc:triagem <nº>`. Se faltar informação: perguntas na issue + `precisa-info`. Numa issue `P` ou `M` clara e não sensível, a triagem publica uma spec curta e aplica `trilha-leve`, e o fluxo segue direto para o passo 4.
+2. `/fabrica-cc:spec <nº>`: a spec, com critérios de aceite, vai num comentário da issue que começa com `<!-- fabrica-cc:spec -->` → `spec-pronta`.
+3. O usuário aplica `spec-aprovada`. Sem essa label, aplicada pelo usuário depois da última versão da spec, não escreva código para a issue. A exceção é a trilha leve: com `trilha-leve` aplicada pela triagem, a spec curta libera a implementação sem `spec-aprovada` (ADR 0018 da Fábrica).
+4. `/fabrica-cc:implementar <nº>`: o subagente `implementador` trabalha numa worktree própria, escreve o teste de cada critério e roda `make lint` e os testes que o sandbox permite. Testes que precisam de Docker ficam com o CI do PR. Falhou duas vezes → pare e reporte na issue com `escalonado`.
+5. `/fabrica-cc:revisar <nº>`: um revisor novo a cada rodada, contra a spec (na trilha leve, sem revisor) → PR com `Fixes #<nº>` e evidência por critério → CI verde → `pronto-revisao`.
 6. O usuário revisa e aprova o merge.
 
-Documentos: `docs/prd.md` (produto), `specs/` (uma spec por issue), `docs/adr/` (decisões de arquitetura).
+O agente fala com o GitHub pela identidade do GitHub App da Fábrica: `fabrica-cc-gh` no lugar de `gh` e `fabrica-cc-git` para `push`, `fetch` e `pull`. Mudança em `.github/workflows/` é enviada pelo usuário (ADR 0021 da Fábrica). A Fábrica anterior (plugin `fabrica`, skills `/fabrica:*`) está aposentada: não a use neste repositório, porque as duas gerações usam as mesmas labels.
+
+Documentos: `docs/prd.md` (produto) e `docs/adr/` (decisões de arquitetura). As specs ficam nos comentários das issues; `specs/` guarda as da Fábrica anterior.
 
 ## Idioma
 - Código em **inglês**: nomes de variáveis, funções, classes, arquivos e pastas.
