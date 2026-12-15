@@ -59,14 +59,15 @@ Na sua máquina:
 app-publish ankyra-prod install
 ```
 
-No servidor, preencha o `.env` novo com os valores do `.env` de hoje. Ficam de fora `ANKYRA_IMAGE_TAG`, `RESTIC_*`, `AWS_*`, `RESTIC_LOCAL_DIR` e `ANKYRA_FIRST_ACCESS_*`, que deixam de existir:
+No servidor, grave o `.env` novo direto do `.env` de hoje, só com as variáveis que a pilha nova usa. A lista diz o que entra, e não o que sai: assim, nenhum valor aparece na tela e as linhas comentadas do `.env` antigo (como as do restic) não passam. `ANKYRA_IMAGE_TAG`, `RESTIC_*`, `AWS_*` e `ANKYRA_FIRST_ACCESS_*` deixam de existir e ficam de fora:
 
 ```bash
-grep -v -E '^(ANKYRA_IMAGE_TAG|RESTIC_|AWS_|ANKYRA_FIRST_ACCESS_)' /opt/ankyra/.env   # os valores a copiar
-nano /opt/ankyra-prod/.env && chmod 600 /opt/ankyra-prod/.env
+grep -E '^(ANKYRA_DOMAIN|NPM_NETWORK|POSTGRES_|BETTER_AUTH_|JOBS_|PLUGGY_|TELEGRAM_)' /opt/ankyra/.env > /opt/ankyra-prod/.env
+chmod 600 /opt/ankyra-prod/.env
+cut -d= -f1 /opt/ankyra-prod/.env   # só os nomes
 ```
 
-Confira: as variáveis do `env.example` estão todas no `.env` novo, e nenhuma das que saíram ficou lá.
+Confira pelos nomes: as variáveis do `env.example` estão todas no `.env` novo. Se faltar alguma (por exemplo, `ANKYRA_DOMAIN`, que o `.env` de hoje pode não ter), acrescente-a com `nano /opt/ankyra-prod/.env`.
 
 ### Passo 2: registrar a versão no ar
 
@@ -219,6 +220,15 @@ app-deploy ankyra-prod compose stop web db
 cd /opt/ankyra && docker compose -f compose.prod.yml up -d --wait
 curl -s https://ankyra.blackboxinovacao.com.br/api/saude
 ```
+
+**Antes de tentar a troca de novo:** o volume novo ainda tem os dados restaurados no passo 4, e uma nova restauração por cima dele daria conflito. Com o `db` novo parado, remova os containers da pilha nova e apague o volume dela. O volume `ankyra_db-data`, da pilha antiga, não é tocado:
+
+```bash
+app-deploy ankyra-prod compose down   # remove os containers da pilha nova; o volume fica
+docker volume rm ankyra-prod_db-data
+```
+
+A nova tentativa recomeça no passo 3, com dump e contagens novos, porque o banco 18 recebeu escritas depois da volta.
 
 ### Passo 11: limpeza
 
