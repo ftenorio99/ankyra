@@ -77,6 +77,37 @@ app-deploy ankyra-prod adopt 872e381
 app-deploy ankyra-prod version   # 872e381
 ```
 
+### Ensaio opcional: restauração 18 → 19 num banco de teste
+
+Sem parada e antes do passo 3, se quiser ver a restauração funcionar antes do dia da troca. O app continua no ar. O banco de teste é um container descartável, sem rede e sem senha, que não toca a pilha antiga nem a nova:
+
+```bash
+free -m   # o banco de teste usa até 256 MB
+cat > /root/ankyra-contagens.sql << 'SQL'
+SELECT table_schema || '.' || table_name,
+       (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text
+FROM information_schema.tables
+WHERE table_schema IN ('public', 'drizzle') AND table_type = 'BASE TABLE'
+ORDER BY 1;
+SQL
+cd /opt/ankyra
+docker compose -f compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -f -' < /root/ankyra-contagens.sql > /root/ankyra-contagens-ensaio-18.txt
+(umask 077 && docker compose -f compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > /root/ankyra-ensaio.dump)
+docker run -d --name ankyra-ensaio-19 --network none --memory 256m -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=ensaio -e POSTGRES_DB=ensaio postgres:19.0-alpine
+until docker exec ankyra-ensaio-19 pg_isready -U ensaio -d ensaio > /dev/null; do sleep 1; done
+docker exec -i ankyra-ensaio-19 pg_restore -U ensaio -d ensaio --no-owner --no-privileges < /root/ankyra-ensaio.dump; echo "saída: $?"   # 0
+docker exec ankyra-ensaio-19 psql -U ensaio -d ensaio -Atc "SHOW server_version"   # 19.0
+docker exec -i ankyra-ensaio-19 psql -U ensaio -d ensaio -At -F " " -f - < /root/ankyra-contagens.sql > /root/ankyra-contagens-ensaio-19.txt
+diff /root/ankyra-contagens-ensaio-18.txt /root/ankyra-contagens-ensaio-19.txt && echo "contagens iguais"
+```
+
+Com o app no ar, uma tabela que recebeu escrita entre a contagem e o dump pode diferir em poucas linhas. O que o ensaio confere é o `pg_restore` sair com 0, a versão 19.0 e as mesmas tabelas, com a mesma contagem em `drizzle.__drizzle_migrations`. Ao terminar, apague o banco de teste e os arquivos do ensaio:
+
+```bash
+docker rm -f ankyra-ensaio-19
+rm /root/ankyra-ensaio.dump /root/ankyra-contagens-ensaio-18.txt /root/ankyra-contagens-ensaio-19.txt
+```
+
 ### Passo 3: início da parada, dump e contagens do banco 18
 
 ```bash
