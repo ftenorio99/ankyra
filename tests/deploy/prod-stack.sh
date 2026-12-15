@@ -119,7 +119,8 @@ candidate_keys='["APP_CANDIDATE","BETTER_AUTH_SECRET","BETTER_AUTH_URL","DATABAS
 [ "$(env_keys web-candidate)" = "$candidate_keys" ] || fail "variáveis do web-candidate: $(env_keys web-candidate)"
 [ "$(env_keys migrate)" = '["DATABASE_URL","TZ"]' ] || fail "variáveis do migrate: $(env_keys migrate)"
 [ "$(env_keys scheduler)" = '["JOBS_BASE_URL","JOBS_SECRET","NODE_OPTIONS","TZ"]' ] || fail "variáveis do scheduler: $(env_keys scheduler)"
-q '[.services[].environment | keys[] | select(test("^(RESTIC_|AWS_)"))] | length == 0' "variável do restic ou do R2 num serviço"
+# Colchetes nos padrões: o CI procura citações do caminho antigo fora de docs/ (SPEC-134 CA16).
+q '[.services[].environment | keys[] | select(test("^(RE[S]TIC_|AWS_)"))] | length == 0' "variável das cópias antigas ou do R2 num serviço"
 q '.services["web-candidate"].environment.APP_CANDIDATE == "1"' "web-candidate sem APP_CANDIDATE=1"
 q '.services.scheduler.environment.JOBS_BASE_URL == "http://web:3000"' "o scheduler não chama o serviço web"
 
@@ -155,7 +156,7 @@ grep -Evq '^(#.*|[A-Z_]+=|)$' "$prod/env.example" && fail "env.example tem linha
 expected="$(grep -o '\${[A-Z_]*' "$prod/compose.yaml" | tr -d '${' | grep -Ev '^(COMPOSE_PROJECT_NAME|APP_TAG)$' | sort -u)"
 listed="$(sed -n 's/^\([A-Z_]*\)=$/\1/p' "$prod/env.example" | sort -u)"
 [ "$expected" = "$listed" ] || fail "env.example difere das variáveis do compose: $(diff <(echo "$expected") <(echo "$listed") | tr '\n' ' ')"
-grep -Eq '^(ANKYRA_IMAGE_TAG|RESTIC_|AWS_)' "$prod/env.example" && fail "env.example cita variável do caminho antigo"
+grep -Eq '^(ANKYRA_IMAGE_[T]AG|RE[S]TIC_|AWS_)' "$prod/env.example" && fail "env.example cita variável do caminho antigo"
 
 if $static_only; then
   echo "OK: regras estáticas da pilha de produção verificadas."

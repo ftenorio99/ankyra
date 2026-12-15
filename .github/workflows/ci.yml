@@ -47,16 +47,29 @@ jobs:
         env:
           E2E_DATABASE_URL: postgres://ankyra:ankyra@localhost:5432/ankyra
 
-  # Imagem de produção, Compose de produção e teste de restauração das cópias (SPEC-92, SPEC-93).
+  # Imagem de produção e pilha do stoa (SPEC-134): a imagem sai do mesmo `make release-images` que o
+  # app-publish usa, em linux/amd64, e a pilha de deploy/prod/ sobe na ordem do app-deploy.
   producao:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Constrói a imagem do app
-        run: docker build --build-arg NODE_VERSION="$(cat .nvmrc)" -t ankyra:ci .
+      - name: O release-images recusa tag inválida antes do build
+        run: tests/deploy/release-tag.sh
+      - name: Constrói a imagem do app (make release-images)
+        run: |
+          tag="$(git rev-parse --short=12 HEAD)"
+          echo "APP_IMAGE=ankyra:${tag}" >> "$GITHUB_ENV"
+          make release-images TAG="${tag}" PLATFORM=linux/amd64
       - name: Confere usuário e conteúdo da imagem
         run: |
-          test "$(docker run --rm ankyra:ci id -u)" != "0"
-          docker run --rm ankyra:ci sh -c 'test ! -e .env && test ! -e .git && test -z "$(find /app -name "*.test.*" -not -path "*/node_modules/*")"'
-      - name: Compose de produção, cópia e restauração
-        run: deploy/test-restore.sh ankyra:ci
+          test "$(docker run --rm "$APP_IMAGE" id -u)" != "0"
+          docker run --rm "$APP_IMAGE" sh -c 'test ! -e .env && test ! -e .git && test -z "$(find /app -name "*.test.*" -not -path "*/node_modules/*")"'
+      - name: Pilha de produção do stoa
+        run: tests/deploy/prod-stack.sh "$APP_IMAGE"
+      # O padrão usa colchetes para este arquivo não casar com ele mesmo.
+      - name: Nada fora de docs/ e specs/ cita o caminho antigo de publicação
+        run: |
+          if git grep -n -i -E 'g[h]cr|ankyra_image_[t]ag|re[s]tic' -- . ':!docs/' ':!specs/'; then
+            echo "Há citação do caminho antigo de publicação fora de docs/ e specs/ (ADR 0013)." >&2
+            exit 1
+          fi
