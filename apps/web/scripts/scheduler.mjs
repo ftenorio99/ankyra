@@ -1,6 +1,7 @@
 // Agendador dos jobs de dados em produção (SPEC-93). Roda como serviço `scheduler` do Compose,
 // com a mesma imagem do app, e chama as rotas /api/jobs/* pela rede interna.
 // Uma linha de log por execução: data e hora, job, status, duração e tentativas. Nunca o segredo nem o corpo.
+import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -134,12 +135,42 @@ export function formatResult(result, date = new Date()) {
   return `${when} job=${result.job} status=${status} duracao=${result.durationMs}ms tentativas=${result.attempts}`;
 }
 
-/** Laço do agendador: acorda a cada virada de minuto e dispara os jobs devidos. */
-async function loop(env) {
+/**
+ * Arquivo de batimento do laço (SPEC-134). O healthcheck do serviço `scheduler` em
+ * `deploy/prod/compose.yaml` confere a idade deste mesmo caminho: os dois precisam coincidir.
+ */
+export const HEARTBEAT_FILE = "/tmp/ankyra-scheduler-heartbeat";
+
+/**
+ * Grava o batimento. Uma falha vai para o log e não derruba o laço: o healthcheck
+ * é quem acusa o batimento parado.
+ */
+export function writeHeartbeat(write = writeFileSync, date = new Date()) {
+  try {
+    write(HEARTBEAT_FILE, `${date.toISOString()}\n`);
+    return true;
+  } catch {
+    console.error("Não consegui gravar o batimento do agendador.");
+    return false;
+  }
+}
+
+/**
+ * Laço do agendador: grava o batimento, acorda a cada virada de minuto e dispara os jobs devidos.
+ * `iterations` limita as voltas (só nos testes); sem ele, o laço não termina.
+ */
+export async function loop(env, options = {}) {
+  const {
+    heartbeat = writeHeartbeat,
+    sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
+    iterations = Infinity,
+    now = () => new Date(),
+  } = options;
   console.log(`Agendador iniciado (${TIME_ZONE}): ${JOB_NAMES.join(", ")}.`);
   let lastMinute = -1;
-  for (;;) {
-    const current = new Date();
+  for (let turn = 0; turn < iterations; turn += 1) {
+    heartbeat();
+    const current = now();
     const minuteKey = Math.floor(current.getTime() / 60_000);
     if (minuteKey !== lastMinute) {
       lastMinute = minuteKey;
@@ -151,8 +182,8 @@ async function loop(env) {
         );
       }
     }
-    const msToNextMinute = 60_000 - (Date.now() % 60_000) + 50;
-    await new Promise((done) => setTimeout(done, msToNextMinute));
+    const msToNextMinute = 60_000 - (now().getTime() % 60_000) + 50;
+    await sleep(msToNextMinute);
   }
 }
 
