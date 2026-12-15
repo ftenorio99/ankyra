@@ -36,7 +36,7 @@ O repositório passa a ter a pilha de produção no padrão do `stoa` (`deploy/p
 |---|---|---|---|---|
 | `db` | `postgres:19.0-alpine` | `internal` | — | `container_name: ${COMPOSE_PROJECT_NAME}-db` (em produção, `ankyra-prod-db`), o mesmo `command` enxuto de hoje, volume `db-data:/var/lib/postgresql` |
 | `web` | `ankyra:${APP_TAG}` | `internal`, `egress`, `proxy` | — | `container_name: ${COMPOSE_PROJECT_NAME}-web` (em produção, `ankyra-prod-web`), `command: ["node", "apps/web/server.js"]` |
-| `scheduler` | `ankyra:${APP_TAG}` | `internal` | — | `command` do agendador e healthcheck pelo arquivo de batimento |
+| `scheduler` | `ankyra:${APP_TAG}` | `internal` | — | `command` do agendador e healthcheck pelo arquivo de batimento, no caminho fixo `/tmp/ankyra-scheduler-heartbeat` |
 | `migrate` | `ankyra:${APP_TAG}` | `internal` | `deploy` | `command: ["node", "apps/web/scripts/migrate.mjs"]`, `restart: "no"`, healthcheck desligado (roda e termina) |
 | `web-candidate` | `ankyra:${APP_TAG}` | `internal` | `deploy` | Mesmo healthcheck do `web`, com `APP_CANDIDATE: "1"` |
 
@@ -65,10 +65,10 @@ nenhuma (Interface: não)
 | CA5 | Nenhum serviço tem `env_file`. Cada serviço recebe exatamente as variáveis da tabela "Variáveis por serviço": o `web` não recebe nenhuma variável `RESTIC_*` nem `AWS_*`, e o `web-candidate` tem `APP_CANDIDATE=1` e nenhuma `TELEGRAM_*` | CI — teste estático |
 | CA6 | `deploy/prod/app.conf` tem só linhas `NOME=valor` ou comentários, com `IMAGES=ankyra`, `DB_SERVICE=db`, `MIGRATE_SERVICE=migrate`, `SERVICES=web scheduler`, `CANDIDATES=web-candidate`, `MIN_DEPLOY_MIB=416` e `HEALTH_TIMEOUT=60`. Todo serviço citado existe no compose | CI — teste estático |
 | CA7 | `deploy/prod/env.example` lista todas as variáveis que o compose lê do `.env`, sem valor, e nenhuma `ANKYRA_IMAGE_TAG`, `RESTIC_*` ou `AWS_*` | CI — teste estático |
-| CA8 | Com a pilha de pé no CI, num projeto de teste (`ankyra-test`), na ordem do `app-deploy`: o `web` sobe sobre um banco vazio sem criar o esquema `drizzle`; o `migrate` (`run --rm -T --no-deps`) termina com 0 e deixa em `drizzle.__drizzle_migrations` tantas linhas quantas entradas há em `apps/web/drizzle/meta/_journal.json` | CI — teste de pilha em `tests/deploy/prod-stack.sh` |
+| CA8 | Com a pilha de pé no CI, num projeto de teste (`ankyra-test`), na ordem do `app-deploy`: o `web` sobe sobre um banco vazio com `up -d --no-deps web`, **sem `--wait`**, porque sem as tabelas ele fica `unhealthy` de propósito. Depois de 20 s com o container em execução, o esquema `drizzle` não existe; o `migrate` (`run --rm -T --no-deps`) termina com 0 e deixa em `drizzle.__drizzle_migrations` tantas linhas quantas entradas há em `apps/web/drizzle/meta/_journal.json` | CI — teste de pilha em `tests/deploy/prod-stack.sh` |
 | CA9 | Com a pilha de pé no CI: o `web-candidate` (`up -d --wait --no-deps`) fica `healthy`. Conferido com `docker inspect` no container de pé, ele tem `APP_CANDIDATE=1` no ambiente e está só na rede `ankyra-test_internal` | CI — teste de pilha |
 | CA10 | Com o `db` parado, `web` e `web-candidate` ficam `unhealthy` em até 90 s. Com o `db` de volta, os dois voltam a `healthy` em até 90 s | CI — teste de pilha |
-| CA11 | Com o `web` de pé, `up -d --wait --no-deps web scheduler` deixa o `scheduler` `healthy`. Com o batimento mais velho que 2 min (arquivo com `touch -d` no passado), o healthcheck do `scheduler` falha | CI — teste de pilha; unitário em `apps/web/scripts/scheduler.test.ts` para a gravação do batimento a cada volta do laço |
+| CA11 | Com o `web` de pé, `up -d --wait --no-deps web scheduler` deixa o `scheduler` `healthy`. Com o batimento mais velho que 2 min (`touch -d` no passado em `/tmp/ankyra-scheduler-heartbeat`), o healthcheck do `scheduler` falha. O caminho é o mesmo no código e no healthcheck, sem variável de ambiente | CI — teste de pilha; unitário em `apps/web/scripts/scheduler.test.ts` para a gravação do batimento a cada volta do laço |
 | CA12 | Nenhuma senha, segredo ou chave de teste aparece na saída do teste nem nos logs dos containers | CI — teste de pilha |
 | CA13 | `make release-images TAG=<12 hex>` gera `ankyra:<tag>` com `Architecture` igual a `arm64`, usuário diferente de root e sem `.env` nem `.git` dentro da imagem | manual — `docker image inspect` e `docker run` na máquina do implementador, com a saída colada na story/PR; o CI confere usuário e conteúdo na imagem `amd64` (`PLATFORM=linux/amd64`) |
 | CA14 | `make release-images` com `TAG` vazia, `872e381`, `ABCDEF123456` ou `872e381zzzzz` termina com código diferente de 0 e mensagem, sem chamar o `docker` | CI — passo do job `producao` (com `docker` fora do `PATH` no teste da tag inválida) |
@@ -97,7 +97,7 @@ nenhuma (Interface: não)
 | `tests/deploy/prod-stack.sh` | novo; substitui `deploy/test-restore.sh` (removido). Teste estático e teste da pilha de pé. Recebe a imagem já construída. Fica fora de `deploy/prod/`, porque o `app-publish install` só envia `compose.yaml`, `app.conf` e `env.example` |
 | `Makefile` | novos alvos: `release-images` (`TAG` obrigatória e validada; `PLATFORM ?= linux/arm64`; `docker buildx build --platform $(PLATFORM) --build-arg NODE_VERSION=$(cat .nvmrc) --tag ankyra:$(TAG) --load .`) e `deploy-test` (gera a imagem local e roda `tests/deploy/prod-stack.sh`; fica fora do `make test`, porque precisa de Docker) |
 | `Dockerfile` | `CMD` passa a ser só `node apps/web/server.js`; o `HEALTHCHECK` da imagem fica; os comentários deixam de citar o CI e o `amd64` como destino |
-| `apps/web/scripts/scheduler.mjs` | grava o arquivo de batimento (`SCHEDULER_HEARTBEAT_FILE`, padrão `/tmp/ankyra-scheduler-heartbeat`) no início e a cada volta do laço; a falha ao gravar vai para o log, sem derrubar o laço |
+| `apps/web/scripts/scheduler.mjs` | grava o arquivo de batimento, no caminho fixo `/tmp/ankyra-scheduler-heartbeat` (constante exportada, sem variável de ambiente), no início e a cada volta do laço; a falha ao gravar vai para o log, sem derrubar o laço |
 | `apps/web/scripts/scheduler.test.ts` | teste da gravação do batimento |
 | `.github/workflows/ci.yml` | job `producao`: constrói a imagem por `make release-images TAG=<12 hex do commit> PLATFORM=linux/amd64`, confere usuário e conteúdo, testa a tag inválida, roda `tests/deploy/prod-stack.sh` e o `git grep` do CA16 |
 | `.github/workflows/imagem.yml` | removido |
@@ -118,13 +118,15 @@ nenhuma (Interface: não)
 - `make release-images TAG=<12 hex> [PLATFORM=linux/arm64]` → imagem local `ankyra:<TAG>`.
 - `make deploy-test` → roda `tests/deploy/prod-stack.sh` com uma imagem local.
 - `tests/deploy/prod-stack.sh <imagem>` → código 0 e `OK` no fim, ou `FALHOU: <regra>` e código 1. Usa o projeto `ankyra-test` e uma rede de proxy própria, e apaga tudo ao sair (`trap`).
-- Healthcheck do `scheduler`: `find "$SCHEDULER_HEARTBEAT_FILE" -mmin -2 | grep -q .`.
+- Healthcheck do `scheduler`: `find /tmp/ankyra-scheduler-heartbeat -mmin -2 | grep -q .`, com o mesmo caminho literal da constante do `scheduler.mjs`. O teste estático confere que os dois coincidem.
 - Healthcheck do `web` e do `web-candidate`: `wget -q -O /dev/null http://127.0.0.1:3000/api/saude`, com `interval: 5s`, `timeout: 5s`, `retries: 12` e `start_period: 10s`.
 
 **Decisões:**
 - **Migrações só no `migrate`, inclusive no `CMD` da imagem** (recomendação da triagem). Sem migração no início do container, o candidato e o `rollback` não migram fora da ordem do `app-deploy`, e quem subir a imagem sem `command` também não migra. Alternativa descartada: mudar só o `command` do `web` no compose, que deixaria a imagem migrando por padrão.
 - **Candidato isolado pela rede, sem código no app** (recomendação da triagem). Jobs só chegam pelo `scheduler` a `http://web:3000`, webhooks só pelo NPM na rede `proxy`, e o Telegram só envia a partir de jobs (`api/jobs/lembretes`). O candidato também fica sem as variáveis do Telegram. Alternativa descartada: um desvio no app quando `APP_CANDIDATE=1`, mais código para um caso que a rede já impede.
 - **Healthcheck do `scheduler` por arquivo de batimento** (recomendação da triagem). O agendador não abre porta, e o batimento prova que o laço está vivo. Alternativa descartada: testar o `/api/saude` do `web`, que mediria o `web`, não o agendador.
+- **Caminho do batimento fixo** (`/tmp/ankyra-scheduler-heartbeat`, ajuste do usuário). Igual no código e no healthcheck, e sem variável, para não existir um caso em que o healthcheck procure um caminho vazio. Alternativa descartada: `SCHEDULER_HEARTBEAT_FILE`, que ficaria fora da tabela de variáveis do CA5 e, ausente, deixaria o `scheduler` sempre `unhealthy`.
+- **A versão `872e381` não grava o batimento.** Por isso, na troca, o `scheduler` só sobe no primeiro deploy pelo `stoa`, e o `previous=872e381` não serve para `rollback` (ajuste do usuário). Alternativa descartada: uma versão intermediária com o batimento publicada pelo caminho antigo, mais um deploy no GHCR que está saindo.
 - **Healthcheck do `web` declarado no compose** (recomendação da triagem), para o teste estático enxergar a regra e o tempo bater com o `HEALTH_TIMEOUT=60` (12 × 5 s). Alternativa descartada: herdar o `HEALTHCHECK` da imagem (`interval` de 30 s, lento demais para o `--wait-timeout 60`).
 - **Teste da pilha no job `producao`, no lugar do `test-restore.sh`** (recomendação da triagem). Hoje a `main` não tem checks obrigatórios, mas os nomes dos jobs ficam. Alternativa descartada: um job novo.
 - **`postgres:19.0-alpine`** (recomendação da triagem). Conferido no Docker Hub em 2026-12-15: `19.0-alpine` é a tag mais nova da série 19, a mesma do kineo e do modelo do `stoa`. Alternativa descartada: `19-alpine`, que não é versão exata.
@@ -145,7 +147,7 @@ nenhuma (Interface: não)
 **ADR:** `docs/adr/0013-publicacao-pelo-stoa.md`
 
 ## Testes
-- `tests/deploy/prod-stack.sh` (CA1 a CA12): primeiro a parte estática, com `docker compose config --format json` (com e sem `--profile deploy`) e `jq` sobre o compose, o `app.conf` e o `env.example`. Depois, a parte de pé, na ordem do `app-deploy`: `up -d --wait --no-recreate db` → `web` sobre o banco vazio (CA8) → `run --rm -T --no-deps migrate` → `--profile deploy up -d --wait --no-deps web-candidate` → `docker inspect` do candidato → parar e voltar o `db` com `web` e `web-candidate` de pé → `up -d --wait --no-deps web scheduler` → batimento velho → procura dos segredos de teste na saída e nos logs. Gera os segredos de teste na hora e não os imprime.
+- `tests/deploy/prod-stack.sh` (CA1 a CA12): primeiro a parte estática, com `docker compose config --format json` (com e sem `--profile deploy`) e `jq` sobre o compose, o `app.conf` e o `env.example`. Depois, a parte de pé, na ordem do `app-deploy`: `up -d --wait --no-recreate db` → `up -d --no-deps web` sem `--wait` sobre o banco vazio e conferência do esquema (CA8) → `run --rm -T --no-deps migrate` → `--profile deploy up -d --wait --no-deps web-candidate` → `docker inspect` do candidato → parar e voltar o `db` com `web` e `web-candidate` de pé → `up -d --wait --no-deps web scheduler` → batimento velho → procura dos segredos de teste na saída e nos logs. Gera os segredos de teste na hora e não os imprime.
 - `apps/web/scripts/scheduler.test.ts` (CA11): o laço grava o batimento antes de esperar a virada do minuto, e uma falha de gravação não interrompe o laço.
 - Job `producao` do CI (CA13 em `amd64`, CA14, CA15, CA16): imagem por `make release-images ... PLATFORM=linux/amd64`, usuário e conteúdo, tag inválida, teste da pilha e `git grep`.
 - Manual (CA13 em `arm64`, CA17 a CA19): saída colada no PR.
@@ -157,13 +159,14 @@ Todos ficam no runbook e são executados pelo usuário. Nenhum CA depende deles.
 2. Registrar a versão no ar: `docker tag ghcr.io/ftenorio99/ankyra:872e381 ankyra:872e381` e `app-deploy ankyra-prod adopt 872e381`.
 3. **Início da parada:** parar `web`, `scheduler` e `backup` da pilha antiga (`/opt/ankyra`). Fazer o dump do banco 18 (`pg_dump -Fc`) e conferi-lo com `pg_restore --list`. Tirar as contagens por tabela e das migrações aplicadas, com o banco 18 ainda no ar.
 4. Subir só o banco novo (`app-deploy ankyra-prod compose up -d --wait db`), restaurar, conferir `SHOW server_version` (19.0) e comparar as contagens com `diff`.
-5. Subir `web` e `scheduler` na `872e381` sobre o banco novo e testar o `/api/saude` por dentro do container.
+5. Subir **só o `web`** na `872e381` sobre o banco novo (`app-deploy ankyra-prod compose up -d --wait web`) e testar o `/api/saude` por dentro do container. O `scheduler` não sobe aqui: a `872e381` não grava o batimento, então o `scheduler` dela nunca ficaria `healthy` e o `--wait` falharia. Ele sobe no primeiro deploy (passo 8). Até lá, os jobs não rodam. O runbook lista os horários da agenda (`scheduler.mjs`) e manda disparar à mão, depois do passo 8, os que tiverem passado (`scheduler.mjs run <job>`).
 6. **Fim da parada:** trocar o destino no NPM de `ankyra-web` para `ankyra-prod-web` e testar no navegador.
-7. Primeiro `app-publish ankyra-prod deploy` da `main` (migração `0023`), sem `adopt`.
-8. Testes: o healthcheck instalado, a tag da imagem, o `version` e o `previous`.
-9. Ensaio do `rollback`, de ida e volta, conferindo o `version` e a imagem no servidor a cada passo.
-10. Backup: a linha `"ankyra-prod-db|<usuário>|<banco>"` no `/etc/backup-bancos.conf`, **com as aspas** (sem elas, a rotina não faz o backup e ainda diz que concluiu). Testar a rotina e, no dia seguinte, conferir o dump local e a cópia no R2.
-11. **Volta antes do passo 7:** o NPM de volta para `ankyra-web` e a pilha antiga de pé em `/opt/ankyra`. Aviso: o que foi escrito no banco novo depois do passo 5 se perde.
+7. **Backup do banco novo:** a linha `"ankyra-prod-db|<usuário>|<banco>"` no `/etc/backup-bancos.conf`, **com as aspas** (sem elas, a rotina não faz o backup e ainda diz que concluiu). Testar a rotina na hora. Vem antes do deploy para o banco novo entrar na rotina mesmo que o deploy fique para outro dia. No dia seguinte, conferir o dump local e a cópia no R2.
+8. Primeiro `app-publish ankyra-prod deploy` da `main` (migração `0023`, batimento do `scheduler`), sem `adopt`. Ele sobe o `scheduler` pela primeira vez na pilha nova.
+   - **Se a troca falhar:** o `app-deploy` tenta voltar `web` e `scheduler` para a `872e381`. O `web` volta, mas o `scheduler` dela não fica `healthy` e o `app-deploy` termina com "ATENÇÃO". Nesse caso: conferir que o `web` está `healthy` na `872e381`, parar o `scheduler` (`app-deploy ankyra-prod compose stop scheduler`) e deixá-lo parado até o deploy da correção. Os jobs perdidos são disparados à mão depois.
+9. Testes: o healthcheck instalado, a tag da imagem, o `version` e o `previous`. O `previous` fica `872e381`, e **não serve para `rollback`**, pelo mesmo motivo do passo 5. O runbook avisa para não rodar `rollback` antes do segundo deploy.
+10. Ensaio do `rollback`, de ida e volta, **no segundo deploy pelo `stoa`** (uma versão nova da `main`, para o `previous` ser uma versão com batimento), conferindo o `version` e a imagem no servidor a cada passo.
+11. **Volta antes do passo 8:** o NPM de volta para `ankyra-web` e a pilha antiga de pé em `/opt/ankyra`, tirando antes a linha do `/etc/backup-bancos.conf` do passo 7. Aviso: o que foi escrito no banco novo depois do passo 5 se perde.
 12. **Limpeza:** logo depois, `docker logout ghcr.io`, revogar o token e apagar os `.env.bak-*` e o `.bak-manual`. A partir de 2027-01-14, com aprovação do usuário: a pilha antiga, `/opt/ankyra`, o volume `ankyra_db-data`, as imagens do GHCR no servidor e no GitHub e o bucket do restic.
 
 ## Riscos e dúvidas
@@ -175,3 +178,8 @@ Todos ficam no runbook e são executados pelo usuário. Nenhum CA depende deles.
 
 ## Histórico
 - 2026-12-15: criação.
+- 2026-12-15: ajustes pedidos pelo usuário na issue.
+  - O `scheduler` não sobe na `872e381`: no passo 5 sobe só o `web`, o `previous=872e381` não serve para `rollback`, o ensaio do `rollback` passa para o segundo deploy, e o runbook explica a volta se a troca do primeiro deploy falhar.
+  - O batimento ganha um caminho fixo, sem variável.
+  - O backup do banco novo passa para logo depois do fim da parada.
+  - O CA8 deixa explícito que o `web` sobe sem `--wait` sobre o banco vazio.
