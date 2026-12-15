@@ -1,5 +1,6 @@
-# Imagem de produção do Ankyra (SPEC-92). Construída no CI para linux/arm64 e linux/amd64.
-# A versão do Node vem de .nvmrc: o workflow passa --build-arg NODE_VERSION=$(cat .nvmrc).
+# Imagem de produção do Ankyra (SPEC-92, SPEC-134). Gerada por `make release-images TAG=<tag>`
+# (linux/arm64, o servidor), que o app-publish do stoa roda na máquina do usuário; o CI gera a
+# mesma imagem em linux/amd64 para testar a pilha. A versão do Node vem de .nvmrc (--build-arg NODE_VERSION).
 ARG NODE_VERSION=26
 
 FROM node:${NODE_VERSION}-alpine AS deps
@@ -37,5 +38,6 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/saude > /dev/null || exit 1
-# Migra e só então serve; falha na migração encerra o contêiner sem servir tráfego.
-CMD ["sh", "-c", "node apps/web/scripts/migrate.mjs && exec node apps/web/server.js"]
+# Só o servidor. As migrações rodam no serviço `migrate` da pilha (deploy/prod/compose.yaml),
+# antes de qualquer troca, e nunca no início do contêiner (SPEC-134).
+CMD ["node", "apps/web/server.js"]
