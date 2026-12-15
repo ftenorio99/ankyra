@@ -77,6 +77,23 @@ describe("servidor MCP: ferramentas (SPEC-96 CA4 e CA13)", () => {
     expect(description).toContain("imposto");
     expect(description).toContain("estimativa");
   });
+
+  it("CA4: as instruções e as descrições informam a unidade de cada valor", async () => {
+    const { client } = await connect();
+    const instructions = client.getInstructions() ?? "";
+    expect(instructions).toContain("`Cents` estão em centavos");
+    expect(instructions).toContain("base 100");
+    expect(instructions).toContain("frações");
+    expect(instructions).not.toMatch(/os valores estão em centavos/i);
+    const { tools } = await client.listTools();
+    const describe = (name: string) =>
+      tools.find((tool) => tool.name === name)?.description ?? "";
+    expect(describe("get_evolution")).toContain("base 100");
+    expect(describe("get_evolution")).toContain("Não são valores em reais");
+    expect(describe("get_today")).toContain("`totalCents`, em centavos");
+    expect(describe("get_today")).toContain("em fração");
+    expect(describe("get_positions")).toContain("`valueCents`, em centavos");
+  });
 });
 
 describe("servidor MCP: requisição (SPEC-96 CA5)", () => {

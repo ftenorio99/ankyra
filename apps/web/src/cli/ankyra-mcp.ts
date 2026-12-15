@@ -151,7 +151,7 @@ export function createAnkyraMcpServer(options: AnkyraMcpOptions): McpServer {
     { name: "ankyra-mcp", version: "1.0.0" },
     {
       instructions:
-        "Consulta e simula a Carteira Âncora do usuário. Só leitura: nada é gravado e nada é enviado à corretora. Os valores estão em centavos.",
+        "Consulta e simula a Carteira Âncora do usuário. Só leitura: nada é gravado e nada é enviado à corretora. Unidades: só os campos terminados em `Cents` estão em centavos (500000 = R$ 5.000,00); as séries de `get_evolution` estão em base 100, não em reais; os pesos dos blocos são frações (0.25 = 25%).",
     },
   );
 
@@ -172,7 +172,7 @@ export function createAnkyraMcpServer(options: AnkyraMcpOptions): McpServer {
     {
       title: "Mês corrente e patrimônio",
       description:
-        "Devolve o mês corrente, o estado do plano e o patrimônio total, em centavos.",
+        "Devolve o mês corrente, o estado do plano, o patrimônio total (`totalCents`, em centavos) e os pesos atual e alvo de cada bloco, em fração (0.25 = 25%).",
       inputSchema: noArguments,
       annotations: READ_ONLY,
     },
@@ -183,7 +183,7 @@ export function createAnkyraMcpServer(options: AnkyraMcpOptions): McpServer {
     {
       title: "Posições da carteira",
       description:
-        "Lista as posições informadas, com classe e valor em centavos.",
+        "Lista as posições informadas, com classe e valor (`valueCents`, em centavos).",
       inputSchema: noArguments,
       annotations: READ_ONLY,
     },
@@ -194,7 +194,7 @@ export function createAnkyraMcpServer(options: AnkyraMcpOptions): McpServer {
     {
       title: "Evolução da carteira",
       description:
-        "Devolve as séries de evolução mensal: teórica, CDI, LCI e real.",
+        "Devolve as séries de evolução mensal (teórica, CDI, LCI e real) em base 100: o primeiro ponto vale 100, e 103.2 significa alta de 3,2% desde então. Não são valores em reais.",
       inputSchema: noArguments,
       annotations: READ_ONLY,
     },
