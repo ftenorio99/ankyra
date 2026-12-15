@@ -10,7 +10,7 @@ import {
 import { runFocusJob } from "../../../server/market-data/focus-job";
 import { fakeFetch, sgsResponse } from "../../../../test/fake-sgs";
 import { recordedFocusResponse } from "../../../../test/fake-olinda";
-import { handleHealth } from "./handler";
+import { HEALTH_READ_TIMEOUT_MS, handleHealth } from "./handler";
 
 const db = getDb();
 const read = () => readFreshness(db);
@@ -113,6 +113,29 @@ describe("GET /api/saude", () => {
       },
     });
     expect(lines.join("\n")).not.toContain("segredo-marcador");
+  });
+
+  it("com o banco sem resposta no prazo responde 503 banco-indisponivel (SPEC-134 CA10)", async () => {
+    const lines: string[] = [];
+    const started = Date.now();
+    const response = await handleHealth({
+      read: () => new Promise<never>(() => {}),
+      log: (line) => lines.push(line),
+      timeoutMs: 50,
+    });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      ok: false,
+      erro: { codigo: "banco-indisponivel" },
+    });
+    expect(lines).toEqual([
+      "saude banco=indisponivel classe=HealthReadTimeout",
+    ]);
+  });
+
+  it("o prazo padrão da leitura fica abaixo do timeout de 5 s do healthcheck (SPEC-134 CA10)", () => {
+    expect(HEALTH_READ_TIMEOUT_MS).toBeLessThan(5_000);
   });
 
   it("mostra o frescor do Focus depois do job, com e sem erro (CA18)", async () => {
