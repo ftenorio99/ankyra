@@ -6,5 +6,20 @@
       "Read(.env.production)",
       "Read(//**/.ssh/**)"
     ]
+  },
+  "sandbox": {
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.config/gh/hosts.yml",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "worktree": {
+    "symlinkDirectories": [
+      "node_modules"
+    ]
   }
 }

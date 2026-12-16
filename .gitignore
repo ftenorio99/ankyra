@@ -12,7 +12,6 @@ screenshots/
 .env
 .env.*
 !.env.example
-!deploy/.env.production.example
 
 *.log
 .DS_Store
@@ -25,3 +24,6 @@ Thumbs.db
 data/local/
 *.sqlite
 next-env.d.ts
+
+# worktrees do Claude Code
+.claude/worktrees/

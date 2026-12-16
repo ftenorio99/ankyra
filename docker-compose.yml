@@ -1,4 +1,4 @@
-# Postgres local para desenvolvimento e testes. Produção: deploy/compose.prod.yml (SPEC-92).
+# Postgres local para desenvolvimento e testes. Produção: deploy/prod/compose.yaml (ADR 0013).
 services:
   db:
     image: postgres:18-alpine

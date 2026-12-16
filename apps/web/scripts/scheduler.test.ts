@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import {
   dueJobs,
   formatResult,
+  HEARTBEAT_FILE,
   JOB_NAMES,
+  loop,
   runJob,
   saoPauloClock,
   SCHEDULE,
+  writeHeartbeat,
 } from "./scheduler.mjs";
 
 const SECRET = "segredo-dos-jobs-de-teste-0123456789abcdef";
@@ -167,5 +170,66 @@ describe("scheduler: disparo (SPEC-93 CA3 a CA6)", () => {
       at("2026-12-14T13:00:00Z"),
     );
     expect(line).toContain("status=erro-de-rede");
+  });
+});
+
+describe("scheduler: batimento (SPEC-134 CA11)", () => {
+  it("grava o batimento no caminho fixo, antes de cada espera do laço", async () => {
+    const events: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    // 03:17 em São Paulo: nenhum job da agenda é devido.
+    await loop(env, {
+      iterations: 3,
+      now: () => at("2026-12-12T06:17:00Z"),
+      heartbeat: () => events.push("batimento"),
+      sleep: async () => {
+        events.push("espera");
+      },
+    });
+    log.mockRestore();
+    expect(events).toEqual([
+      "batimento",
+      "espera",
+      "batimento",
+      "espera",
+      "batimento",
+      "espera",
+    ]);
+  });
+
+  it("escreve a data no arquivo do healthcheck", () => {
+    const writes: Array<[string, string]> = [];
+    const ok = writeHeartbeat(
+      (path: string, data: string) => writes.push([path, data]),
+      at("2026-12-12T06:17:00Z"),
+    );
+    expect(ok).toBe(true);
+    expect(HEARTBEAT_FILE).toBe("/tmp/ankyra-scheduler-heartbeat");
+    expect(writes).toEqual([
+      ["/tmp/ankyra-scheduler-heartbeat", "2026-12-12T06:17:00.000Z\n"],
+    ]);
+  });
+
+  it("uma falha ao gravar vai para o log e não interrompe o laço", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    let sleeps = 0;
+    await loop(env, {
+      iterations: 2,
+      now: () => at("2026-12-12T06:17:00Z"),
+      heartbeat: () =>
+        writeHeartbeat(() => {
+          throw new Error("EROFS");
+        }),
+      sleep: async () => {
+        sleeps += 1;
+      },
+    });
+    expect(sleeps).toBe(2);
+    expect(error).toHaveBeenCalledWith(
+      "Não consegui gravar o batimento do agendador.",
+    );
+    error.mockRestore();
+    log.mockRestore();
   });
 });
