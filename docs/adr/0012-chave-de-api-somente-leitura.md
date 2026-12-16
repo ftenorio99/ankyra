@@ -1,6 +1,6 @@
 # ADR 0012: Chave de API somente de leitura
 
-**Status:** aceito · **Data:** 2026-12-14 · **Origem:** issue #95 · **Complementa:** ADR 0009
+**Status:** aceito · **Data:** 2026-12-14 · **Origem:** issue #95 · **Complementa:** ADR 0009 · **Complementado por:** ADR 0014
 
 ## Contexto
 

@@ -9,15 +9,22 @@ import {
   it,
   vi,
 } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { resetDb } from "../../../test/db";
 import { GET as getEvolution } from "../../app/api/evolucao/route";
 import { GET as getToday } from "../../app/api/hoje/route";
 import { GET as getClose } from "../../app/api/plano/fechamentos/[competence]/route";
 import { GET as getCloses } from "../../app/api/plano/fechamentos/route";
+import { POST as simulate } from "../../app/api/plano/simular/route";
 import { GET as getPositions } from "../../app/api/posicoes/route";
 import { getDb, getPool } from "../../db/client";
-import { user } from "../../db/schema";
+import {
+  monthCloses,
+  positions,
+  preferences,
+  selicTarget,
+  user,
+} from "../../db/schema";
 import { proxy } from "../../proxy";
 import { handleAuthRequest } from "../auth/auth";
 import { createMonthCloseRepository } from "../plan/month-close-repository";
@@ -200,4 +207,98 @@ describe("rotas liberadas para chave, com o banco (SPEC-95 CA7)", () => {
       expect(anonymous.status).toBe(401);
     },
   );
+});
+
+/** Conteúdo das tabelas que a simulação não pode tocar (SPEC-96 CA3). */
+async function snapshotTables() {
+  return {
+    closes: await db.select().from(monthCloses),
+    positions: await db.select().from(positions),
+    preferences: await db.select().from(preferences),
+  };
+}
+
+/** Selic em dia: sem ela, o plano também fica bloqueado por `stale-selic`. */
+async function seedSelic() {
+  await db.insert(selicTarget).values([{ date: "2026-11-30", value: "14.50" }]);
+}
+
+/** Deixa o mês corrente sem fechamento e com dados para o plano sair (200). */
+async function openMonthWithData(userId: string) {
+  await db.delete(monthCloses).where(eq(monthCloses.competence, COMPETENCE));
+  await seedSelic();
+  await createPositionsRepository(db).replace(
+    userId,
+    (
+      [
+        ["LCI Banco X", "CDI", 12_000_000],
+        ["BOVA11", "IBOV", 4_000_000],
+      ] as const
+    ).map(([code, assetClass, valueCents]) => ({
+      code,
+      description: "",
+      assetClass,
+      mapping: "automatic" as const,
+      valueCents,
+      averagePriceCents: null,
+      quantity: null,
+    })),
+    NOW,
+  );
+}
+
+describe("POST /api/plano/simular por chave, com o banco (SPEC-96 CA1 e CA3)", () => {
+  const url = `${ORIGIN}/api/plano/simular`;
+  const body = JSON.stringify({ contributionCents: 500_000 });
+
+  async function simulateBoth(cookie: string, key: string) {
+    const authorization = `Bearer ${key}`;
+    const passed = await proxy(
+      new NextRequest(url, { method: "POST", headers: { authorization } }),
+    );
+    expect(passed.headers.get("x-middleware-next")).toBe("1");
+    const bySession = await simulate(
+      new Request(url, { method: "POST", headers: { cookie }, body }),
+    );
+    const byKey = await simulate(
+      new Request(url, { method: "POST", headers: { authorization }, body }),
+    );
+    return { bySession, byKey };
+  }
+
+  it("CA1 e CA3: 200 igual ao da sessão, sem alterar fechamentos, posições nem preferências", async () => {
+    const { cookie, userId } = await signUp();
+    const key = await seed(userId);
+    await openMonthWithData(userId);
+    const before = await snapshotTables();
+
+    const { bySession, byKey } = await simulateBoth(cookie, key);
+    expect(bySession.status).toBe(200);
+    expect(byKey.status).toBe(200);
+    expect(await byKey.json()).toEqual(await bySession.json());
+    expect(await snapshotTables()).toEqual(before);
+  });
+
+  it("CA1 e CA3: 409 plano-bloqueado igual ao da sessão, sem alterar as tabelas", async () => {
+    const { cookie, userId } = await signUp();
+    const key = await seed(userId);
+    await seedSelic();
+    const before = await snapshotTables();
+
+    const { bySession, byKey } = await simulateBoth(cookie, key);
+    expect(bySession.status).toBe(409);
+    expect(byKey.status).toBe(409);
+    const blocked = await byKey.json();
+    expect(blocked).toEqual(await bySession.json());
+    expect(blocked.erro).toMatchObject({
+      codigo: "plano-bloqueado",
+      bloqueios: ["month-closed"],
+    });
+    expect(await snapshotTables()).toEqual(before);
+  });
+
+  it("CA1: sem chave nem sessão, responde 401", async () => {
+    const response = await simulate(new Request(url, { method: "POST", body }));
+    expect(response.status).toBe(401);
+  });
 });

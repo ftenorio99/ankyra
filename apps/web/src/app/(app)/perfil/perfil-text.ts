@@ -17,7 +17,7 @@ export const PERFIL_TEXT = {
   webhookEvents: "Eventos do Open Finance",
   apiKeysLegend: "Chaves de API",
   apiKeysIntro:
-    "Uma chave dá acesso somente de leitura aos seus dados, pela linha de comando.",
+    "Uma chave lê os seus dados e simula o plano do mês, sem gravar nada, pela linha de comando ou por um cliente MCP.",
   apiKeysEmpty: "Nenhuma chave criada.",
   apiKeyName: "Nome da chave",
   apiKeyCreate: "Criar chave",

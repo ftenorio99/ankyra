@@ -192,6 +192,18 @@ describe("proxy: chave de API (SPEC-95)", () => {
     expect(lookup).not.toHaveBeenCalled();
   });
 
+  it("SPEC-96 CA1: chave válida e sem cookie passa em POST /api/plano/simular", async () => {
+    const { proxy, lookup } = await proxyWithKeys();
+    const response = await proxy(
+      call("/api/plano/simular", {
+        method: "POST",
+        authorization: `Bearer ${KEY}`,
+      }),
+    );
+    expect(isPassThrough(response)).toBe(true);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
   it("CA8: chave inválida responde 401 chave-invalida, igual em todos os casos", async () => {
     const { proxy } = await proxyWithKeys();
     const bodies = new Set<string>();
@@ -212,7 +224,9 @@ describe("proxy: chave de API (SPEC-95)", () => {
     ["PUT", "/api/posicoes"],
     ["PATCH", "/api/preferencias"],
     ["POST", "/api/plano/concluir"],
-    ["POST", "/api/plano/simular"],
+    ["PUT", "/api/plano/simular"],
+    ["POST", "/api/plano/simular/"],
+    ["POST", "/api/hoje"],
     ["POST", "/api/plano/fechamentos/2026-12/reabrir"],
     ["GET", "/api/preferencias"],
     ["GET", "/api/open-finance/conexoes"],

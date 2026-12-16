@@ -23,6 +23,15 @@ const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), { status });
 
 describe("Chaves de API no Perfil (SPEC-95 CA15, CA16)", () => {
+  it("SPEC-96 CA15: o texto diz que a chave lê e simula, sem gravar, pela CLI ou por um cliente MCP", () => {
+    render(<ApiKeysSection initialKeys={[]} />);
+    expect(
+      screen.getByText(
+        "Uma chave lê os seus dados e simula o plano do mês, sem gravar nada, pela linha de comando ou por um cliente MCP.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("CA15: sem chaves, mostra a frase de lista vazia", () => {
     render(<ApiKeysSection initialKeys={[]} />);
     expect(screen.getByText("Nenhuma chave criada.")).toBeInTheDocument();
