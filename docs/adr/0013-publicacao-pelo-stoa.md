@@ -1,6 +1,6 @@
 # ADR 0013: Publicação pelo stoa e backup pelo servidor
 
-**Status:** aceito · **Data:** 2026-12-15 · **Origem:** issue #134 (SPEC-134) · **Substitui:** a publicação da SPEC-93 e o backup da SPEC-92
+**Status:** aceito · **Data:** 2026-12-15 · **Origem:** issue #134 (SPEC-134) · **Substitui:** a publicação e o backup da SPEC-92, e o modo de subir o agendador da SPEC-93
 
 ## Contexto
 

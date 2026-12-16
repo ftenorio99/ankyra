@@ -94,7 +94,9 @@ cd /opt/ankyra
 docker compose -f compose.prod.yml exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -F " " -f -' < /root/ankyra-contagens.sql > /root/ankyra-contagens-ensaio-18.txt
 (umask 077 && docker compose -f compose.prod.yml exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > /root/ankyra-ensaio.dump)
 docker run -d --name ankyra-ensaio-19 --network none --memory 256m -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_USER=ensaio -e POSTGRES_DB=ensaio postgres:19.0-alpine
-until docker exec ankyra-ensaio-19 pg_isready -U ensaio -d ensaio > /dev/null; do sleep 1; done
+# Pelo TCP (-h): o servidor temporário da inicialização só ouve no socket, então "pronto" aqui é o servidor final.
+for i in $(seq 60); do docker exec ankyra-ensaio-19 pg_isready -h 127.0.0.1 -U ensaio -d ensaio > /dev/null && break; sleep 1; done
+docker exec ankyra-ensaio-19 pg_isready -h 127.0.0.1 -U ensaio -d ensaio   # accepting connections; se não, pare e apague o banco de teste
 docker exec -i ankyra-ensaio-19 pg_restore -U ensaio -d ensaio --no-owner --no-privileges < /root/ankyra-ensaio.dump; echo "saída: $?"   # 0
 docker exec ankyra-ensaio-19 psql -U ensaio -d ensaio -Atc "SHOW server_version"   # 19.0
 docker exec -i ankyra-ensaio-19 psql -U ensaio -d ensaio -At -F " " -f - < /root/ankyra-contagens.sql > /root/ankyra-contagens-ensaio-19.txt
@@ -159,6 +161,19 @@ No painel do NPM (porta 81), no host `ankyra.blackboxinovacao.com.br`:
 
 - *Forward Hostname:* troque `ankyra-web` por `ankyra-prod-web` (porta `3000`);
 - *Custom locations:* na `/api/jobs/`, troque o destino também para `ankyra-prod-web` e mantenha o `deny all;`.
+
+**Se o painel responder "Internal Error" ao salvar:** a custom location grava o nome do container direto no `proxy_pass`, e o NPM roda `nginx -t` antes de salvar. Com o `ankyra-web` parado, o nome não resolve, o teste falha (`host not found in upstream "ankyra-web"`) e o NPM recusa a alteração, mesmo a que corrige o destino. Não reinicie o NPM enquanto o `nginx -t` falhar: ele pode não subir, e com ele caem todos os sites do servidor. Ligue o `ankyra-web` só durante o salvamento (ele não recebe tráfego, e o migrador dele não tem nada a aplicar no banco 18):
+
+```bash
+docker start ankyra-web
+docker exec npm-app-1 nginx -t 2>&1 | tail -1    # test is successful
+# salve no painel, depois:
+grep -n -E 'set \$server|proxy_pass' /root/npm/data/nginx/proxy_host/*.conf | grep ankyra   # ankyra-prod-web nas duas
+docker stop ankyra-web
+docker exec npm-app-1 nginx -t 2>&1 | tail -1    # test is successful
+```
+
+Antes de salvar, o site pode continuar respondendo por coincidência: o `ankyra-prod-web` pode herdar o endereço que o `ankyra-web` tinha na rede do NPM, e o nginx guarda esse endereço por um tempo. Confira sempre o destino no arquivo do host, não só a resposta do site.
 
 Teste no navegador (entrar, Hoje, Posições) e:
 
@@ -255,15 +270,24 @@ curl -s https://ankyra.blackboxinovacao.com.br/api/saude
 **Antes de tentar a troca de novo:** o volume novo ainda tem os dados restaurados no passo 4, e uma nova restauração por cima dele daria conflito. Com o `db` novo parado, remova os containers da pilha nova e apague o volume dela. O volume `ankyra_db-data`, da pilha antiga, não é tocado:
 
 ```bash
+# Primeiro, guarde o que foi escrito no banco novo depois do passo 5 (dados reais: fica só no servidor, com 600).
+app-deploy ankyra-prod compose up -d --wait db
+(umask 077 && docker exec ankyra-prod-db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > /root/ankyra-banco-novo-antes-da-volta.dump); echo "dump: $?"   # 0
 app-deploy ankyra-prod compose down   # remove os containers da pilha nova; o volume fica
 docker volume rm ankyra-prod_db-data
 ```
+
+Com esse dump, você decide depois se alguma escrita feita no banco novo precisa ser refeita no banco 18. Apague-o quando não precisar mais dele.
 
 A nova tentativa recomeça no passo 3, com dump e contagens novos, porque o banco 18 recebeu escritas depois da volta.
 
 ### Passo 11: limpeza
 
-- Logo depois da troca: `docker logout ghcr.io` no servidor, revogue o token `read:packages` no GitHub e apague `/opt/ankyra/.env.bak-*`, o `.bak-manual` e `/root/ankyra-18.dump` (o banco 18 continua no volume).
+- Logo depois da troca:
+  - `docker logout ghcr.io` no servidor;
+  - revogue o token clássico só com `read:packages` da conta `ftenorio99` (em <https://github.com/settings/tokens>, o que tem só esse escopo e foi usado por último na data da última subida da pilha antiga);
+  - apague `/opt/ankyra/.env.bak-*`, o `.bak-manual`, `/root/ankyra-18.dump` e os arquivos de contagem em `/root` (o banco 18 continua no volume);
+  - pare o banco 18 (`cd /opt/ankyra && docker compose -f compose.prod.yml stop db`). O volume fica, e a volta continua possível.
 - **A partir de 2027-01-14, com a sua aprovação:** remova a pilha antiga (`cd /opt/ankyra && docker compose -f compose.prod.yml down`), a pasta `/opt/ankyra`, o volume `ankyra_db-data` e as imagens `ghcr.io/ftenorio99/*` do servidor. Apague os pacotes do GHCR no GitHub e decida o que fazer com o bucket das cópias antigas no R2: guardar até as mensais vencerem ou apagar.
 
 ## Cópias
