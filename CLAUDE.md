@@ -53,7 +53,7 @@ Ankyra: aplicativo de apoio à decisão para a Carteira Âncora (metodologia pr�
 - Dinheiro em inteiros de centavos no domínio e no banco (ADR 0007). Competência mensal como `AAAA-MM`; fuso `America/Sao_Paulo`.
 - Todo RN-xx tem ao menos um teste que cita o identificador da regra no nome.
 - Linguagem própria: não cite nem reproduza cursos ou materiais de terceiros em código, interface ou documentação. Textos seguem `docs/produto/linguagem-e-avisos.md`.
-- Dados pessoais e financeiros nunca vão para logs, mensagens de erro nem serviços externos. Única exceção (ADR 0013): o servidor MCP que o próprio usuário liga com a chave de API dele pode entregar esses dados ao cliente MCP, inclusive quando o cliente os repassa ao provedor do modelo. Logs, mensagens de erro e outros serviços externos continuam proibidos.
+- Dados pessoais e financeiros nunca vão para logs, mensagens de erro nem serviços externos. Única exceção (ADR 0014): o servidor MCP que o próprio usuário liga com a chave de API dele pode entregar esses dados ao cliente MCP, inclusive quando o cliente os repassa ao provedor do modelo. Logs, mensagens de erro e outros serviços externos continuam proibidos.
 - Visual: siga `DESIGN.md` (minimalista, tipográfico, claro e escuro).
 
 ### Idioma do código

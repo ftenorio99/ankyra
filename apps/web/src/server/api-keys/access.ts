@@ -1,7 +1,7 @@
 // Rotas liberadas para chave de API (SPEC-95, SPEC-96). A lista é explícita e
 // compara método e caminho inteiro: uma rota nova nasce fechada para chave,
 // mesmo sendo `GET`. A simulação é a única que não é `GET`: ela calcula o plano
-// e não grava nada (ADR 0013).
+// e não grava nada (ADR 0014).
 type AllowedRoute = { method: "GET" | "POST"; path: RegExp };
 
 const ALLOWED_ROUTES: readonly AllowedRoute[] = [

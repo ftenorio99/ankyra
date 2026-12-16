@@ -55,7 +55,7 @@ Saída em texto em português; falhas vão para o stderr com código 1, e uso ou
 
 ## Servidor MCP
 
-Liga um cliente MCP (um assistente de IA, por exemplo) ao Ankyra, por stdio, com a mesma chave de API da CLI e as mesmas variáveis `ANKYRA_API_URL` e `ANKYRA_API_KEY` (ADR 0013). A chave lê os dados e simula o plano do mês; não grava nada e nada é enviado à corretora. Ferramentas: `get_today`, `get_positions`, `get_evolution`, `list_month_closes`, `get_month_close` (`competence`, `AAAA-MM`) e `simulate_plan` (`contributionCents`, em centavos, e `mode` opcional).
+Liga um cliente MCP (um assistente de IA, por exemplo) ao Ankyra, por stdio, com a mesma chave de API da CLI e as mesmas variáveis `ANKYRA_API_URL` e `ANKYRA_API_KEY` (ADR 0014). A chave lê os dados e simula o plano do mês; não grava nada e nada é enviado à corretora. Ferramentas: `get_today`, `get_positions`, `get_evolution`, `list_month_closes`, `get_month_close` (`competence`, `AAAA-MM`) e `simulate_plan` (`contributionCents`, em centavos, e `mode` opcional).
 
 No cliente, cadastre o servidor com o comando abaixo, rodado na raiz do repositório e com o `.env` preenchido (ou as variáveis no ambiente do cliente). Exemplo de `.mcp.json`:
 

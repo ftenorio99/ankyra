@@ -245,7 +245,7 @@ O `POST /api/open-finance/webhook` mantém as respostas (`synced`, `ignored`, `d
 
 ## Chave de API (SPEC-95, ADR 0012)
 
-Uma requisição com `Authorization: Bearer <valor>` a uma rota `/api/*` não pública é uma requisição com chave: o cookie nunca vale nela. Rotas liberadas: `GET` em `/api/hoje`, `/api/posicoes`, `/api/evolucao`, `/api/plano/fechamentos` e `/api/plano/fechamentos/:competence`, e `POST /api/plano/simular` (SPEC-96, ADR 0013), que calcula e não grava, também para as chaves já criadas. Ordem da checagem no `proxy.ts`:
+Uma requisição com `Authorization: Bearer <valor>` a uma rota `/api/*` não pública é uma requisição com chave: o cookie nunca vale nela. Rotas liberadas: `GET` em `/api/hoje`, `/api/posicoes`, `/api/evolucao`, `/api/plano/fechamentos` e `/api/plano/fechamentos/:competence`, e `POST /api/plano/simular` (SPEC-96, ADR 0014), que calcula e não grava, também para as chaves já criadas. Ordem da checagem no `proxy.ts`:
 
 | Resposta | Quando |
 | --- | --- |
@@ -258,7 +258,7 @@ O uso aceito grava `lastUsedAt`, no máximo uma vez a cada 60 segundos por chave
 
 ## Interfaces futuras
 
-O servidor MCP (`npm run --silent ankyra:mcp`, README, ADR 0013) e o bot usam estas mesmas rotas com a chave de API de escopo limitado (Épico 8); a CLI de leitura (`npm run --silent ankyra -- hoje`, README) já a usa. Nenhuma delas calcula regra por conta própria.
+O servidor MCP (`npm run --silent ankyra:mcp`, README, ADR 0014) e o bot usam estas mesmas rotas com a chave de API de escopo limitado (Épico 8); a CLI de leitura (`npm run --silent ankyra -- hoje`, README) já a usa. Nenhuma delas calcula regra por conta própria.
 
 ### Servidor MCP (SPEC-96)
 

@@ -3,6 +3,8 @@
 **Issue:** #96 · **Fonte do escopo:** `docs/stories/8.5.servidor-mcp-leitura-e-simulacao.story.md`
 **Status:** aprovada
 
+> Nota: o ADR citado nesta spec como ADR 0013 foi gravado como **ADR 0014** (`docs/adr/0014-simulacao-por-chave-e-servidor-mcp.md`), porque a `main` já tinha o ADR 0013 da publicação (#135). O texto abaixo é o registro da spec aprovada.
+
 **Objetivo:** o usuário liga um cliente MCP ao Ankyra, com a chave de API da #95, para consultar seus dados e simular o plano do mês, sem que nenhuma gravação seja possível por esse caminho.
 
 **O que muda na chave:** a #95 já está na `main` e a chave hoje recebe 403 em `POST /api/plano/simular`. Esta issue libera essa única rota. **Vale também para as chaves já criadas.** A rota calcula e não grava.

@@ -15,7 +15,7 @@ import {
 } from "./api-client";
 
 /**
- * Servidor MCP do Ankyra (SPEC-96, ADR 0013): cliente fino sobre a API, por
+ * Servidor MCP do Ankyra (SPEC-96, ADR 0014): cliente fino sobre a API, por
  * stdio, com a chave de API de leitura. Só tem ferramentas de leitura e a
  * simulação do plano, que não grava. Devolve o JSON da API sem reformular.
  * A chave, os argumentos e o corpo das respostas de erro nunca vão ao stderr

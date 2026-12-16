@@ -1,4 +1,4 @@
-# ADR 0013: Simulação por chave de API e servidor MCP
+# ADR 0014: Simulação por chave de API e servidor MCP
 
 **Status:** aceito · **Data:** 2026-12-14 · **Origem:** issue #96 · **Complementa:** ADR 0012
 
