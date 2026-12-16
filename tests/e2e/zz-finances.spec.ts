@@ -62,8 +62,12 @@ async function setTheme(page: Page, value: "dark" | "light") {
     .addCookies([{ name: "theme", value, domain: hostname, path: "/" }]);
 }
 
-/** Tab até o link com `href` e devolve se o foco ficou visível. */
-async function tabTo(page: Page, href: string): Promise<boolean> {
+/**
+ * Tab até o link com `href` e devolve se o foco ficou visível. Se não chegar,
+ * o erro cita a página e o último elemento focado.
+ */
+async function tabTo(page: Page, href: string, path: string): Promise<boolean> {
+  let last = "nenhum";
   for (let step = 0; step < 80; step++) {
     await page.keyboard.press("Tab");
     const info = await page.evaluate(() => {
@@ -72,12 +76,17 @@ async function tabTo(page: Page, href: string): Promise<boolean> {
       const style = getComputedStyle(el);
       return {
         href: el.getAttribute("href"),
+        tag: el.tagName.toLowerCase(),
+        text: (el.textContent ?? "").trim().slice(0, 40),
         outline: style.outlineStyle !== "none" && style.outlineWidth !== "0px",
       };
     });
+    if (info) last = `<${info.tag}> href=${info.href ?? "-"} "${info.text}"`;
     if (info?.href === href) return info.outline;
   }
-  throw new Error(`o Tab não chegou a ${href}`);
+  throw new Error(
+    `o Tab não chegou a ${href} em ${path}; último foco: ${last}`,
+  );
 }
 
 test.beforeEach(async ({ page }) => {
@@ -196,9 +205,15 @@ test("links Finanças em Hoje e na Carteira, por Tab e com foco visível (CA15)"
 }) => {
   for (const path of ["/", "/carteira"]) {
     await page.goto(path);
-    expect(await tabTo(page, "/financas"), `foco visível em ${path}`).toBe(
-      true,
+    await expect(page.locator('a[href="/financas"]').first()).toBeVisible();
+    // Ponto de partida conhecido: nenhum elemento focado.
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
     );
+    expect(
+      await tabTo(page, "/financas", path),
+      `foco visível em ${path}`,
+    ).toBe(true);
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/\/financas$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
