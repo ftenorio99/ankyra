@@ -1,0 +1,151 @@
+# Produção do Ankyra, publicada pelo app-deploy do stoa (ADR 0013; stoa ADR 0001 e 0002).
+# O app-deploy define COMPOSE_PROJECT_NAME e APP_TAG; sem eles o Compose recusa a subida, então ninguém
+# sobe esta pilha por engano com outro nome ou outra tag. Não rode `docker compose up` à mão: use
+# `app-deploy ankyra-prod compose <argumentos>` (docs/operations/runbook-producao.md).
+# Teste: tests/deploy/prod-stack.sh, com o projeto ankyra-test e uma rede de proxy própria.
+name: ${COMPOSE_PROJECT_NAME:?use o app-deploy}
+
+# O servidor é compartilhado e tem pouca RAM livre. Cada serviço tem teto de memória sem swap extra
+# (memswap_limit igual ao mem_limit), e oom_score_adj alto faz o kernel, se a máquina inteira ficar
+# sem memória, escolher um contêiner do Ankyra antes dos vizinhos.
+x-common: &common
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  oom_score_adj: 500
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '3' }
+
+# Variáveis do app. Cada serviço recebe só as que usa; nenhum lê o .env inteiro (sem env_file).
+# As do Pluggy e do Telegram são opcionais: vazias, o app desliga a integração.
+x-web-env: &web-env
+  DATABASE_URL: postgres://${POSTGRES_USER:?defina POSTGRES_USER no .env}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/${POSTGRES_DB:?defina POSTGRES_DB no .env}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?defina BETTER_AUTH_SECRET no .env}
+  BETTER_AUTH_URL: https://${ANKYRA_DOMAIN:?defina ANKYRA_DOMAIN no .env}
+  JOBS_SECRET: ${JOBS_SECRET:?defina JOBS_SECRET no .env}
+  PLUGGY_CLIENT_ID: ${PLUGGY_CLIENT_ID:-}
+  PLUGGY_CLIENT_SECRET: ${PLUGGY_CLIENT_SECRET:-}
+  PLUGGY_WEBHOOK_SECRET: ${PLUGGY_WEBHOOK_SECRET:-}
+  PLUGGY_ENVIRONMENT: ${PLUGGY_ENVIRONMENT:-}
+  TZ: America/Sao_Paulo
+  # Heap do Node abaixo do teto do contêiner, para o GC agir antes do OOM.
+  NODE_OPTIONS: --max-old-space-size=200
+
+x-web: &web
+  <<: *common
+  image: ankyra:${APP_TAG:?use o app-deploy}
+  command: ['node', 'apps/web/server.js']
+  mem_limit: 320m
+  memswap_limit: 320m
+  healthcheck:
+    # Quem decide a troca e a volta do app-deploy é este healthcheck. O /api/saude responde 503
+    # quando o banco não responde, então o contêiner fica unhealthy sem banco.
+    test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/saude']
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 10s
+
+services:
+  db:
+    <<: *common
+    image: postgres:19.0-alpine
+    # Nome fixo: é o que o backup-bancos.sh do servidor usa (linha "ankyra-prod-db|...").
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    # Postgres enxuto para um usuário só: menos buffers e conexões.
+    command: ['postgres', '-c', 'shared_buffers=48MB', '-c', 'max_connections=25', '-c', 'work_mem=2MB', '-c', 'maintenance_work_mem=32MB']
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?defina POSTGRES_USER no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      # A partir do Postgres 18, o volume fica um nível acima da pasta de dados.
+      - db-data:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  web:
+    <<: *web
+    # Nome fixo: é o destino no Nginx Proxy Manager (ankyra-prod-web). Sem `ports`.
+    container_name: ${COMPOSE_PROJECT_NAME}-web
+    environment:
+      <<: *web-env
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal, egress, proxy]
+
+  scheduler:
+    <<: *common
+    image: ankyra:${APP_TAG:?use o app-deploy}
+    command: ['node', 'apps/web/scripts/scheduler.mjs']
+    environment:
+      JOBS_SECRET: ${JOBS_SECRET:?defina JOBS_SECRET no .env}
+      # Pelo nome do serviço, na rede interna: o web-candidate nunca recebe jobs.
+      JOBS_BASE_URL: http://web:3000
+      TZ: America/Sao_Paulo
+      NODE_OPTIONS: --max-old-space-size=32
+    healthcheck:
+      # O laço grava o batimento a cada volta (HEARTBEAT_FILE em apps/web/scripts/scheduler.mjs,
+      # o mesmo caminho); mais velho que 2 min, o laço parou.
+      test: ['CMD-SHELL', 'find /tmp/ankyra-scheduler-heartbeat -mmin -2 | grep -q .']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      web: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 64m
+    memswap_limit: 64m
+
+  # Só existem durante o deploy (perfil `deploy`): o app-deploy roda o migrador antes de qualquer
+  # troca e testa a versão nova ao lado da que está no ar.
+  migrate:
+    <<: *common
+    image: ankyra:${APP_TAG:?use o app-deploy}
+    restart: 'no'
+    profiles: [deploy]
+    command: ['node', 'apps/web/scripts/migrate.mjs']
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:?defina POSTGRES_USER no .env}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@db:5432/${POSTGRES_DB:?defina POSTGRES_DB no .env}
+      TZ: America/Sao_Paulo
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    mem_limit: 128m
+    memswap_limit: 128m
+
+  web-candidate:
+    <<: *web
+    profiles: [deploy]
+    # Só na rede interna: não recebe webhooks (que chegam pelo proxy) nem jobs (o scheduler chama
+    # `web`), e sem as variáveis do Telegram não envia mensagens.
+    environment:
+      <<: *web-env
+      APP_CANDIDATE: '1'
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+networks:
+  # Sem saída para a internet: o banco, o migrador, o agendador e o candidato só falam entre si.
+  internal:
+    internal: true
+  # Saída do web para o BCB, o Pluggy e o Telegram.
+  egress: {}
+  proxy:
+    name: ${NPM_NETWORK:-npm_default}
+    external: true
+
+volumes:
+  db-data:

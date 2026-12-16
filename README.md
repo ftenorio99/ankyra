@@ -31,7 +31,7 @@ Documentos de apoio: [glossário](docs/dominio/glossario.md), [modelo de dados](
 
 ## Produção
 
-O app roda com Docker Compose (`deploy/compose.prod.yml`) atrás de um proxy com HTTPS, com cópias diárias cifradas do banco e jobs agendados. Imagem, primeira subida, atualização, cópias e restauração: [docs/operations/runbook-producao.md](docs/operations/runbook-producao.md).
+O app é publicado pelo `stoa` (`app-publish ankyra-prod deploy`), com a pilha de `deploy/prod/` atrás de um proxy com HTTPS, o banco no backup diário do servidor e jobs agendados (ADR 0013). Publicação, operação, cópias e restauração: [docs/operations/runbook-producao.md](docs/operations/runbook-producao.md).
 
 ## CLI de leitura
 
