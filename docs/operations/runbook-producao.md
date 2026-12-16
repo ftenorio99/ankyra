@@ -101,10 +101,10 @@ docker exec -i ankyra-ensaio-19 psql -U ensaio -d ensaio -At -F " " -f - < /root
 diff /root/ankyra-contagens-ensaio-18.txt /root/ankyra-contagens-ensaio-19.txt && echo "contagens iguais"
 ```
 
-Com o app no ar, uma tabela que recebeu escrita entre a contagem e o dump pode diferir em poucas linhas. O que o ensaio confere é o `pg_restore` sair com 0, a versão 19.0 e as mesmas tabelas, com a mesma contagem em `drizzle.__drizzle_migrations`. Ao terminar, apague o banco de teste e os arquivos do ensaio:
+Com o app no ar, uma tabela que recebeu escrita entre a contagem e o dump pode diferir em poucas linhas. O que o ensaio confere é o `pg_restore` sair com 0, a versão 19.0 e as mesmas tabelas, com a mesma contagem em `drizzle.__drizzle_migrations`. Ao terminar, apague o banco de teste, o volume anônimo dele (onde ficou a cópia restaurada, com dados reais) e os arquivos do ensaio:
 
 ```bash
-docker rm -f ankyra-ensaio-19
+docker rm -fv ankyra-ensaio-19   # o -v apaga também o volume anônimo do container
 rm /root/ankyra-ensaio.dump /root/ankyra-contagens-ensaio-18.txt /root/ankyra-contagens-ensaio-19.txt
 ```
 
