@@ -6,8 +6,8 @@ import {
 } from "./helpers/open-finance";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
-// --bg dos dois temas (DESIGN.md).
-const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
+// --background dos dois temas (DESIGN.md).
+const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(18, 18, 18)" };
 const MONTHS = [
   "jan",
   "fev",
