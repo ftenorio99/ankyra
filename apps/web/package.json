@@ -18,7 +18,8 @@
   "dependencies": {
     "@ankyra/core": "*",
     "@ankyra/market-data": "*",
-    "@fontsource/schibsted-grotesk": "^5.3.0",
+    "@fontsource/archivo": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
     "better-auth": "^1.7.22",
     "drizzle-orm": "^0.45.4",
     "next": "^16.4.6",
