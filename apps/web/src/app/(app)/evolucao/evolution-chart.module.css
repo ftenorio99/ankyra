@@ -12,12 +12,12 @@
 }
 
 .reference {
-  stroke: var(--line);
+  stroke: var(--border);
   stroke-width: 1;
 }
 
 .text {
-  fill: var(--mute);
+  fill: var(--muted-foreground);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -25,5 +25,5 @@
 .warning {
   padding-top: 12px;
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }

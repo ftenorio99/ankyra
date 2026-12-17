@@ -6,20 +6,21 @@
 
 .label {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .line {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--foreground);
 }
 
 .prefix {
+  font-family: var(--font-mono);
   font-size: 40px;
   font-weight: 600;
-  color: var(--faint);
+  color: var(--muted-foreground);
 }
 
 .input {
@@ -28,18 +29,19 @@
   padding: 0;
   background: none;
   border: 0;
+  font-family: var(--font-mono);
   font-size: 40px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .input:focus-visible {
-  outline: 2px solid var(--link);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
 .error {
   font-size: 13px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }

@@ -16,9 +16,9 @@ const NAV_ITEMS = [
   { label: "Sinais", path: "/sinais" },
   { label: "Aprender", path: "/aprender" },
 ];
-// --bg dos dois temas (DESIGN.md).
+// --background dos dois temas (DESIGN.md).
 const LIGHT_BG = "rgb(255, 255, 255)";
-const DARK_BG = "rgb(15, 17, 19)";
+const DARK_BG = "rgb(18, 18, 18)";
 
 const bodyBackground = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor);

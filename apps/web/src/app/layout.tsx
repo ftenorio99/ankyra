@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { cookies } from "next/headers";
-import "@fontsource/schibsted-grotesk/latin-400.css";
-import "@fontsource/schibsted-grotesk/latin-500.css";
-import "@fontsource/schibsted-grotesk/latin-600.css";
-import "@fontsource/schibsted-grotesk/latin-700.css";
+import "@fontsource/archivo/latin-400.css";
+import "@fontsource/archivo/latin-500.css";
+import "@fontsource/archivo/latin-600.css";
+import "@fontsource/archivo/latin-700.css";
+import "@fontsource/jetbrains-mono/latin-400.css";
+import "@fontsource/jetbrains-mono/latin-600.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import { parseTheme, THEME_COOKIE } from "../lib/theme";
@@ -11,6 +13,10 @@ import { readSessionTheme } from "../server/preferences/session-preferences";
 
 export const metadata = {
   title: "Ankyra",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export default async function RootLayout({

@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { signIn } from "./helpers/auth";
 import { clearSignInRateLimit } from "./helpers/rate-limit";
 
-// --bg dos dois temas (DESIGN.md).
-const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
+// --background dos dois temas (DESIGN.md).
+const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(18, 18, 18)" };
 const DEFAULTS = {
   theme: "system",
   defaultContributionCents: 500_000,

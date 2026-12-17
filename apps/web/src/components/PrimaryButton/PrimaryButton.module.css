@@ -1,10 +1,10 @@
 .button {
   min-height: 44px;
   padding: 0 20px;
-  background: var(--ink);
-  color: var(--bg);
-  border: 1px solid var(--ink);
-  border-radius: 10px;
+  background: var(--brand);
+  color: var(--brand-foreground);
+  border: 1px solid var(--brand);
+  border-radius: var(--radius);
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;

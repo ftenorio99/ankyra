@@ -9,8 +9,8 @@ import {
   todayCivilDate,
 } from "./helpers/selic";
 
-// --bg dos dois temas (DESIGN.md).
-const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(15, 17, 19)" };
+// --background dos dois temas (DESIGN.md).
+const BACKGROUND = { light: "rgb(255, 255, 255)", dark: "rgb(18, 18, 18)" };
 
 async function setTheme(page: Page, value: "dark" | "light") {
   const { hostname } = new URL(page.url());

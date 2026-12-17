@@ -60,10 +60,9 @@ describe("proxy: proteção das rotas", () => {
 
   it.each([
     "/manifest.webmanifest",
-    "/icon/192",
-    "/icon/512",
-    "/icon/maskable",
-    "/apple-icon",
+    "/icons/ankyra-icone-192.png",
+    "/icons/ankyra-icone-maskable-512.png",
+    "/icons/apple-touch-icon.png",
     "/sw.js",
   ])("CA13 (SPEC-4): %s é público para o PWA", async (path) => {
     expect(isPassThrough(await withoutSession(request(path)))).toBe(true);
@@ -76,7 +75,7 @@ describe("proxy: proteção das rotas", () => {
     "/sinais",
     "/evolucao",
     "/aprender",
-    "/icon/192/extra",
+    "/icon/192",
     "/sw.js.map",
   ])("CA13 (SPEC-4): %s continua exigindo sessão", async (path) => {
     const response = await withoutSession(request(path));

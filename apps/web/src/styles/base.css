@@ -7,15 +7,15 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  /* Sem o realce azul do toque: o retorno visual é o foco (:focus-visible). */
+  /* Sem o realce do toque: o retorno visual é o foco (:focus-visible). */
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: "Schibsted Grotesk", system-ui, sans-serif;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
   font-size: 15px;
   line-height: 1.55;
 }
@@ -28,7 +28,7 @@ p {
 }
 
 a {
-  color: var(--link);
+  color: var(--brand);
 }
 
 button,
@@ -38,7 +38,7 @@ input {
 }
 
 :focus-visible {
-  outline: 2px solid var(--link);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 

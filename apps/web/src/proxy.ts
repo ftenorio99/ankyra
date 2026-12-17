@@ -26,9 +26,8 @@ const publicFiles = [
   // O service worker é buscado pelo navegador antes do login (RF-62).
   "/sw.js",
 ];
-// Ícones do PWA: `/icon/<id>` (generateImageMetadata), `/apple-icon` e variações com extensão.
-const publicIconPattern =
-  /^\/(icon|apple-icon)(\.[a-z0-9]+)?(\/[\w-]+)?$|^\/icons\//;
+// Ícones do PWA: arquivos estáticos de `public/icons/` (pacote de marca).
+const publicIconPattern = /^\/icons\//;
 
 function isPublic(pathname: string): boolean {
   return (

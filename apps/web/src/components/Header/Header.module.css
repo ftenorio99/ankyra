@@ -1,6 +1,6 @@
 .header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   padding: 16px 0;
 }
@@ -8,10 +8,49 @@
 .appName {
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--foreground);
+}
+
+.logo {
+  display: block;
+  height: 24px;
+  width: auto;
+}
+
+.logoDark {
+  display: none;
+}
+
+/* Sem escolha manual, o logotipo segue o sistema; com data-theme, vale a escolha. */
+:global(:root[data-theme="dark"]) .logoLight {
+  display: none;
+}
+
+:global(:root[data-theme="dark"]) .logoDark {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .logoLight {
+    display: none;
+  }
+
+  :global(:root:not([data-theme="light"])) .logoDark {
+    display: block;
+  }
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .period {
+  font-family: var(--font-mono);
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }

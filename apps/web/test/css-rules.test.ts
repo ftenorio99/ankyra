@@ -10,19 +10,25 @@ const componentCss = walk(resolve(src, "components"), (path) =>
 );
 
 describe("regras visuais", () => {
-  it("CA6: sem sombra, sem gradiente e raio só de 10 px nos botões", () => {
-    for (const file of componentCss) {
+  it("CA3: sem sombra, sem gradiente, sem vidro fosco e raio só de 4 px", () => {
+    const allCss = walk(src, (path) => path.endsWith(".css"));
+    for (const file of allCss) {
       const css = read(file);
-      expect(css, file).not.toMatch(/box-shadow|text-shadow|gradient/);
+      expect(css, file).not.toMatch(
+        /box-shadow|text-shadow|gradient|backdrop-filter/,
+      );
       for (const match of css.matchAll(/border-radius:\s*([^;]+);/g)) {
-        expect(match[1]?.trim(), file).toBe("10px");
-        expect(file).toMatch(/(Primary|Secondary)Button/);
+        expect(["0", "var(--radius)"], file).toContain(match[1]?.trim());
       }
+    }
+    expect(read(resolve(src, "styles/tokens.css"))).toMatch(/--radius:\s*4px/);
+    for (const file of componentCss.filter((f) => /Button/.test(f))) {
+      expect(read(file), file).toContain("border-radius: var(--radius)");
     }
   });
 
   it("algarismos tabulares só nos números, não no texto corrido", () => {
-    // Na Schibsted Grotesk, os tabulares alargam também ponto e vírgula:
+    // Em fonte proporcional, os tabulares alargam também ponto e vírgula:
     // aplicados ao corpo, abrem espaço antes do ponto final das frases.
     expect(read(resolve(src, "styles/base.css"))).not.toMatch(/tabular-nums/);
     for (const name of ["BigNumber", "ListRow", "ValueField"]) {
@@ -54,23 +60,36 @@ describe("regras visuais", () => {
     }
   });
 
-  it("CA10: a fonte vem do pacote, sem URL de terceiros no CSS", () => {
+  it("CA3: Archivo no texto e JetBrains Mono nos valores, vindas de pacote, sem URL de terceiros", () => {
     for (const file of walk(src, (path) => path.endsWith(".css"))) {
       expect(read(file), file).not.toMatch(/https?:\/\//);
     }
     const layout = read(resolve(src, "app/layout.tsx"));
     for (const weight of [400, 500, 600, 700]) {
+      expect(layout).toContain(`@fontsource/archivo/latin-${weight}.css`);
+    }
+    for (const weight of [400, 600]) {
       expect(layout).toContain(
-        `@fontsource/schibsted-grotesk/latin-${weight}.css`,
+        `@fontsource/jetbrains-mono/latin-${weight}.css`,
       );
     }
-    const fontCss = read(
-      resolve(
-        webRoot,
-        "../../node_modules/@fontsource/schibsted-grotesk/latin-400.css",
-      ),
+    expect(layout).not.toContain("schibsted");
+    expect(read(resolve(src, "styles/base.css"))).toContain(
+      "font-family: var(--font-sans)",
     );
-    expect(fontCss).not.toMatch(/https?:\/\//);
+    for (const name of ["BigNumber", "ListRow", "ValueField"]) {
+      const css = read(resolve(src, `components/${name}/${name}.module.css`));
+      expect(css, name).toContain("font-family: var(--font-mono)");
+    }
+    for (const font of ["archivo", "jetbrains-mono"]) {
+      const fontCss = read(
+        resolve(
+          webRoot,
+          `../../node_modules/@fontsource/${font}/latin-400.css`,
+        ),
+      );
+      expect(fontCss).not.toMatch(/https?:\/\//);
+    }
   });
 
   it("CA11: prefers-reduced-motion zera transições e animações", () => {

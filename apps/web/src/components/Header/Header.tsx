@@ -11,14 +11,34 @@ export function Header({
   period?: string;
   href?: string;
 }) {
+  // O logotipo do pacote de marca: um arquivo por tema, trocado por CSS (sem script).
+  const logo = (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático do pacote de marca */}
+      <img
+        className={`${styles.logo} ${styles.logoLight}`}
+        src="/ankyra-logo.svg"
+        alt=""
+        aria-hidden="true"
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element -- SVG estático do pacote de marca */}
+      <img
+        className={`${styles.logo} ${styles.logoDark}`}
+        src="/ankyra-logo-escuro.svg"
+        alt=""
+        aria-hidden="true"
+      />
+      <span className={styles.srOnly}>{appName}</span>
+    </>
+  );
   return (
     <header className={styles.header}>
       {href ? (
         <Link className={styles.appName} href={href}>
-          {appName}
+          {logo}
         </Link>
       ) : (
-        <span className={styles.appName}>{appName}</span>
+        <span className={styles.appName}>{logo}</span>
       )}
       {period ? <span className={styles.period}>{period}</span> : null}
     </header>

@@ -10,17 +10,17 @@
   padding-top: 24px;
   font-size: 13px;
   font-weight: 400;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .support {
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .statement {
   font-size: 20px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .blocks,
@@ -37,7 +37,7 @@
 .numbered {
   margin: 0;
   padding-left: 20px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .numbered li + li {
@@ -47,16 +47,16 @@
 .note {
   padding-top: 12px;
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .plain {
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .footer {
   padding: 28px 0;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--border);
 }
 
 .back {
@@ -64,7 +64,7 @@
   align-items: center;
   min-height: 44px;
   font-size: 15px;
-  color: var(--link);
+  color: var(--brand);
   text-decoration: none;
 }
 
@@ -75,7 +75,7 @@
 .detail {
   display: block;
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .check {
@@ -83,14 +83,14 @@
   align-items: center;
   gap: 12px;
   min-height: 44px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .check input {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--ink);
+  accent-color: var(--foreground);
 }
 
 .footerAction {
@@ -101,7 +101,7 @@
   position: relative;
   height: 2px;
   margin: 12px 0;
-  background: var(--line);
+  background: var(--border);
 }
 
 .progressFill {
@@ -109,18 +109,18 @@
   top: 0;
   bottom: 0;
   left: 0;
-  background: var(--ink);
+  background: var(--foreground);
 }
 
 .riskBar {
   height: 4px;
   margin: 0 0 12px;
-  background: var(--line);
+  background: var(--border);
 }
 
 .riskBar > div {
   height: 100%;
-  background: var(--ink);
+  background: var(--foreground);
 }
 
 /* Fora da vista, mas lido por leitores de tela. */

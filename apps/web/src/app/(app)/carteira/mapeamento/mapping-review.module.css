@@ -1,5 +1,5 @@
 .summary {
-  color: var(--soft);
+  color: var(--muted-foreground);
   font-size: 14px;
 }
 
@@ -13,7 +13,7 @@
 }
 
 .item {
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   padding-bottom: 16px;
   display: flex;
   flex-direction: column;
@@ -36,12 +36,12 @@
 
 .name {
   font-weight: 600;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .meta {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .valueGroup {
@@ -54,17 +54,17 @@
 .value {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .status {
   font-size: 12px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .foreignNote {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .controls {
@@ -77,19 +77,19 @@
 .select {
   min-height: 40px;
   padding: 6px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--bg);
-  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--foreground);
   font: inherit;
   font-size: 14px;
 }
 
 .error {
   padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
   font-size: 14px;
 }
 
@@ -97,5 +97,5 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }

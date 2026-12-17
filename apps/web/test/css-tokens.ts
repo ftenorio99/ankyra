@@ -4,15 +4,19 @@ import { join, resolve } from "node:path";
 export const webRoot = resolve(__dirname, "..");
 export const repoRoot = resolve(webRoot, "../..");
 export const TOKENS = [
-  "bg",
-  "ink",
-  "soft",
-  "mute",
-  "faint",
-  "dim",
-  "line",
-  "line2",
-  "link",
+  "brand-soft",
+  "brand-mid",
+  "brand",
+  "brand-foreground",
+  "background",
+  "card",
+  "muted",
+  "accent",
+  "foreground",
+  "muted-foreground",
+  "border",
+  "rule",
+  "warning",
 ] as const;
 export type Token = (typeof TOKENS)[number];
 export type Palette = Record<Token, string>;
@@ -29,17 +33,25 @@ export function readTokens(): {
     if (!match) throw new Error(`bloco não encontrado: ${selector}`);
     const body = match[1] ?? "";
     return Object.fromEntries(
-      [...body.matchAll(/--([a-z0-9]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [
+      [...body.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [
         m[1],
         (m[2] ?? "").toUpperCase(),
       ]),
-    ) as Palette;
+    ) as Partial<Palette>;
   };
+  const light = block(/^:root\s*\{([^}]*)\}/m) as Palette;
+  // O escuro só redeclara o que muda; o resto (ex.: o médio da marca) herda do claro.
+  const merged = (overrides: Partial<Palette>): Palette => ({
+    ...light,
+    ...overrides,
+  });
   return {
     css,
-    light: block(/^:root\s*\{([^}]*)\}/m),
-    dark: block(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/),
-    systemDark: block(/:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/),
+    light,
+    dark: merged(block(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/)),
+    systemDark: merged(
+      block(/:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/),
+    ),
   };
 }
 

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { BRAND_BACKGROUND } from "./brand";
 
-/** Manifesto do PWA (RF-62). Os ícones vêm de `icon.tsx`, gerados por ImageResponse. */
+/** Manifesto do PWA (RF-62). Os ícones são os PNGs do pacote de marca, em `public/icons/`. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Ankyra",
@@ -14,10 +14,20 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: BRAND_BACKGROUND,
     theme_color: BRAND_BACKGROUND,
     icons: [
-      { src: "/icon/192", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon/512", sizes: "512x512", type: "image/png", purpose: "any" },
       {
-        src: "/icon/maskable",
+        src: "/icons/ankyra-icone-192.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/ankyra-icone-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/ankyra-icone-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
