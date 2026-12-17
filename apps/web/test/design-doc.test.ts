@@ -5,17 +5,17 @@ import { readTokens, repoRoot, type Token } from "./css-tokens";
 
 // Cabeçalho do docs/design.md (nomes do template da fábrica) → token do app.
 const mapping: Record<string, Token> = {
-  background: "bg",
-  foreground: "ink",
-  card: "bg",
-  muted: "line2",
-  "muted-foreground": "mute",
-  accent: "link",
-  primary: "ink",
-  "primary-foreground": "bg",
-  destructive: "ink",
-  border: "line",
-  ring: "link",
+  background: "background",
+  foreground: "foreground",
+  card: "card",
+  muted: "muted",
+  "muted-foreground": "muted-foreground",
+  accent: "accent",
+  primary: "brand",
+  "primary-foreground": "brand-foreground",
+  destructive: "warning",
+  border: "border",
+  ring: "brand",
 };
 
 function header(md: string, theme: "light" | "dark"): Record<string, string> {

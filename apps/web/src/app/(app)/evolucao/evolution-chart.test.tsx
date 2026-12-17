@@ -72,10 +72,10 @@ describe("EvolutionChart (SPEC-54)", () => {
       line(key)!.getAttribute("stroke"),
       line(key)!.getAttribute("stroke-dasharray"),
     ];
-    expect(style("theoretical")).toEqual(["var(--ink)", null]);
-    expect(style("real")).toEqual(["var(--ink)", "4 3"]);
-    expect(style("cdi")).toEqual(["var(--mute)", null]);
-    expect(style("lci")).toEqual(["var(--mute)", "4 3"]);
+    expect(style("theoretical")).toEqual(["var(--foreground)", null]);
+    expect(style("real")).toEqual(["var(--foreground)", "4 3"]);
+    expect(style("cdi")).toEqual(["var(--muted-foreground)", null]);
+    expect(style("lci")).toEqual(["var(--muted-foreground)", "4 3"]);
   });
 
   it("RN-17: mostra o aviso com a cota real (CA5)", () => {

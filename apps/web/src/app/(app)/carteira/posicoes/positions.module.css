@@ -11,7 +11,7 @@
   margin: 0;
   padding: 20px 0;
   border: 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--border);
   min-width: 0;
 }
 
@@ -21,7 +21,7 @@
   padding: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .legend + * {
@@ -36,7 +36,7 @@
 
 .fieldLabel {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .input,
@@ -46,41 +46,31 @@
   padding: 0;
   background: none;
   border: 0;
-  border-bottom: 1px solid var(--ink);
+  border-bottom: 1px solid var(--foreground);
   border-radius: 0;
   font: inherit;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .select {
-  appearance: none;
+  /* A seta é a nativa do navegador: sem degradê, nem para desenhar a seta. */
   cursor: pointer;
-  /* Seta desenhada com a cor do texto, sem imagem. */
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--mute) 50%),
-    linear-gradient(135deg, var(--mute) 50%, transparent 50%);
-  background-position:
-    calc(100% - 10px) 50%,
-    calc(100% - 5px) 50%;
-  background-size: 5px 5px;
-  background-repeat: no-repeat;
-  padding-right: 24px;
 }
 
 .select option {
-  background: var(--bg);
-  color: var(--ink);
+  background: var(--background);
+  color: var(--foreground);
 }
 
 .input:focus-visible,
 .select:focus-visible {
-  outline: 2px solid var(--link);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 
 .error {
   font-size: 13px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .actions {
@@ -92,7 +82,7 @@
 
 .status {
   padding-top: 12px;
-  color: var(--soft);
+  color: var(--muted-foreground);
 }
 
 .status:empty {
@@ -102,10 +92,10 @@
 .dialog {
   max-width: min(400px, calc(100vw - 32px));
   padding: 24px;
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 }
 
 .dialog::backdrop {
@@ -113,7 +103,7 @@
 }
 
 .dialogText {
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .outsideLabel {
@@ -125,7 +115,7 @@
 
 .detail {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }
 
 .visuallyHidden {

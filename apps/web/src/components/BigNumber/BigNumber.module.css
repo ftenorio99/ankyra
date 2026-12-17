@@ -5,14 +5,15 @@
 }
 
 .value {
+  font-family: var(--font-mono);
   font-size: 40px;
   font-weight: 600;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
+  color: var(--foreground);
 }
 
 .caption {
   font-size: 13px;
-  color: var(--mute);
+  color: var(--muted-foreground);
 }

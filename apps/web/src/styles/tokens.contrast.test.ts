@@ -27,23 +27,38 @@ function contrast(a: string, b: string): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
+const LIGHT = tokensOf(":root {");
 const THEMES = {
-  light: tokensOf(":root {"),
-  dark: tokensOf(':root[data-theme="dark"]'),
+  light: LIGHT,
+  // O escuro só redeclara o que muda; o resto herda do claro.
+  dark: { ...LIGHT, ...tokensOf(':root[data-theme="dark"]') },
 };
 
 describe("RNF-06: contraste dos tokens (WCAG 2.1 AA)", () => {
   for (const [theme, tokens] of Object.entries(THEMES)) {
-    for (const name of ["ink", "soft", "mute", "link"]) {
-      it(`RNF-06: --${name} sobre --bg tem ao menos 4,5:1 no tema ${theme}`, () => {
+    for (const name of ["foreground", "muted-foreground", "brand"]) {
+      it(`RNF-06: --${name} sobre --background tem ao menos 4,5:1 no tema ${theme}`, () => {
         expect(tokens[name], `--${name} no tema ${theme}`).toBeDefined();
-        expect(contrast(tokens[name]!, tokens.bg!)).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrast(tokens[name]!, tokens.background!),
+        ).toBeGreaterThanOrEqual(4.5);
       });
     }
-    // No DESIGN.md o anel de foco é o próprio `--link`.
-    it(`RNF-06: --link como anel de foco sobre --bg tem ao menos 3:1 no tema ${theme}`, () => {
-      expect(tokens.link, `--link no tema ${theme}`).toBeDefined();
-      expect(contrast(tokens.link!, tokens.bg!)).toBeGreaterThanOrEqual(3);
+    it(`RNF-06: --brand-foreground sobre --brand (botão principal) tem ao menos 4,5:1 no tema ${theme}`, () => {
+      expect(
+        contrast(tokens["brand-foreground"]!, tokens.brand!),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`RNF-06: --foreground sobre --brand-soft (item ativo) tem ao menos 4,5:1 no tema ${theme}`, () => {
+      expect(
+        contrast(tokens.foreground!, tokens["brand-soft"]!),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+    // O anel de foco é o próprio `--brand`.
+    it(`RNF-06: --brand como anel de foco sobre --background tem ao menos 3:1 no tema ${theme}`, () => {
+      expect(
+        contrast(tokens.brand!, tokens.background!),
+      ).toBeGreaterThanOrEqual(3);
     });
   }
 });

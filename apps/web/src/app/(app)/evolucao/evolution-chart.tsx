@@ -14,10 +14,10 @@ const LINES: Record<
   SeriesKey,
   { stroke: string; width: number; dash?: string }
 > = {
-  theoretical: { stroke: "var(--ink)", width: 2 },
-  real: { stroke: "var(--ink)", width: 1.5, dash: "4 3" },
-  cdi: { stroke: "var(--mute)", width: 1.5 },
-  lci: { stroke: "var(--mute)", width: 1.5, dash: "4 3" },
+  theoretical: { stroke: "var(--foreground)", width: 2 },
+  real: { stroke: "var(--foreground)", width: 1.5, dash: "4 3" },
+  cdi: { stroke: "var(--muted-foreground)", width: 1.5 },
+  lci: { stroke: "var(--muted-foreground)", width: 1.5, dash: "4 3" },
 };
 
 /** Distância entre o fim das linhas e o texto do rótulo. */

@@ -18,7 +18,7 @@ function designTable(): { light: Palette; dark: Palette } {
   const md = readFileSync(resolve(repoRoot, "DESIGN.md"), "utf-8");
   const rows = [
     ...md.matchAll(
-      /^\| `--([a-z0-9]+)` \|[^|]*\| `(#[0-9A-Fa-f]{6})` \| `(#[0-9A-Fa-f]{6})` \|$/gm,
+      /^\| `--([a-z0-9-]+)` \|[^|]*\| `(#[0-9A-Fa-f]{6})` \| `(#[0-9A-Fa-f]{6})` \|$/gm,
     ),
   ];
   const pick = (index: 2 | 3) =>
@@ -28,8 +28,59 @@ function designTable(): { light: Palette; dark: Palette } {
   return { light: pick(2), dark: pick(3) };
 }
 
+// Valores do pacote de marca da família (marcas-final/ankyra/tokens.css).
+const PACKAGE_LIGHT: Palette = {
+  "brand-soft": "#F7E7C6",
+  "brand-mid": "#E0B05A",
+  brand: "#854D0E",
+  "brand-foreground": "#FFFFFF",
+  background: "#FFFFFF",
+  card: "#FFFFFF",
+  muted: "#F4F4F1",
+  accent: "#E6E6E1",
+  foreground: "#121212",
+  "muted-foreground": "#6A6A64",
+  border: "#C9C9C2",
+  rule: "#121212",
+  warning: "#B45309",
+};
+const PACKAGE_DARK: Palette = {
+  ...PACKAGE_LIGHT,
+  "brand-soft": "#3E2810",
+  brand: "#E0B05A",
+  "brand-foreground": "#121212",
+  background: "#121212",
+  card: "#1D1D1C",
+  muted: "#2B2B29",
+  accent: "#2B2B29",
+  foreground: "#F2F2EE",
+  "muted-foreground": "#B9B9B2",
+  border: "#3D3D3A",
+  rule: "#F2F2EE",
+  warning: "#F5A524",
+};
+
 describe("tokens de cor (CA1)", () => {
-  it("define os nove tokens nos dois temas com os valores do DESIGN.md", () => {
+  it("CA1: tokens.css traz os valores do pacote de marca nos dois temas", () => {
+    expect(light).toEqual(PACKAGE_LIGHT);
+    expect(dark).toEqual(PACKAGE_DARK);
+    expect(systemDark).toEqual(PACKAGE_DARK);
+    expect(css).toMatch(/--radius:\s*4px/);
+    expect(css).toMatch(/--font-sans:\s*"Archivo"/);
+    expect(css).toMatch(/--font-mono:\s*"JetBrains Mono"/);
+  });
+
+  it("CA1: nenhuma cor da identidade antiga resta no código", () => {
+    const old = /#(1f4fd1|9db8ff|0f1113|111418|ecedee|50565c|b4b9be)\b/i;
+    const files = walk(
+      resolve(webRoot, "src"),
+      (path) => /\.(css|tsx?)$/.test(path) && !/\.test\./.test(path),
+    );
+    for (const file of files)
+      expect(readFileSync(file, "utf-8"), file).not.toMatch(old);
+  });
+
+  it("define os treze tokens nos dois temas com os valores do DESIGN.md", () => {
     const table = designTable();
     expect(Object.keys(table.light).sort()).toEqual([...TOKENS].sort());
     expect(light).toEqual(table.light);
@@ -65,12 +116,12 @@ function textRules(): Rule[] {
       .split("}")
       .flatMap((rule) => {
         const color = rule.match(
-          /(?:^|[;{\s])color:\s*var\(--([a-z0-9]+)\)/,
+          /(?:^|[;{\s])color:\s*var\(--([a-z0-9-]+)\)/,
         )?.[1] as Token | undefined;
         if (!color) return [];
         const background =
-          (rule.match(/background:\s*var\(--([a-z0-9]+)\)/)?.[1] as
-            Token | undefined) ?? "bg";
+          (rule.match(/background:\s*var\(--([a-z0-9-]+)\)/)?.[1] as
+            Token | undefined) ?? "background";
         const size = rule.match(/font-size:\s*(\d+)px/)?.[1];
         return [
           {
@@ -105,11 +156,22 @@ describe("contraste (CA4)", () => {
     }
   });
 
-  it("--faint só aparece em texto de 24 px ou mais, e --dim nunca é cor de texto", () => {
-    for (const rule of rules) {
-      if (rule.color === "faint")
-        expect(rule.fontSize, rule.file).toBeGreaterThanOrEqual(24);
-      expect(rule.color, rule.file).not.toBe("dim");
+  it("CA2: texto sobre o botão principal e o item ativo passa nos dois temas", () => {
+    const pairs = [
+      ["brand-foreground", "brand"],
+      ["foreground", "brand-soft"],
+      ["brand", "background"],
+      ["muted-foreground", "background"],
+    ] as const;
+    for (const palette of [light, dark]) {
+      for (const [text, background] of pairs) {
+        expect(
+          contrast(palette[text], palette[background]),
+          `--${text} sobre --${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
     }
+    // O médio com texto #121212 é o botão de ação do escuro.
+    expect(contrast("#121212", dark.brand)).toBeGreaterThanOrEqual(4.5);
   });
 });
