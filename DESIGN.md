@@ -1,6 +1,6 @@
 # Sistema visual
 
-Identidade da família de apps pessoais: os mesmos neutros, a mesma tipografia e os mesmos componentes, mudando só a cor de marca. A do Ankyra é o âmbar. O pacote de marca (ícones, logotipos e `tokens.css`) fica em `~/projetos/marcas-final/ankyra/`; o código lê os valores em `apps/web/src/styles/tokens.css`.
+Identidade da família de apps pessoais: os mesmos neutros, a mesma tipografia e os mesmos componentes, mudando só a cor de marca. A do Ankyra é o âmbar. O pacote de marca (ícones, logotipos e `tokens.css`) fica em `~/projetos/marcas/ankyra/`; o código lê os valores em `apps/web/src/styles/tokens.css`.
 
 ## Direção
 
