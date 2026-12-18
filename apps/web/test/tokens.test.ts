@@ -28,7 +28,7 @@ function designTable(): { light: Palette; dark: Palette } {
   return { light: pick(2), dark: pick(3) };
 }
 
-// Valores do pacote de marca da família (marcas-final/ankyra/tokens.css).
+// Valores do pacote de marca da família (marcas/ankyra/tokens.css).
 const PACKAGE_LIGHT: Palette = {
   "brand-soft": "#F7E7C6",
   "brand-mid": "#E0B05A",
