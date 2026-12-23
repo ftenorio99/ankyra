@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { PrimaryButton } from "../../components";
 import { authClient } from "../auth-client";
+import styles from "./entrar.module.css";
 
 type Mode = "sign-up" | "sign-in";
 
@@ -36,14 +38,21 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <form onSubmit={onSubmit}>
-      <label>
-        E-mail
-        <input name="email" type="email" autoComplete="email" required />
-      </label>
-      <label>
-        Senha
+    <form className={styles.form} onSubmit={onSubmit}>
+      <label className={styles.field}>
+        <span className={styles.labelText}>E-mail</span>
         <input
+          className={styles.input}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+        />
+      </label>
+      <label className={styles.field}>
+        <span className={styles.labelText}>Senha</span>
+        <input
+          className={styles.input}
           name="password"
           type="password"
           autoComplete={
@@ -53,10 +62,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
           required
         />
       </label>
-      {error ? <p role="alert">{error}</p> : null}
-      <button type="submit" disabled={pending}>
+      <PrimaryButton type="submit" disabled={pending} className={styles.submit}>
         {mode === "sign-up" ? "Criar acesso" : "Entrar"}
-      </button>
+      </PrimaryButton>
+      {error ? (
+        <p role="alert" className={styles.error}>
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }
