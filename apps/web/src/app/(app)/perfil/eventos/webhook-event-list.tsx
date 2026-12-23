@@ -71,7 +71,9 @@ export function WebhookEventList({
     return (
       <div className={styles.empty}>
         <p>{WEBHOOK_EVENTS_TEXT.empty}</p>
-        <ActionLink href="/carteira">{WEBHOOK_EVENTS_TEXT.connect}</ActionLink>
+        <ActionLink href="/carteira#open-finance">
+          {WEBHOOK_EVENTS_TEXT.connect}
+        </ActionLink>
       </div>
     );
   }
