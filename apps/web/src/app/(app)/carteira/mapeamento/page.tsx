@@ -1,4 +1,4 @@
-import { ActionLink } from "../../../../components";
+import Link from "next/link";
 import { loadSessionInvestmentsReview } from "../../../../server/open-finance/session-investments";
 import styles from "../../screen.module.css";
 import { MappingReview } from "./mapping-review";
@@ -16,7 +16,9 @@ export default async function MappingReviewPage() {
   return (
     <>
       <section className={styles.opening}>
-        <ActionLink href="/carteira">← Voltar para a Carteira</ActionLink>
+        <Link href="/carteira" className={styles.back}>
+          ← Voltar para a Carteira
+        </Link>
         <h1 className={styles.label}>Revisão de mapeamento</h1>
         <p className={styles.support}>
           {investments.length === 0

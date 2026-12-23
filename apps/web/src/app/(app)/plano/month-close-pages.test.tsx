@@ -231,9 +231,9 @@ describe("Histórico (CA17)", () => {
     expect(
       screen.getByRole("link", { name: "Ir para o plano →" }),
     ).toHaveAttribute("href", "/plano");
-    expect(
-      screen.getByRole("link", { name: "← Plano do mês" }),
-    ).toHaveAttribute("href", "/plano");
+    const back = screen.getByRole("link", { name: "← Plano do mês" });
+    expect(back).toHaveAttribute("href", "/plano");
+    expect(back.textContent).toBe("← Plano do mês");
   });
 });
 
