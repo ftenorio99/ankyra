@@ -142,6 +142,52 @@ function validate(rows: readonly Row[]): Record<string, RowErrors> {
   return errors;
 }
 
+/** Tira o erro de código de uma linha, mantendo os demais erros dela. */
+function withoutCodeError(rowErrors: RowErrors): RowErrors {
+  if (rowErrors.code === undefined) return rowErrors;
+  const rest = { ...rowErrors };
+  delete rest.code;
+  return rest;
+}
+
+function replaceRowErrors(
+  errors: Record<string, RowErrors>,
+  key: string,
+  rowErrors: RowErrors,
+): Record<string, RowErrors> {
+  const next = { ...errors };
+  if (Object.keys(rowErrors).length === 0) {
+    delete next[key];
+    return next;
+  }
+  next[key] = rowErrors;
+  return next;
+}
+
+/**
+ * Limpa erros de código que deixaram de valer quando as linhas mudam: o erro
+ * do campo editado e o aviso de duplicata de linhas que não duplicam mais.
+ */
+function reconcileCodeErrors(
+  rows: readonly Row[],
+  errors: Record<string, RowErrors>,
+  editedKey?: string,
+): Record<string, RowErrors> {
+  const duplicatedKeys = new Set(
+    duplicateCodeIndexes(rows).map((index) => rows[index]!.key),
+  );
+  let next = errors;
+  for (const [key, rowErrors] of Object.entries(errors)) {
+    if (rowErrors.code === undefined) continue;
+    const staleDuplicate =
+      rowErrors.code === POSITION_MESSAGES.duplicateCode &&
+      !duplicatedKeys.has(key);
+    if (key !== editedKey && !staleDuplicate) continue;
+    next = replaceRowErrors(next, key, withoutCodeError(rowErrors));
+  }
+  return next;
+}
+
 // Chave das linhas ainda não gravadas; só precisa ser única na página.
 let newRowCount = 0;
 
@@ -213,17 +259,23 @@ export function PositionsEditor({
     }
   }, [pendingRemoval]);
 
-  const update = (key: string, change: Partial<Row>) =>
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...change } : row)),
+  const update = (key: string, change: Partial<Row>) => {
+    const nextRows = rows.map((row) =>
+      row.key === key ? { ...row, ...change } : row,
     );
+    setRows(nextRows);
+    if (change.code !== undefined) {
+      setErrors((current) => reconcileCodeErrors(nextRows, current, key));
+    }
+  };
 
   const dropRow = (key: string) => {
-    setRows((current) => current.filter((row) => row.key !== key));
+    const nextRows = rows.filter((row) => row.key !== key);
+    setRows(nextRows);
     setErrors((current) => {
       const rest = { ...current };
       delete rest[key];
-      return rest;
+      return reconcileCodeErrors(nextRows, rest);
     });
   };
 
