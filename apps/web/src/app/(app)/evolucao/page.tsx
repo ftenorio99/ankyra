@@ -70,7 +70,8 @@ function ChartArea({ evolution }: { evolution: SessionEvolution }) {
   if (through === null) {
     return (
       <p className={styles.plain}>
-        O gráfico aparece quando houver o primeiro mês fechado.
+        Faltam retornos mensais da janela. O gráfico volta depois da próxima
+        atualização dos dados.
       </p>
     );
   }
