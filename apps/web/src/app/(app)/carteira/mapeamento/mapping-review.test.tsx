@@ -1,9 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InvestmentReviewDto } from "../../../../server/contracts/open-finance";
 import { MappingReview } from "./mapping-review";
+
+const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: navigation.refresh }),
+}));
 
 function dto(
   overrides: Partial<InvestmentReviewDto> = {},
@@ -28,6 +33,10 @@ function dto(
     ...overrides,
   };
 }
+
+beforeEach(() => {
+  navigation.refresh.mockReset();
+});
 
 afterEach(() => {
   cleanup();
@@ -104,6 +113,7 @@ describe("MappingReview (SPEC-84)", () => {
       }),
     );
     expect(screen.getByText("Mapeado: CDI")).toBeInTheDocument();
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
 
     await user.selectOptions(
       screen.getByLabelText("Classe para COE Alpha"),
@@ -125,6 +135,7 @@ describe("MappingReview (SPEC-84)", () => {
     expect(
       screen.getByText("Fora da estratégia", { selector: "span" }),
     ).toBeInTheDocument();
+    expect(navigation.refresh).toHaveBeenCalledTimes(2);
   });
 
   it("exibe erro acessível quando a API falha sem perder o item", async () => {
@@ -141,5 +152,6 @@ describe("MappingReview (SPEC-84)", () => {
     await user.click(screen.getByRole("button", { name: "Confirmar CDI" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Falha simulada.");
     expect(screen.getByText("CDB Banco Inter")).toBeInTheDocument();
+    expect(navigation.refresh).not.toHaveBeenCalled();
   });
 });

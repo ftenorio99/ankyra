@@ -5,6 +5,7 @@ import {
   type AggregatorMappingStatus,
   type AssetClass,
 } from "@ankyra/core";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ActionLink,
@@ -76,6 +77,7 @@ export function MappingReview({
 }: {
   initialInvestments: InvestmentReviewDto[];
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<InvestmentReviewDto[]>(() =>
     sortForReview(initialInvestments),
   );
@@ -121,6 +123,7 @@ export function MappingReview({
         ...current,
         [id]: initialChoice(data.investment),
       }));
+      router.refresh();
     } catch {
       setError("Não foi possível salvar o mapeamento. Tente novamente.");
     } finally {
