@@ -178,7 +178,7 @@ describe("WebhookEventList (SPEC-119 CA11)", () => {
     expect(screen.getByText("Nenhum evento recebido.")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /Conectar uma instituição/ }),
-    ).toHaveAttribute("href", "/carteira");
+    ).toHaveAttribute("href", "/carteira#open-finance");
   });
 
   it("RF-75: data e hora no fuso de São Paulo, com singular em 1 tentativa", () => {

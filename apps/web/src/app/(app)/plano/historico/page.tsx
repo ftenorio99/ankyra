@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ActionLink } from "../../../../components";
 import { formatBRL } from "../../../../lib/format";
 import { loadSessionMonthCloses } from "../../../../server/plan/session-plan";
@@ -18,7 +19,9 @@ export default async function MonthCloseHistoryPage() {
 
   return (
     <>
-      <ActionLink href="/plano">{CLOSE_TEXT.planLink}</ActionLink>
+      <Link href="/plano" className={styles.back}>
+        {CLOSE_TEXT.planLink}
+      </Link>
       <section className={styles.opening}>
         <h1 className={styles.label}>{CLOSE_TEXT.historyTitle}</h1>
       </section>
