@@ -27,7 +27,7 @@ test.afterEach(async () => {
   await removeMonthlyReturns();
 });
 
-test("evolução: janela do dia, sem mês fechado e referências por seletor (CA15)", async ({
+test("evolução: janela do dia, sem retornos mensais e referências por seletor (CA15)", async ({
   page,
 }) => {
   // Os arquivos anteriores já entraram: zera o limite de tentativas antes de entrar.
@@ -44,10 +44,12 @@ test("evolução: janela do dia, sem mês fechado e referências por seletor (CA
       : `Mês ${month} de 36. Julgamento em nov 2029.`,
   );
   await expect(page.getByText("valores de exemplo")).toHaveCount(0);
-  // Os retornos semeados vão até out/2026: nenhum mês da janela está fechado.
+  // Os retornos semeados vão até out/2026: a janela ainda não tem retorno mensal completo.
   if (month !== null) {
     await expect(
-      page.getByText("O gráfico aparece quando houver o primeiro mês fechado."),
+      page.getByText(
+        "Faltam retornos mensais da janela. O gráfico volta depois da próxima atualização dos dados.",
+      ),
     ).toBeVisible();
   }
 
