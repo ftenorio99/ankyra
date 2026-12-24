@@ -16,9 +16,11 @@ const ONE_YEAR = 60 * 60 * 24 * 365;
 export function ThemeControl({
   initial,
   onChange,
+  legendHidden = false,
 }: {
   initial?: Theme;
   onChange?: (choice: Choice) => void;
+  legendHidden?: boolean;
 }) {
   const [choice, setChoice] = useState<Choice>(initial ?? "system");
 
@@ -39,6 +41,7 @@ export function ThemeControl({
   return (
     <Selector
       legend="Tema"
+      legendHidden={legendHidden}
       name="theme"
       value={choice}
       onChange={apply}

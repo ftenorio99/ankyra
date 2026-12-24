@@ -6,6 +6,8 @@ export type SelectorOption = { value: string; label: string };
 
 type Props = {
   legend: string;
+  /** Quando true, mantém o legend só para tecnologia assistiva. */
+  legendHidden?: boolean;
   name: string;
   options: SelectorOption[];
   value: string;
@@ -17,6 +19,7 @@ type Props = {
 /** Opções em texto, lado a lado; a ativa fica sublinhada. É um grupo de rádios de verdade. */
 export function Selector({
   legend,
+  legendHidden = false,
   name,
   options,
   value,
@@ -25,7 +28,9 @@ export function Selector({
 }: Props) {
   return (
     <fieldset className={styles.selector} disabled={disabled}>
-      <legend className={styles.legend}>{legend}</legend>
+      <legend className={legendHidden ? styles.srOnly : styles.legend}>
+        {legend}
+      </legend>
       <div className={styles.options}>
         {options.map((option) => (
           <label key={option.value} className={styles.option}>
