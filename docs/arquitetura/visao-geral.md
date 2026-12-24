@@ -89,7 +89,7 @@ docs/
 | `completeMonth(competência, …)` | Grava o fechamento                                        | core, fechamentos         |
 | `getSignals()`                  | Estado, histórico, Focus, simulação                       | core, séries              |
 | `getEvolution()`                | Séries em base 100 e referências                          | core, séries, fechamentos |
-| `savePositions(…)`              | Entrada manual, CSV, sincronização                        | posições                  |
+| `savePositions(…)`              | Entrada manual e sincronização                            | posições                  |
 | `refreshData()`                 | Job diário de coleta                                      | market-data, séries       |
 
 ## Jobs
