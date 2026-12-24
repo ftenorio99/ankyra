@@ -33,7 +33,8 @@ const POINTS = [
 
 const WARNING =
   "A cota real parte dos fechamentos: resgate ou aporte diferente do plano aparece como retorno.";
-const WAITING = "O gráfico aparece quando houver o primeiro mês fechado.";
+const WAITING =
+  "Faltam retornos mensais da janela. O gráfico volta depois da próxima atualização dos dados.";
 
 const ready = (
   view: Partial<Extract<SessionEvolution, { status: "ready" }>["view"]> = {},
@@ -75,12 +76,21 @@ describe("Evolução (SPEC-54)", () => {
     expect(container.textContent).not.toContain("valores de exemplo");
   });
 
-  it("RN-16: sem mês fechado, mostra a frase no lugar do gráfico (CA2)", async () => {
+  it("CA1: sem retornos mensais, mostra a frase no lugar do gráfico", async () => {
     const { container } = await renderWith(
       ready({ through: null, points: [BASE] }),
     );
     expect(screen.getByText(WAITING)).toBeInTheDocument();
+    expect(screen.queryByText(/primeiro mês fechado/)).toBeNull();
     expect(container.querySelector("svg")).toBeNull();
+  });
+
+  it("CA2: com retornos e sem fechamentos, o gráfico aparece com real nulo", async () => {
+    const { container } = await renderWith(
+      ready({ points: POINTS.map((point) => ({ ...point, real: null })) }),
+    );
+    expect(container.querySelector("svg")).not.toBeNull();
+    expect(screen.queryByText(WAITING)).toBeNull();
   });
 
   it("RN-17: o aviso da cota real acompanha a linha dela (CA5)", async () => {
@@ -152,7 +162,7 @@ describe("Evolução: link 'por quê?' (SPEC-81 CA6)", () => {
   it.each<[string, SessionEvolution]>([
     ["antes da janela", ready({ window: null, through: null, points: [BASE] })],
     ["com retornos faltando", { status: "incomplete", window: WINDOW }],
-    ["sem mês fechado", ready({ through: null, points: [BASE] })],
+    ["sem retornos mensais", ready({ through: null, points: [BASE] })],
     ["com gráfico", ready()],
   ])("%s: aponta para a lição", async (_name, evolution) => {
     await renderWith(evolution);
