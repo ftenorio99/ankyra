@@ -88,7 +88,7 @@ export default async function PortfolioPage() {
         />
         {empty && (
           <ActionLink href="/carteira/posicoes">
-            Informe suas posições para começar →
+            Informe suas posições para começar
           </ActionLink>
         )}
       </section>

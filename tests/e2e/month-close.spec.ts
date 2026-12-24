@@ -67,7 +67,7 @@ test("fechamento: conclui o mês, mostra no histórico e reabre (CA19)", async (
   });
 
   await test.step("o histórico lista o mês", async () => {
-    await page.getByRole("link", { name: "Meses concluídos →" }).click();
+    await page.getByRole("link", { name: "Meses concluídos" }).click();
     await expect(page).toHaveURL(/\/plano\/historico$/);
     const row = page.locator("details").first();
     await row.locator("summary").click();
@@ -84,7 +84,7 @@ test("fechamento: conclui o mês, mostra no histórico e reabre (CA19)", async (
   });
 
   await test.step("no histórico, o mês aparece como reaberto", async () => {
-    await page.getByRole("link", { name: "Meses concluídos →" }).click();
+    await page.getByRole("link", { name: "Meses concluídos" }).click();
     await expect(
       page.getByText(/Reaberto em \d{2}\/\d{2}\/\d{4}/),
     ).toBeVisible();
