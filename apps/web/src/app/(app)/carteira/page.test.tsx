@@ -320,9 +320,13 @@ const NO_RETURNS_TEXT =
   "Faltam retornos mensais desde jan 2012 para calcular com os pesos da sua carteira.";
 const REFERENCE_NOTE = "Valores de referência da v1, com os pesos-alvo.";
 const CONCENTRATION = /mais de 70% do risco/;
+const CONTRIBUTION_NOTE =
+  "Os percentuais são contribuições para a oscilação da carteira; valores negativos reduzem o risco.";
 
 const bar = (label: string, value: string) =>
-  screen.getByRole("img", { name: `${label}: ${value} do risco` });
+  screen.getByRole("img", {
+    name: `${label}: ${value} de contribuição para a oscilação`,
+  });
 
 describe("Carteira: risco com os pesos atuais (CA9, RN-19)", () => {
   it("RN-19: mostra a frase, as partes, a volatilidade e a nota da janela", async () => {
@@ -338,6 +342,7 @@ describe("Carteira: risco com os pesos atuais (CA9, RN-19)", () => {
         "Com os pesos atuais da sua carteira, de onde vem a oscilação.",
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText(CONTRIBUTION_NOTE)).toBeInTheDocument();
     expect(bar("Âncora e Inflação", "2,20%")).toBeInTheDocument();
     expect(bar("Brasil", "60%")).toBeInTheDocument();
     expect(bar("Mundo", "37,80%")).toBeInTheDocument();
@@ -374,9 +379,24 @@ describe("Carteira: risco de referência (CA10, RN-19)", () => {
           "Com os pesos-alvo, de onde vem a oscilação da carteira.",
         ),
       ).toBeInTheDocument();
+      expect(screen.getByText(CONTRIBUTION_NOTE)).toBeInTheDocument();
       expect(bar("Âncora e Inflação", "6%")).toBeInTheDocument();
       expect(bar("Brasil", "43%")).toBeInTheDocument();
-      expect(bar("Mundo", "52%")).toBeInTheDocument();
+      expect(bar("Mundo", "51%")).toBeInTheDocument();
+      const referenceShares = ["Âncora e Inflação", "Brasil", "Mundo"].map(
+        (label) => {
+          const img = screen.getByRole("img", {
+            name: new RegExp(`^${label}: .+ de contribuição para a oscilação$`),
+          });
+          const match = /: (.+) de contribuição para a oscilação$/.exec(
+            img.getAttribute("aria-label") ?? "",
+          );
+          return Number((match?.[1] ?? "").replace("%", "").replace(",", "."));
+        },
+      );
+      expect(referenceShares.reduce((total, share) => total + share, 0)).toBe(
+        100,
+      );
       expect(screen.getByText("3,7% a.a.")).toBeInTheDocument();
       const note = screen.getByText(REFERENCE_NOTE);
       expect(note.nextElementSibling).toHaveTextContent(reason);
@@ -424,7 +444,7 @@ describe("Carteira: formato das partes (CA11, RN-19)", () => {
       const img = screen.getByRole("img", {
         name: new RegExp(`^${label}: `),
       });
-      const match = /: (.+) do risco$/.exec(
+      const match = /: (.+) de contribuição para a oscilação$/.exec(
         img.getAttribute("aria-label") ?? "",
       );
       const text = match?.[1] ?? "";
