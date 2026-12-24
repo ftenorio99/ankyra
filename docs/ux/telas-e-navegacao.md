@@ -8,17 +8,17 @@ Referência visual: protótipo em <https://claude.ai/artifact/BSj4ArUxhqYf6y1PqD
 /entrar
 /                    Hoje
 /carteira            Carteira
-/carteira/posicoes   Editar posições (manual, CSV)
+/carteira/posicoes   Editar posições (manual)
+/carteira/mapeamento Revisão de mapeamento do Open Finance
 /plano               Plano do mês corrente
 /plano/historico     Meses concluídos
-/plano/[AAAA-MM]     Fechamento de um mês
 /sinais              Sinal dos juros
 /evolucao            Evolução (aberta a partir de Hoje)
 /aprender            Lições
 /aprender/[licao]    Uma lição
 /aprender/glossario
 /aprender/quiz
-/perfil              Tema, aporte padrão, arredondamento, avisos legais, exportar, sair
+/perfil              Tema, plano, chaves de API, metodologia, Open Finance, avisos legais, sair
 /financas            Saúde financeira (aberta a partir de Hoje e da Carteira)
 /perfil/eventos      Eventos do webhook do Open Finance
 ```
@@ -62,6 +62,8 @@ Com o sinal **fora**, o bloco Brasil mostra alvo 0% e a frase "Fora pela regra d
 
 No fim: "Por quê? A Carteira Âncora →" (`/aprender/06-a-carteira-ancora`).
 
+O fechamento de um mês é expandido no próprio histórico (`/plano/historico`), em `<details>`; não há rota `/plano/[AAAA-MM]`.
+
 ## 3. Plano (`/plano`)
 
 | Seção | Conteúdo |
@@ -87,7 +89,7 @@ No fim, depois do link do histórico: "Por quê? Operando a carteira →" (`/apr
 | A regra | Três passos numerados |
 | Selic recente | Últimas mudanças e manutenções, e a próxima reunião |
 | O que o mercado espera | Dois números do Focus e a frase "É só um termômetro." |
-| Termômetro de câmbio e inflação | Fase posterior; mesma estrutura, sempre com a frase de que não muda a carteira |
+| Câmbio e inflação | Dólar (PTAX de fim de mês) e IPCA em 12 meses, sempre com a frase de que não mudam a carteira |
 
 No fim: "Por quê? Regras de gestão testadas →" (`/aprender/05-regras-de-gestao-testadas`).
 
@@ -112,7 +114,7 @@ Lições previstas: 1 O desafio do investidor brasileiro · 2 Como testar sem se
 
 ## Perfil (`/perfil`)
 
-Tema (sistema, claro, escuro); aporte padrão; reserva (valor que fica na conta e não entra no aporte sugerido pelo saldo, padrão R$ 0); ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; seção "Open Finance" com o link "Eventos do Open Finance →" para `/perfil/eventos` (SPEC-119); avisos legais; exportar dados; sair.
+Tema (sistema, claro, escuro); aporte padrão; reserva (valor que fica na conta e não entra no aporte sugerido pelo saldo, padrão R$ 0); ordem mínima e múltiplo de arredondamento; versão da metodologia em uso; seção "Chaves de API"; seção "Open Finance" com o link "Eventos do Open Finance →" para `/perfil/eventos` (SPEC-119); avisos legais; sair. A exportação dos fechamentos em CSV (RF-65) fica só na API (`GET /api/exportar`, usada pela CLI), não há ação de exportar no Perfil. A importação de posições por CSV (RF-14) segue pendente de decisão/story, sem rota nem tela.
 
 ## Eventos do Open Finance (`/perfil/eventos`)
 
