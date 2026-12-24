@@ -33,7 +33,7 @@ export function ThemeSettings({ initial }: { initial?: Theme }) {
 
   return (
     <>
-      <ThemeControl initial={initial} onChange={save} />
+      <ThemeControl initial={initial} onChange={save} legendHidden />
       {failed ? (
         <p role="alert" className={styles.error}>
           {PERFIL_TEXT.themeFailed}

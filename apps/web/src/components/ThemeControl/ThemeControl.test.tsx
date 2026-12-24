@@ -26,4 +26,10 @@ describe("ThemeControl", () => {
     render(<ThemeControl initial="light" />);
     expect(screen.getByRole("radio", { name: "Claro" })).toBeChecked();
   });
+
+  it("legenda oculta mantém o grupo acessível como Tema (CA1)", () => {
+    const { container } = render(<ThemeControl legendHidden />);
+    expect(screen.getByRole("group", { name: "Tema" })).toBeInTheDocument();
+    expect(container.querySelector("legend")).toHaveClass(/srOnly/);
+  });
 });
