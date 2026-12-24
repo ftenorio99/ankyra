@@ -7,6 +7,10 @@ vi.mock("../../../../server/open-finance/session-investments", () => ({
   loadSessionInvestmentsReview: vi.fn(async () => []),
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 afterEach(cleanup);
 
 describe("página de revisão de mapeamento", () => {

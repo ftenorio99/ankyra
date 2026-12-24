@@ -142,6 +142,51 @@ describe("PositionsEditor: salvar (CA16)", () => {
     ).toBeInTheDocument();
   });
 
+  it("remover uma linha duplicada limpa o erro de repetição e preserva os outros erros (CA2)", async () => {
+    const user = userEvent.setup();
+    render(<PositionsEditor initialPositions={[]} />);
+    await user.click(screen.getByRole("button", { name: "Adicionar posição" }));
+    const codes = screen.getAllByLabelText("Código");
+    const values = screen.getAllByLabelText("Valor");
+    await user.type(codes[0]!, "BOVA11");
+    await user.type(codes[1]!, "BOVA11");
+    await user.type(values[0]!, "abc");
+    await user.click(screen.getByRole("button", { name: "Salvar posições" }));
+    expect(screen.getAllByText("Código repetido na lista.")).toHaveLength(2);
+
+    await user.click(
+      within(rows()[1]!).getByRole("button", { name: "Remover" }),
+    );
+    expect(
+      screen.queryByText("Código repetido na lista."),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Valor inválido. Use números, com vírgula para os centavos.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("editar o código de uma linha duplicada limpa o aviso das duas (CA2)", async () => {
+    const user = userEvent.setup();
+    render(<PositionsEditor initialPositions={[]} />);
+    await user.click(screen.getByRole("button", { name: "Adicionar posição" }));
+    const codes = screen.getAllByLabelText("Código");
+    const values = screen.getAllByLabelText("Valor");
+    await user.type(codes[0]!, "BOVA11");
+    await user.type(codes[1]!, "BOVA11");
+    await user.type(values[0]!, "10");
+    await user.type(values[1]!, "10");
+    await user.click(screen.getByRole("button", { name: "Salvar posições" }));
+    expect(screen.getAllByText("Código repetido na lista.")).toHaveLength(2);
+
+    await user.clear(codes[0]!);
+    await user.type(codes[0]!, "PETR4");
+    expect(
+      screen.queryByText("Código repetido na lista."),
+    ).not.toBeInTheDocument();
+  });
+
   it("com dados válidos envia um único PUT com o conjunto e mostra Posições salvas.", async () => {
     const user = userEvent.setup();
     const saved = [
