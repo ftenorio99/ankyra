@@ -74,9 +74,9 @@ describe("Plano com fechamento ativo (CA15)", () => {
     expect(
       screen.queryByLabelText("Quanto você vai aplicar?"),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Meses concluídos →" }),
-    ).toHaveAttribute("href", "/plano/historico");
+    const history = screen.getByRole("link", { name: "Meses concluídos" });
+    expect(history).toHaveAttribute("href", "/plano/historico");
+    expect(history.textContent).toBe("Meses concluídos →");
   });
 
   it("CA15: marca 'fora da regra' e mostra 'Nenhuma ordem neste mês.' quando não há ordem executável", async () => {
@@ -119,7 +119,7 @@ describe("Plano concluído: link 'por quê?' (SPEC-81 CA4)", () => {
     expect(link).toHaveAttribute("href", "/aprender/07-operando-a-carteira");
     expect(
       screen
-        .getByRole("link", { name: "Meses concluídos →" })
+        .getByRole("link", { name: "Meses concluídos" })
         .compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -134,7 +134,7 @@ describe("Link do histórico nos estados do plano (CA17)", () => {
     } satisfies SessionPlan);
     render(await PlanPage());
     expect(
-      screen.getByRole("link", { name: "Meses concluídos →" }),
+      screen.getByRole("link", { name: "Meses concluídos" }),
     ).toHaveAttribute("href", "/plano/historico");
   });
 
@@ -164,7 +164,7 @@ describe("Link do histórico nos estados do plano (CA17)", () => {
     } satisfies SessionPlan);
     render(await PlanPage());
     expect(
-      screen.getByRole("link", { name: "Meses concluídos →" }),
+      screen.getByRole("link", { name: "Meses concluídos" }),
     ).toHaveAttribute("href", "/plano/historico");
   });
 });
@@ -228,9 +228,9 @@ describe("Histórico (CA17)", () => {
     render(await HistoryPage());
     expect(screen.queryByRole("link", { name: /^Por quê\?/ })).toBeNull();
     expect(screen.getByText("Nenhum mês concluído ainda.")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Ir para o plano →" }),
-    ).toHaveAttribute("href", "/plano");
+    const goPlan = screen.getByRole("link", { name: "Ir para o plano" });
+    expect(goPlan).toHaveAttribute("href", "/plano");
+    expect(goPlan.textContent).toBe("Ir para o plano →");
     const back = screen.getByRole("link", { name: "← Plano do mês" });
     expect(back).toHaveAttribute("href", "/plano");
     expect(back.textContent).toBe("← Plano do mês");

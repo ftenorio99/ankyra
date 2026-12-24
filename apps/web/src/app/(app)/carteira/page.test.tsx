@@ -254,11 +254,11 @@ describe("Carteira sem posições em classe (CA8)", () => {
   it("sem posição: R$ 0, chamada, blocos zerados e sem barras", async () => {
     render(await PortfolioPage());
     expect(screen.getAllByText("R$ 0,00")).toHaveLength(5);
-    expect(
-      screen.getByRole("link", {
-        name: "Informe suas posições para começar →",
-      }),
-    ).toHaveAttribute("href", "/carteira/posicoes");
+    const start = screen.getByRole("link", {
+      name: "Informe suas posições para começar",
+    });
+    expect(start).toHaveAttribute("href", "/carteira/posicoes");
+    expect(start.textContent).toBe("Informe suas posições para começar →");
     expect(screen.queryByText(/· alvo/)).toBeNull();
     expect(screen.queryByRole("img", { name: /atual/ })).toBeNull();
     expect(

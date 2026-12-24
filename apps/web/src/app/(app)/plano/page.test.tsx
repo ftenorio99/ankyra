@@ -203,7 +203,7 @@ describe("Plano: link 'por quê?' (SPEC-81 CA4)", () => {
     expect(link).toHaveAttribute("href", "/aprender/07-operando-a-carteira");
     expect(
       screen
-        .getByRole("link", { name: "Meses concluídos →" })
+        .getByRole("link", { name: "Meses concluídos" })
         .compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

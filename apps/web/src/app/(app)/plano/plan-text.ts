@@ -171,10 +171,10 @@ export const CLOSE_TEXT = {
   reopenConfirm: "Confirmar reabertura",
   reopenCancel: "Cancelar",
   reopenFailed: "Não foi possível reabrir agora. Tente de novo.",
-  historyLink: "Meses concluídos →",
+  historyLink: "Meses concluídos",
   historyTitle: "Meses concluídos",
   historyEmpty: "Nenhum mês concluído ainda.",
-  historyEmptyLink: "Ir para o plano →",
+  historyEmptyLink: "Ir para o plano",
   planLink: "← Plano do mês",
 } as const;
 
