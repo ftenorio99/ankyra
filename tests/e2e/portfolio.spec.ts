@@ -130,7 +130,7 @@ async function expectRisk(
   for (const [i, label] of labels.entries()) {
     await expect(
       page.getByRole("img", {
-        name: `${label}: ${shares[i]} do risco`,
+        name: `${label}: ${shares[i]} de contribuição para a oscilação`,
         exact: true,
       }),
     ).toBeAttached();
@@ -206,7 +206,7 @@ test("risco: sem retornos gravados, mostra a referência e o motivo (CA15, RN-19
   try {
     await savePositions(page);
     await page.goto("/carteira");
-    await expectRisk(page, ["6%", "43%", "52%"], "3,7% a.a.");
+    await expectRisk(page, ["6%", "43%", "51%"], "3,7% a.a.");
     await expect(
       page.getByText(
         "Faltam retornos mensais desde jan 2012 para calcular com os pesos da sua carteira.",

@@ -47,12 +47,44 @@ function referencePercent(fraction: number): string {
   return text === formatPercent(-0) ? formatPercent(0) : text;
 }
 
+/**
+ * Exibição da referência v1: normaliza pela soma e arredonda para inteiros
+ * que somam 100% (maior resto; empate pela ordem das linhas). O valor bruto de
+ * `REFERENCE_RISK_V1` não muda; é só a leitura da tela.
+ */
+function referenceWholePercents(
+  shares: Readonly<Record<RiskGroup, number>>,
+): Record<RiskGroup, number> {
+  const total = RISK_ROWS.reduce((sum, { group }) => sum + shares[group], 0);
+  if (total <= 0) {
+    return { anchorInflation: 0, brazil: 0, world: 0 };
+  }
+  const parts = RISK_ROWS.map(({ group }, index) => {
+    const exact = (shares[group] / total) * 100;
+    const floor = Math.floor(exact);
+    return { group, index, floor, remainder: exact - floor };
+  });
+  const result = Object.fromEntries(
+    parts.map(({ group, floor }) => [group, floor]),
+  ) as Record<RiskGroup, number>;
+  let remaining = 100 - parts.reduce((sum, { floor }) => sum + floor, 0);
+  const byRemainder = [...parts].sort(
+    (a, b) => b.remainder - a.remainder || a.index - b.index,
+  );
+  for (let i = 0; remaining > 0; i += 1, remaining -= 1) {
+    const group = byRemainder[i % byRemainder.length]!.group;
+    result[group] = (result[group] ?? 0) + 1;
+  }
+  return result;
+}
+
 /** RN-19: de onde vem a oscilação, com os pesos atuais ou os de referência. */
 export function RiskSection({ risk }: { risk: PortfolioRisk }) {
   const current = risk.kind === "current";
   const { shares, volatility } = current ? risk.breakdown : REFERENCE_RISK_V1;
   const concentrated = riskConcentration(shares);
   const percent = current ? riskPercent : referencePercent;
+  const referencePercents = current ? null : referenceWholePercents(shares);
 
   return (
     <Section label="De onde vem o risco">
@@ -61,17 +93,28 @@ export function RiskSection({ risk }: { risk: PortfolioRisk }) {
           ? "Com os pesos atuais da sua carteira, de onde vem a oscilação."
           : "Com os pesos-alvo, de onde vem a oscilação da carteira."}
       </p>
+      <p className={styles.note}>
+        Os percentuais são contribuições para a oscilação da carteira; valores
+        negativos reduzem o risco.
+      </p>
       {RISK_ROWS.map(({ group, label }) => {
-        const text = percent(shares[group]);
+        const referenceValue = referencePercents?.[group];
+        const text =
+          referenceValue !== undefined
+            ? `${referenceValue}%`
+            : percent(shares[group]);
         // A parte pode ser negativa ou passar de 100%; a barra, não.
-        const width = Math.min(Math.max(shares[group] * 100, 0), 100);
+        const width =
+          referenceValue !== undefined
+            ? referenceValue
+            : Math.min(Math.max(shares[group] * 100, 0), 100);
         return (
           <div key={group}>
             <ListRow label={label} value={text} />
             <div
               className={styles.riskBar}
               role="img"
-              aria-label={`${label}: ${text} do risco`}
+              aria-label={`${label}: ${text} de contribuição para a oscilação`}
             >
               <div style={{ width: `${width}%` }} />
             </div>
