@@ -316,10 +316,12 @@ export function ConnectInstitution({
 
   return (
     <Section label="Open Finance" id="open-finance">
-      <p>
-        Conecte uma instituição para trazer as posições e o saldo das contas
-        automaticamente.
-      </p>
+      {connections.length === 0 ? (
+        <p>
+          Conecte uma instituição para trazer as posições e o saldo das contas
+          automaticamente.
+        </p>
+      ) : null}
 
       {notice !== null && <p role="status">{notice}</p>}
 

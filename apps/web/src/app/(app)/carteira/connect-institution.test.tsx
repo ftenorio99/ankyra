@@ -101,6 +101,47 @@ describe("estado das contas (SPEC-113 CA15)", () => {
     ).toBeInTheDocument();
   });
 
+  it("com conexão ativa não repete o convite e oferece conectar outra (CA2)", () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ connections: [conn({ connectorName: "Itaú" })] }),
+      ),
+    );
+    render(
+      <ConnectInstitution
+        initialConnections={[conn({ connectorName: "Itaú" })]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      screen.queryByText(/Conecte uma instituição/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Conectar outra instituição" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Itaú/)).toBeInTheDocument();
+  });
+
+  it("se a lista atualizada vier vazia, o convite volta (CA2)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ connections: [] })),
+    );
+    render(
+      <ConnectInstitution
+        initialConnections={[conn({ connectorName: "Itaú" })]}
+        environment="sandbox"
+      />,
+    );
+    expect(
+      await screen.findByText(/Conecte uma instituição/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Conectar instituição" }),
+    ).toBeInTheDocument();
+  });
+
   it("CA15: not_authorized mostra o estado, Sincronizar novamente e Reautorizar, que pede o token com o itemId e abre o widget", async () => {
     vi.stubEnv("NEXT_PUBLIC_FAKE_CONNECT", "1");
     const calls: Array<{ url: string; body: unknown }> = [];
