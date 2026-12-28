@@ -1,0 +1,14 @@
+# Falsos positivos do gitleaks: segredos e senhas inventados, usados só nos testes e no CI.
+0513b2114e4c891efc868fee7f531c44851963b8:apps/web/src/app/api/jobs/lembretes/handler.test.ts:generic-api-key:13
+16e14fc29a2f03459dee7702c6d8af845c755328:apps/web/src/app/entrar/auth-form.test.tsx:generic-api-key:97
+24754cd65131b98871355484a669e27e135af9e0:.github/workflows/ci.yml:generic-api-key:18
+24754cd65131b98871355484a669e27e135af9e0:apps/web/src/server/auth/auth.test.ts:generic-api-key:16
+24754cd65131b98871355484a669e27e135af9e0:apps/web/vitest.config.mts:generic-api-key:12
+3f3361fdc02391ac5681ac7de767742dbd069362:apps/web/scripts/scheduler.test.ts:generic-api-key:11
+674cb534165ef9a5b23b2d91bf33835a8cb20c5b:tests/e2e/helpers/auth.ts:generic-api-key:6
+8720a5e3fe79689d3605f00d61a27aacc0b27a2e:apps/web/src/server/open-finance/sync-job.test.ts:generic-api-key:36
+8720a5e3fe79689d3605f00d61a27aacc0b27a2e:apps/web/src/server/open-finance/webhook.test.ts:generic-api-key:12
+9a2962fd86ec7b67c9693fb299aef426c58f22e3:apps/web/src/server/open-finance/webhook-events-repository.test.ts:generic-api-key:42
+a6eee68560ecd712bdcdeab62620b22db494a61e:apps/web/src/app/api/jobs/focus/handler.test.ts:generic-api-key:13
+b5a55c9a06f30af3a235d2ac3c6cbc0c362936fb:apps/web/src/app/api/jobs/selic/route.test.ts:generic-api-key:12
+f5ee42ce5c4dd5a519acad95907f12c9fe3dc8f8:apps/web/src/server/api-keys/routes.test.ts:generic-api-key:52
