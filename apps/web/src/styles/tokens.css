@@ -11,10 +11,10 @@
   --muted: #f4f4f1;
   --accent: #e6e6e1;
   --foreground: #121212;
-  --muted-foreground: #6a6a64;
+  --muted-foreground: #64645e;
   --border: #c9c9c2;
   --rule: #121212;
-  --warning: #b45309;
+  --warning: #a54c08;
   /* forma e tipo */
   --radius: 4px;
   --font-sans: "Archivo", system-ui, sans-serif;
