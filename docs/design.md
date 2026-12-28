@@ -6,11 +6,11 @@ colors:
     foreground: "#121212"
     card: "#FFFFFF"
     muted: "#F4F4F1"
-    muted-foreground: "#6A6A64"
+    muted-foreground: "#64645E"
     accent: "#E6E6E1"
     primary: "#854D0E"
     primary-foreground: "#FFFFFF"
-    destructive: "#B45309"
+    destructive: "#A54C08"
     border: "#C9C9C2"
     ring: "#854D0E"
   dark:
@@ -56,7 +56,7 @@ Neutros comuns à família e uma cor de marca (âmbar). Claro e escuro são obri
 | --- | --- | --- | --- |
 | Fundo do app (`background`) | `#FFFFFF` | `#121212` | `--background` |
 | Texto principal e barras (`foreground`) | `#121212` | `#F2F2EE` | `--foreground` |
-| Texto de apoio e rótulos (`muted-foreground`) | `#6A6A64` | `#B9B9B2` | `--muted-foreground` |
+| Texto de apoio e rótulos (`muted-foreground`) | `#64645E` | `#B9B9B2` | `--muted-foreground` |
 | Fios de 1 px (`border`) | `#C9C9C2` | `#3D3D3A` | `--border` |
 | Links, foco e botão principal (`primary`, `ring`) | `#854D0E` | `#E0B05A` | `--brand` |
 | Item ativo e etiquetas | `#F7E7C6` | `#3E2810` | `--brand-soft` |

@@ -23,10 +23,10 @@ Neutros comuns à família e uma cor de marca (âmbar). Claro e escuro são obri
 | `--muted` | Fundo de apoio | `#F4F4F1` | `#2B2B29` |
 | `--accent` | Fundo de realce discreto | `#E6E6E1` | `#2B2B29` |
 | `--foreground` | Texto principal e barras | `#121212` | `#F2F2EE` |
-| `--muted-foreground` | Texto de apoio, rótulos, legendas e navegação inativa | `#6A6A64` | `#B9B9B2` |
+| `--muted-foreground` | Texto de apoio, rótulos, legendas e navegação inativa | `#64645E` | `#B9B9B2` |
 | `--border` | Fios de 1 px: divisores de seção e de lista | `#C9C9C2` | `#3D3D3A` |
 | `--rule` | Fio forte (linha do campo de valor) | `#121212` | `#F2F2EE` |
-| `--warning` | Aviso (sempre acompanhado de frase) | `#B45309` | `#F5A524` |
+| `--warning` | Aviso (sempre acompanhado de frase) | `#A54C08` | `#F5A524` |
 
 Regras:
 
@@ -34,7 +34,7 @@ Regras:
 - Os quatro blocos **não** têm cor própria. Diferenciam-se por nome e posição.
 - Botão principal: fundo `--brand`, texto `--brand-foreground` (no escuro, o médio `#E0B05A` com texto `#121212`). Botão secundário: borda de 1px `--foreground`, fundo `--background`.
 - Links e anel de foco: `--brand`. Item ativo da navegação e etiquetas: fundo `--brand-soft`.
-- Contraste mínimo de 4,5:1 para texto, nos dois temas, conferido por teste (`tokens.contrast.test.ts` e `css-rules.test.ts`). Medido: `--foreground` 18,7 e 16,7; `--muted-foreground` 5,4 e 9,5; `--brand` sobre o fundo 6,9 e 9,4; texto do botão principal 6,9 e 9,4.
+- Contraste mínimo de 4,5:1 para texto, nos dois temas, conferido por teste (`tokens.contrast.test.ts` e `css-rules.test.ts`). Medido: `--foreground` 18,7 e 16,7; `--muted-foreground` 6,0 e 9,5; `--brand` sobre o fundo 6,9 e 9,4; texto do botão principal 6,9 e 9,4.
 - O tema segue o sistema operacional por padrão e pode ser trocado no Perfil.
 
 ## Tipografia

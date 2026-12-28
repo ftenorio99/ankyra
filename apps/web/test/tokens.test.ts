@@ -39,10 +39,10 @@ const PACKAGE_LIGHT: Palette = {
   muted: "#F4F4F1",
   accent: "#E6E6E1",
   foreground: "#121212",
-  "muted-foreground": "#6A6A64",
+  "muted-foreground": "#64645E",
   border: "#C9C9C2",
   rule: "#121212",
-  warning: "#B45309",
+  warning: "#A54C08",
 };
 const PACKAGE_DARK: Palette = {
   ...PACKAGE_LIGHT,
